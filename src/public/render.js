@@ -300,23 +300,28 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   }
   function profile(x, y, r, type, frame, press) {
     const k = r / 112
-    const rim = type && frame < 12 ? tints[type].ink : '#f5f6ff'
-    oval(x, y + 7, r * 1.035, r * tilt, '#080d29aa')
-    scope(() => {
-      glow(rim, 12)
-      oval(x, y, r * 1.025, r * tilt, type ? '#315178' : '#bfc3d2', rim, 4)
-    })
+    if (!type && frame < 12) {
+      // Leave the angled view open to the panel behind the unbroken film.
+      const h = r * tilt
+      const seal = gradient(y - h, h * 2, ['#b8ddff26', '#e1f5ffa3', '#f6fdfff2'])
+      oval(x, y + 4, r * 1.01, h, null, '#0816326b', 4)
+      oval(x, y, r, h, null, seal, 2.5)
+      scope(() => {
+        glow('#bde5ff', 9)
+        const glint = new Path2D()
+        glint.ellipse(x, y, r - 3, h - 3, 0, 0.18 * Math.PI, 0.46 * Math.PI)
+        const highlight = gradient(y + h * 0.5, h * 0.47, ['#cff6ff00', '#efffffed', '#cff6ff00'])
+        path(glint, null, highlight, 3)
+      })
+    } else {
+      const rim = type && frame < 12 ? tints[type].ink : '#f5f6ff'
+      oval(x, y + 7, r * 1.035, r * tilt, '#080d29aa')
+      scope(() => {
+        glow(rim, 12)
+        oval(x, y, r * 1.025, r * tilt, type ? '#315178' : '#bfc3d2', rim, 4)
+      })
+    }
     if (frame < 12) {
-      if (!type) {
-        // The camera looks through the clear dome onto the same film as the sheet.
-        const c = cells[press?.cell ?? 7]
-        scope(() => {
-          g.beginPath()
-          g.ellipse(x, y, r, r * tilt, 0, 0, tau)
-          g.clip()
-          g.drawImage(board, c.x - 73, c.y - 73, 146, 146, x - r, y - r * tilt, 2 * r, 2 * r * tilt)
-        })
-      }
       if (press) surface.monitor(g, x, y, r)
       else g.drawImage(rest[type], x - 160, y - 160)
       return
