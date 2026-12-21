@@ -26,6 +26,7 @@ const allow = new Set([
   'game.js',
   'render.js',
   'audio.js',
+  'membrane.js',
   'tuning.json',
   'assets/parcel.png',
   'assets/duck.png',

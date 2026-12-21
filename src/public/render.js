@@ -1,4 +1,5 @@
-import { cells } from './game.js'
+import { cells, clamp } from './game.js'
+import { createMembrane, surfacePose } from './membrane.js'
 
 const tau = 2 * Math.PI,
   brown = '#522609',
@@ -7,10 +8,52 @@ const tau = 2 * Math.PI,
 const colors = [brown, blue, red]
 const { sin, cos, sqrt, abs, min, max } = Math
 
+// Derive motion from the pausable clock. A neighbor impulse never changes hit
+// testing or pops another cell. Multiple nearby impacts share one displacement cap.
+export function sheetMotion(game, t, reduced = false) {
+  const cfg = game.cfg.motion
+  const offsets = new Map()
+  const kickAge = (t - game.lastSnap) / cfg.kickMs
+  const kick = !reduced && kickAge >= 0 && kickAge < 1
+    ? Math.round(cfg.kickPx * cos(tau * kickAge) * (1 - kickAge) ** 2) : 0
+  if (reduced || game.scroll > 0) return { offsets, kick }
+  for (const c of cells) {
+    const age = t - game.popAt[c.i]
+    if (age < 0 || age > cfg.neighborMs + 2 * cfg.neighborDelayMs) continue
+    const press = game.presses.get(c.i)
+    if (!press) continue
+    const strength = press.silver ? 0.82 : 1
+    for (const n of cells) {
+      if (game.presses.has(n.i)) continue
+      const dx = (c.i % 5) - (n.i % 5)
+      const dy = Math.floor(c.i / 5) - Math.floor(n.i / 5)
+      if (abs(dx) > 1 || abs(dy) > 1) continue
+      const diagonal = dx && dy
+      const u = (age - cfg.neighborDelayMs * (diagonal ? 2 : 1)) / cfg.neighborMs
+      if (u <= 0 || u >= 1) continue
+      const pull = strength * (diagonal ? 0.38 : 1) * sin(tau * u) * (1 - u)
+      const m = offsets.get(n.i) ?? { x: 0, y: 0, squeeze: 0 }
+      m.x += dx * pull * cfg.pullPx
+      m.y += dy * pull * cfg.pullPx
+      m.squeeze += pull
+      offsets.set(n.i, m)
+    }
+  }
+  for (const m of offsets.values()) {
+    const k = min(1, cfg.pullPx / (Math.hypot(m.x, m.y) || 1))
+    m.x *= k
+    m.y *= k
+    m.squeeze = min(1, max(-0.5, m.squeeze))
+  }
+  return { offsets, kick }
+}
+
 export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
+  const motion = game.cfg.motion
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   function path(p, fill, stroke, w = 2) {
     if (typeof p === 'string') p = new Path2D(p)
     if (fill) {
@@ -108,12 +151,11 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       )
     }
   }
-  function dent(c, type, frame) {
-    const row = type * 3 + Math.floor(frame / 6)
+  function rupture(c, type, frame) {
     g.drawImage(
       domes,
-      (frame % 6) * 240 + 0.65,
-      row * 240 + 0.65,
+      (frame - 12) * 240 + 0.65,
+      type * 240 + 0.65,
       238.7,
       238.7,
       c.x - pitch / 2,
@@ -132,17 +174,11 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       if (frame < 14)
         scope(() => {
           g.globalAlpha = (14 - frame) * 0.31
-          dent(c, type, frame)
+          rupture(c, type, frame)
         })
       return
     }
-    if (type === 0) {
-      scope(() => {
-        g.globalAlpha = min(1, frame / 6)
-        dent(c, 0, frame)
-      })
-      return
-    }
+    if (type === 0) return
     const tint = tints[type]
     const r = pitch * 0.462
     scope(() => {
@@ -161,69 +197,77 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       center.addColorStop(0.72, tint.mid + '00')
       circle(x, y, r, center)
     })
-    if (frame)
-      scope(() => {
-        g.globalAlpha = min(1, frame / 7)
-        dent(c, type, frame)
-      })
   }
-  // Same projection as tools/atlas.cjs. Project the contact through the current dome height.
   const tilt = sin(game.cfg.profileDegrees * Math.PI / 180)
   const magnifier = { x: 636, y: 268, r: 148 }
-  function contact(press, x, y, r, frame, oblique) {
-    const dx = press.dx / 73, dy = press.dy / 73
-    const distance = Math.hypot(dx, dy)
-    const inset = min(1, 0.9 / (distance || 1))
-    const force = min(frame / 10, 1)
-    const height = frame >= 12 ? 0 : 0.957 * (1 - 0.54 * force)
-    const z = height * (1 - 0.55 * force) * sqrt(max(0, 1 - (distance * inset) ** 2))
-    return {
-      x: x + dx * r * inset,
-      y: y + r * (oblique ? dy * inset * tilt - z * sqrt(1 - tilt * tilt) : dy * inset),
-      height,
-    }
-  }
-  function indentation(press, t, x, y, r, frame, oblique) {
-    const force = game.pressure(press, t)
-    const point = contact(press, x, y, r, frame, oblique)
-    const depth = oblique ? tilt : 1
+  const surface = createMembrane(game.cfg)
+  const elastic = game.cfg.membrane
+  // Cache each unloaded material with the exact same projection as an active squeeze.
+  const rest = [0, 1, 2].map((type) => {
+    const layer = document.createElement('canvas')
+    layer.width = layer.height = 320
+    surface.solve(surfacePose({ dx: 0, dy: 0, depth: 0, tension: 0 }, elastic, 0), type, true)
+    surface.monitor(layer.getContext('2d'), 160, 160, magnifier.r)
+    return layer
+  })
+  // Keep the two lips of the split visible after the initial snap. Geometry
+  // depends on the original pop, never on a later tap or the current frame.
+  const slit = new Path2D('M-43 1 L-19 -4 L-11 -3 L-5 -7 L13 -5 L20 -2 L42 -3 L17 3 L5 6 L-4 4 L-14 6 Z')
+  const lip = new Path2D('M-43 1 L-14 6 L-4 4 L5 6 L17 3 L42 -3 L23 7 L8 9 L-3 13 L-15 8 Z')
+  const fold = new Path2D('M-43 1 L-19 -4 L-11 -3 L-5 -7 L13 -5 L20 -2 L42 -3')
+  function tear(cell, x, y, radius, t, oblique) {
+    const original = game.presses.get(cell)
+    const dx = original?.dx ?? 0, dy = original?.dy ?? 0
+    const age = t - game.popAt[cell]
+    const snap = age >= 0 && age < elastic.snapMs ? sin(Math.PI * age / elastic.snapMs) : 0
+    const amount = game.crumple(cell, t)
+    const rub = game.rubs.get(cell)
+    const variant = sin(2.48 * cell + 0.7)
     scope(() => {
-      // The back of the dome projects above the rim; the front ends at the seal.
-      const back = Math.hypot(depth, point.height * sqrt(1 - depth * depth))
-      g.beginPath()
-      g.ellipse(x, y, r, r * back, 0, Math.PI, tau)
-      g.ellipse(x, y, r, r * depth, 0, 0, Math.PI)
-      g.clip()
-      g.translate(point.x, point.y)
-      g.scale(1, depth)
-      const radius = r * (0.23 + 0.32 * sqrt(force))
-      const hollow = g.createRadialGradient(0, 0, 0, 0, 0, radius)
-      hollow.addColorStop(0, '#13234ab5')
-      hollow.addColorStop(0.49, '#11173591')
-      hollow.addColorStop(0.68, '#1a1a3f55')
-      hollow.addColorStop(0.83, '#ffffff73')
-      hollow.addColorStop(1, '#ffffff00')
-      g.globalAlpha = press.id == null ? min(1, force * 3) : 0.76 + force * 0.24
-      circle(0, 0, radius, hollow)
-      const shine = new Path2D()
-      shine.arc(0, 0, radius * 0.67, 0.3, 1.66)
-      path(shine, null, '#ffffffd9', radius * 0.105)
-      const shade = new Path2D()
-      shade.arc(0, 0, radius * 0.63, 3.5, 4.83)
-      path(shade, null, '#1514336e', radius * 0.13)
-      if (oblique && press.id != null) circle(0, 0, r * 0.063, '#fffce9', '#3a214e88', r * 0.014)
+      g.translate(x, y)
+      g.scale(radius / 73, radius / 73 * (oblique ? tilt : 1))
+      if (rub) {
+        const inset = min(1, 50 / (Math.hypot(rub.dx, rub.dy) || 1))
+        const X = rub.dx * inset, Y = rub.dy * inset
+        const dent = g.createRadialGradient(X, Y, 0, X, Y, 31)
+        dent.addColorStop(0, '#3345669e')
+        dent.addColorStop(0.6, '#51617b57')
+        dent.addColorStop(0.82, '#ffffffcd')
+        dent.addColorStop(1, '#ffffff00')
+        g.globalAlpha = min(1, amount)
+        circle(X, Y, 31, dent)
+        g.globalAlpha = 1
+      }
+      g.translate(dx * 0.31, dy * 0.31)
+      const angle = (cell % 2 ? 0.54 : -0.54) + 0.27 * variant + dy * 0.003
+      g.rotate(angle)
+      g.scale(0.96 + 0.08 * variant, 1 + snap * 0.9 + amount * 0.6)
+      path(slit, '#334059', '#fcfeff', 4)
+      path(slit, gradient(-7, 12, ['#152138', '#394861', '#8595aa']))
+      path(fold, null, '#5c687e', 1.8)
+      path(lip, gradient(2, 11, ['#fff', '#f3faff', '#96a6bd']), '#ffffffef', 1.2)
+      path('M-43 1 l-10 6 M42 -3 l11 -6 M-5 -7 l-6 -8', null, '#77859dbb', 1.7)
     })
+  }
+  function pressFilm(cell, x, y, radius, t) {
+    const rub = game.rubs.get(cell)
+    if (!rub || reducedMotion.matches) return
+    const amount = game.crumple(cell, t)
+    const { shiftPx, squash } = game.cfg.crumple
+    const shift = radius / 73 * shiftPx * amount
+    g.translate(x + shift * rub.dx / 73, y + shift * (0.45 + rub.dy / 73))
+    g.scale(1 - squash * amount * 0.36, 1 - squash * amount)
+    g.translate(-x, -y)
   }
   function pressureRing(press, t) {
     const c = cells[press.cell]
-    circle(c.x, c.y, 77, null, '#462344c9', 10)
+    circle(c.x, c.y, 76, null, '#46234499', 7)
     const arc = new Path2D()
-    arc.arc(c.x, c.y, 77, -tau / 4, tau * (game.pressure(press, t) - 0.25))
-    path(arc, null, '#ffe254', 7)
-    circle(c.x + press.dx, c.y + press.dy, 7, '#fff', '#462344', 2)
+    arc.arc(c.x, c.y, 76, -tau / 4, tau * (game.pressure(press, t) - 0.25))
+    path(arc, null, '#ffec94', 5)
+    circle(c.x + press.dx, c.y + press.dy, 5, '#fff', '#462344aa', 2)
   }
-  function profile(x, y, r, type, frame) {
-    const row = type * 3 + Math.floor(frame / 6)
+  function profile(x, y, r, type, frame, press) {
     const k = r / 112
     const rim = type && frame < 12 ? tints[type].ink : '#d0efff'
     oval(x, y + 7, r * 1.035, r * tilt, '#080d29aa')
@@ -231,10 +275,15 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       glow(rim, 12)
       oval(x, y, r * 1.025, r * tilt, '#315178', rim, 4)
     })
+    if (frame < 12) {
+      if (press) surface.monitor(g, x, y, r)
+      else g.drawImage(rest[type], x - 160, y - 160)
+      return
+    }
     g.drawImage(
       domes,
-      (6 + (frame % 6)) * 240,
-      row * 240,
+      (2 + frame - 12) * 240,
+      type * 240,
       240,
       240,
       x - 120 * k,
@@ -258,19 +307,89 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   })
   g = screen
   g.lineJoin = g.lineCap = 'round'
-  function burst(x, y, r, age) {
-    if (age < 0 || age > 360) return
-    const u = age / 360
+  function bounce(age) {
+    if (reducedMotion.matches || age < 0 || age >= motion.squashMs) return 0
+    const u = age / motion.squashMs
+    return sin(2.5 * Math.PI * u) * (1 - u) ** 1.5
+  }
+  function squash(x, y, age) {
+    const b = bounce(age)
+    g.translate(x, y)
+    g.scale(1 + 0.085 * b, 1 - 0.18 * b)
+    g.translate(-x, -y)
+  }
+  function inflate(c, progress) {
+    const { x, y } = c
+    if (progress >= 1) return
+    filmCell(c, 0, 17)
+    if (progress <= 0) return
+    const u = 1 - (1 - progress) ** 3
+    const rise = sin(Math.PI * progress)
+    const r = 73 * (0.25 + 0.75 * u + 0.05 * rise)
     scope(() => {
-      g.globalAlpha = (1 - u) ** 1.6
-      circle(x, y, r * (0.45 + sqrt(u)), null, '#fffdeb', 8 * (1 - u))
-      for (let i = 0; i < 15; i++) {
-        const a = i * 2.4,
-          d = r * (0.43 + sqrt(u) * (1 + (i % 4) * 0.21))
+      g.translate(x, y + 10 * (1 - u))
+      g.scale(1, 0.62 + 0.38 * u + 0.065 * rise)
+      const p = new Path2D()
+      p.arc(0, 0, r, 0, tau)
+      g.clip(p)
+      g.globalAlpha = min(1, u * 1.5)
+      g.drawImage(board, x - 73, y - 73, 146, 146, -r, -r, 2 * r, 2 * r)
+      g.globalAlpha = rise * 0.78
+      circle(0, 0, r - 3, null, '#fffbea', 5)
+      star(-r * 0.51, -r * 0.54, 20 * rise, '#fff')
+    })
+  }
+  function flex(c, type, m) {
+    // Reuse the photographed pocket and compress its highlights with the film.
+    scope(() => {
+      const { x, y } = c
+      const clip = new Path2D()
+      clip.arc(x, y, 78, 0, tau)
+      g.clip(clip)
+      g.translate(x + m.x, y + m.y)
+      g.scale(1 - m.squeeze * 0.036, 1 - m.squeeze * 0.095)
+      g.translate(-x, -y)
+      g.drawImage(board, x - 78, y - 78, 156, 156, x - 78, y - 78, 156, 156)
+      if (type) filmCell(c, type, 0)
+      if (m.squeeze > 0) {
+        g.globalAlpha = m.squeeze * 0.19
+        oval(x, y, 69, 67, '#374373')
+      }
+    })
+  }
+  function burst(x, y, r, age, type = 0, chain = 1) {
+    if (age < 0 || age >= motion.sparkMs) return
+    const u = age / motion.sparkMs
+    const ink = ['#df9127', '#008fa5', '#cb1557'][type]
+    const color = ['#ffce41', '#43fffa', '#ff64a3'][type]
+    const power = 1 + min(5, chain - 1) * 0.035
+    scope(() => {
+      g.globalAlpha = (1 - u) ** 1.25
+      const radius = r * (0.42 + sqrt(u) * (type === 1 ? 1.56 : 1.04))
+      circle(x, y, radius, null, ink, 11 * (1 - u))
+      circle(x, y, radius, null, '#fffdf2', 6 * (1 - u))
+      if (type === 1) {
+        circle(x, y, radius * 0.75, null, color, 7 * (1 - u))
+        circle(x, y, radius * 0.75 - 3, null, '#fff', 3 * (1 - u))
+      }
+      const count = type === 2 ? 12 : 10
+      for (let i = 0; i < count; i++) {
+        const a = (i + 0.25) * tau / count + chain * 0.45,
+          d = r * (0.46 + sqrt(u) * (1.03 + (i % 3) * 0.32)) * power
         const X = x + d * cos(a),
-          Y = y + d * sin(a) + 44 * u * u
-        if (i % 2) star(X, Y, (i % 3 ? 18 : 29) * (1 - u), i % 3 ? '#fffadd' : '#ffba27', a + u)
-        else circle(X, Y, 6 * (1 - u), 'white')
+          Y = y + d * sin(a) + 32 * u * u
+        if (type === 2 && i % 2 === 0) {
+          const ray = new Path2D()
+          ray.moveTo(X, Y)
+          ray.lineTo(X + 32 * power * cos(a), Y + 32 * power * sin(a))
+          path(ray, null, ink, 10 * (1 - u))
+          path(ray, null, '#fff4de', 5 * (1 - u))
+        } else if (i % 2) {
+          const s = (i % 3 ? 20 : 28) * power * (1 - u)
+          star(X, Y, s, ink, a + u)
+          star(X, Y, s * 0.8, color, a + u)
+          star(X, Y, s * 0.53, '#fff', a + u)
+        } else circle(X, Y, 6 * (1 - u), '#fff', ink, 2)
       }
     })
   }
@@ -356,16 +475,21 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       g.fillStyle = light
       g.fillRect(428, 119, 418, 277)
       const { x, y, r } = magnifier
-      profile(x, y, r, type, frame)
-      if (press && frame < 12) indentation(press, t, x, y, r, frame, true)
-      if (press && age >= 0) {
-        const p = contact(press, x, y, r, frame, true)
-        if (game.wrong) spill(p.x, p.y, age, 1.45)
-        else burst(p.x, p.y, r, age)
+      scope(() => {
+        if (age >= 0) squash(x, y, age)
+        if (press?.flat) pressFilm(press.cell, x, y, r, t)
+        profile(x, y, r, type, frame, press)
+        if (press && frame >= 12) tear(press.cell, x, y, r, t, true)
+      })
+      if (press && !press.flat && age >= 0) {
+        const scale = r / max(73, Math.hypot(press.dx, press.dy) / 0.86)
+        const X = x + press.dx * scale, Y = y + press.dy * scale * tilt
+        if (game.wrong) spill(X, Y, age, 1.45)
+        else burst(X, Y, r * 0.68, age, type, press.chain)
       }
     })
   }
-  function steps(mode, guide, next) {
+  function steps(mode, guide, next, t) {
     const show = mode === 'guide'
     path('M127 345 H393', null, '#d4994c', 8)
     seq.forEach((_, i) => {
@@ -373,7 +497,8 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         v = types[i]
       const on = show && i === guide
       const visible = mode === 'ready' || (show && i <= guide) || i < next
-      const r = on ? 31 : 26
+      const pulse = i < next ? bounce(t - game.popAt[seq[i].cell]) : 0
+      const r = on ? 31 : 26 + 7 * pulse
       const fill = !visible
         ? ['#fffdf6', '#ffe8b2', '#ffd28a']
         : v === 1
@@ -388,20 +513,22 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   }
   function monitor(t, frames) {
     const { mode, guide, next, cfg } = game
-    const ready = mode === 'ready',
+    const free = mode === 'free',
+      ready = mode === 'ready',
       show = mode === 'guide',
       done = mode === 'won',
       wrong = mode === 'wrong'
     const press = game.preview(t)
     const age = press ? t - game.popAt[press.cell] : -Infinity
-    const recent = age >= 0 && age < cfg.showPopMs
+    const recent = !press?.flat && age >= 0 && age < cfg.showPopMs
     const finished = done || (mode === 'clear' && !recent && press?.id == null && !press?.silver)
     const type = press ? (press.silver ? 0 : types[press.rank]) : ready ? 1 : show && guide >= 0 ? types[guide] : 0
     const frame = press ? frames[press.cell] : 0
     let labels
-    if (press?.id != null && !show) labels = ['Giữ...', press.silver ? 'Ô bạc' : 'Ô màu']
-    else if (press?.silver && !show && recent) labels = ['Bụp!', 'Ô bạc']
-    else if (ready) labels = ['Bụp', 'Bụp!']
+    if (press?.flat && !show && !ready) labels = ['Ô đã', 'vỡ']
+    else if (press?.id != null && !press.flat && !show) labels = ['Giữ...', press.silver ? 'Ô bạc' : 'Ô màu']
+    else if (press?.silver && !show && recent) labels = ['Bụp!', press.chain > 1 ? '×' + press.chain : 'Ô bạc']
+    else if (ready || free) labels = ['Bụp', 'Bụp!']
     else if (show) labels = guide < 0 ? ['Nhìn kỹ', 'nhé!'] : ['Ghi nhớ', 'Ô ' + (guide + 1)]
     else if (wrong) labels = ['Sai ô!', 'Xem lại']
     else if (done) labels = ['Bạn', 'thắng!']
@@ -417,16 +544,19 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         g.clip(mascot)
         g.drawImage(parcel, 97, 129, 254, 273, 96, 136, 142, 153)
       })
-      text(labels[0], 332, 181, ready ? 57 : 42, wrong ? red : brown, 166)
+      text(labels[0], 332, 181, ready || free ? 57 : 42, wrong ? red : brown, 166)
       text(
         labels[1],
         332,
         246,
-        ready ? 60 : 48,
+        ready || free ? 60 : 48,
         wrong ? brown : type === 1 ? '#007589' : type === 2 ? '#c70e46' : '#9c4511',
         167,
       )
-      steps(mode, guide, next)
+      if (free) {
+        const hint = game.count === cells.length || press?.flat ? 'Miết nhẹ ô đã vỡ' : 'Nhấn giữ để bóp'
+        text(hint, 258, 345, 36, '#8c451b', 310)
+      } else steps(mode, guide, next, t)
       if (!finished) closeUp(type, frame, age, press, t)
       else {
         path(windowBox, night, '#a85b22', 6)
@@ -527,6 +657,40 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   return function render(t) {
     const frames = cells.map((c) => game.frame(c.i, t))
     const { mode, guide, scroll, edge } = game
+    const reduced = reducedMotion.matches
+    const { offsets, kick } = sheetMotion(game, t, reduced)
+    const drawCell = (c, type) => {
+      const press = game.presses.get(c.i)
+      const age = t - game.popAt[c.i]
+      const wave = (t - game.waveAt - (c.i % 5 + Math.floor(c.i / 5)) * motion.waveStepMs) / motion.inflateMs
+      if (!reduced && (mode === 'guide' || mode === 'free') && !type && wave < 1 && !game.waveSkipped.has(c.i)) {
+        inflate(c, clamp(wave))
+      } else if (frames[c.i] >= 12) {
+        const moving = !reduced && (game.rubs.has(c.i) || (press && age < motion.squashMs))
+        if (!moving) {
+          filmCell(c, type, frames[c.i])
+          tear(c.i, c.x, c.y, 73, t, false)
+          return
+        }
+        filmCell(c, type, 17)
+        scope(() => {
+          g.beginPath()
+          g.arc(c.x, c.y, 77, 0, tau)
+          g.clip()
+          squash(c.x, c.y, age)
+          pressFilm(c.i, c.x, c.y, 73, t)
+          filmCell(c, type, frames[c.i])
+          tear(c.i, c.x, c.y, 73, t, false)
+        })
+      } else if (offsets.has(c.i)) {
+        flex(c, type, offsets.get(c.i))
+      } else if (type || frames[c.i]) filmCell(c, type, frames[c.i])
+    }
+    g.save()
+    if (kick) {
+      g.drawImage(board, 0, 0)
+      g.translate(0, kick)
+    }
     g.drawImage(board, 0, 0)
     if (mode === 'ready')
       scope(() => {
@@ -543,8 +707,9 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     }
     scope(() => {
       if (mode === 'ready') {
-        if (!game.presses.size) return
-        for (const i of game.presses.keys()) filmCell(cells[i], 0, frames[i])
+        for (const c of cells) {
+          if (![7, 18, 21].includes(c.i)) drawCell(c, 0)
+        }
         g.translate(58, 452)
         g.scale(825 / 992, 805 / 972)
         g.translate(0, -155)
@@ -558,17 +723,23 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       for (const c of cells) {
         const i = seq.findIndex((s) => s.cell === c.i)
         const visible = i >= 0 && (mode !== 'guide' || i <= guide)
-        if ((visible || frames[c.i]) && edge > c.y - 83) filmCell(c, visible ? types[i] : 0, frames[c.i])
+        if (edge > c.y - 83) drawCell(c, visible ? types[i] : 0)
       }
     })
     if (mode === 'guide' && guide >= 0) {
       const c = cells[seq[guide].cell]
       focus(c, types[guide])
     }
+    const preview = game.preview(t)
     for (const press of game.presses.values()) {
       const c = cells[press.cell]
       if (frames[c.i] >= 12) continue
-      indentation(press, t, c.x, c.y, 73, frames[c.i], false)
+      const pose = surfacePose(game.deformation(press, t), elastic, t)
+      surface.solve(pose, press.silver ? 0 : types[press.rank], press === preview)
+      scope(() => {
+        g.globalAlpha = min(1, pose.depth * 4)
+        surface.board(g, c.x, c.y, 73)
+      })
       if (press.id != null) pressureRing(press, t)
     }
     if (mode === 'wrong') {
@@ -594,8 +765,11 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     for (const c of cells) {
       if (c.i === game.wrong?.cell) continue
       const press = game.presses.get(c.i)
-      burst(c.x + (press?.dx ?? 0), c.y + (press?.dy ?? 0), 77, t - game.popAt[c.i])
+      const type = press && !press.silver ? types[press.rank] : 0
+      burst(c.x + (press?.dx ?? 0) * 0.7, c.y + (press?.dy ?? 0) * 0.7,
+        press ? 77 : 51, t - game.popAt[c.i], type, press?.chain)
     }
+    g.restore()
     monitor(t, frames)
     if (mode === 'won') confetti(t)
     for (const x of [121, 237, 338, 452, 578, 659, 820]) {

@@ -15,11 +15,10 @@ function fade(x) {
   return t * t * (3 - 2 * t)
 }
 
-// Bake the overall compression. The local indentation follows the live pointer.
+// Bake only the release of air and recoil after rupture.
 function membrane(frame, seed, side) {
-  const force = clamp(frame / 10)
-  const air = frame < 12 ? 1 : frame === 12 ? 0.54 : frame === 13 ? 0.19 : 0
-  const dent = force * air
+  const air = frame === 12 ? 0.54 : frame === 13 ? 0.19 : 0
+  const dent = air
   const flat = 1 - air
   const recoil = frame >= 12 && frame < 17 ? sin((frame - 12) * 1.6) * 0.044 : 0
   // Offset, unequal creases keep the collapsed film from forming a radial pinwheel.
@@ -66,7 +65,7 @@ function membrane(frame, seed, side) {
         folds += 0.026 * abs(sin(6 * x + 5 * y + warp * 0.74)) + 0.014 * abs(sin(11 * x - 4 * y + warp * 1.3))
       }
       const bubble = 0.893 * sqrt(max(0, 1 - r * r))
-      const height = air * bubble * (1 - 0.54 * force)
+      const height = air * bubble * 0.46
       const pinch = dent * (0.012 * abs(pleat) + 0.002 * sin(24 * a + warp)) * r ** 3
       const collapse = flat * (0.022 + folds * min(1, r * 3.1) + recoil * sin(17 * r + 5 * a))
       const film =
@@ -204,16 +203,15 @@ function tile(ctx, frame, type, side, seed) {
   }
   return image
 }
-// For each material the two views share rows, with six frames per camera per row.
-const atlas = createCanvas(12 * size, 9 * size)
+// One row per material. Two overhead rupture frames, then six oblique frames.
+const atlas = createCanvas(8 * size, 3 * size)
 const ctx = atlas.getContext('2d')
 for (let type = 0; type < 3; type++) {
-  for (let frame = 0; frame < 18; frame++) {
-    const x = (frame % 6) * size
-    const y = (type * 3 + Math.floor(frame / 6)) * size
-    // The intact and fully flattened top views use wrap.png.
-    if (frame > 0 && frame < 14) ctx.putImageData(tile(ctx, frame, type, false, 0.43), x, y)
-    ctx.putImageData(tile(ctx, frame, type, true, 0.43), x + 6 * size, y)
+  for (let frame = 12; frame < 18; frame++) {
+    const x = (frame - 12) * size
+    const y = type * size
+    if (frame < 14) ctx.putImageData(tile(ctx, frame, type, false, 0.43), x, y)
+    ctx.putImageData(tile(ctx, frame, type, true, 0.43), x + 2 * size, y)
   }
 }
 writeFileSync(join(__dirname, '../public/assets/domes.webp'), atlas.toBuffer('image/webp', 92))

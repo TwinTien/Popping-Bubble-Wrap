@@ -1,5 +1,5 @@
 import { Game } from './game.js'
-import { Sound } from './audio.js'
+import { Sound, createHaptics } from './audio.js'
 import { createRenderer } from './render.js'
 
 const el = (id) => document.getElementById(id)
@@ -13,6 +13,14 @@ async function loadImage(name) {
 }
 async function boot() {
   const cfg = window.packed?.config || (await (await fetch('tuning.json')).json())
+  if (cfg.freePlay) {
+    document.title = 'Bụp Bụp! • Bóp tự do'
+    el('stage').setAttribute('aria-label', document.title)
+    canvas.setAttribute('aria-label', '30 bóng bạc. Nhấn giữ ô bất kỳ để bóp, miết ô đã vỡ để nghe tiếng nhựa.')
+    el('freeHelp').hidden = false
+    el('memoryHelp').hidden = true
+    el('reset').textContent = 'Bơm lại'
+  }
   const sound = new Sound(cfg)
   const [parcel, duck, domes, wrap] = await Promise.all([
     loadImage('parcel.png'),
@@ -21,7 +29,18 @@ async function boot() {
     loadImage('wrap.png'),
     sound.prepare(asset).catch((err) => console.warn('Audio unavailable', err)),
   ])
-  const game = new Game(cfg, (...args) => sound.play(...args))
+  const pulse = (pattern) => {
+    if (navigator.maxTouchPoints > 0 && navigator.vibrate) {
+      try { navigator.vibrate(pattern) } catch { /* Optional device feedback. */ }
+    }
+  }
+  const haptics = createHaptics(cfg.haptics, (pattern) => {
+    if (!sound.muted) pulse(pattern)
+  })
+  const game = new Game(cfg, (event, ...args) => {
+    sound.play(event, ...args)
+    haptics(event, ...args)
+  })
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap })
   let paused = false,
     frozen = 0,
@@ -32,6 +51,7 @@ async function boot() {
     if (paused) return
     frozen = clock()
     game.cancelHolds(frozen)
+    pulse(0)
     if (game.drag) game.up(frozen, game.drag.id, true)
     paused = true
     sound.ctx?.suspend().catch(() => {})
@@ -50,7 +70,7 @@ async function boot() {
   function start() {
     sound.unlock()
     game.start(clock())
-    el('action').hidden = true
+    el('action').hidden = !cfg.freePlay
   }
   el('pause').onclick = () => pause()
   el('help').onclick = () => pause(true)
@@ -66,6 +86,7 @@ async function boot() {
   el('sound').onclick = () => {
     sound.unlock()
     sound.mute()
+    if (sound.muted) pulse(0)
     el('sound').classList.toggle('muted', sound.muted)
     el('sound').setAttribute('aria-label', sound.muted ? 'Bật tiếng' : 'Tắt tiếng')
     if (!sound.muted) sound.play('turn')
@@ -124,12 +145,13 @@ async function boot() {
         canvas.dataset.hits = game.next
         canvas.dataset.popped = game.count
         el('action').hidden =
-          !['ready', 'play', 'won'].includes(game.mode) ||
+          !['free', 'ready', 'play', 'won'].includes(game.mode) ||
           (game.next === game.seq.length && game.mode === 'play')
-        el('action').classList.toggle('review', game.mode === 'play')
+        el('action').classList.toggle('review', game.mode === 'play' || game.mode === 'free')
         el('action').textContent =
-          game.mode === 'play' ? 'Xem lại' : game.mode === 'won' ? 'Ván mới' : 'Chơi ngay'
+          cfg.freePlay ? 'Bơm lại' : game.mode === 'play' ? 'Xem lại' : game.mode === 'won' ? 'Ván mới' : 'Chơi ngay'
         el('status').textContent = {
+          free: 'Bóp tự do. Còn ' + (game.popAt.length - game.count) + ' bóng phồng.',
           ready: 'Bụp Bụp!',
           guide: 'Ghi nhớ thứ tự 5 ô',
           play: 'Đã làm vỡ đúng ' + game.next + ' trên 5 ô',

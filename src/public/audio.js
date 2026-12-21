@@ -1,9 +1,31 @@
+// Hold pulses follow actual progress, so cancelling a press cannot leave a queued ramp.
+export function createHaptics(cfg, vibrate) {
+  const levels = new Map()
+  return (event, cell, progress) => {
+    if (event === 'press') {
+      levels.set(cell, 0)
+      vibrate(cfg.touchMs)
+    } else if (event === 'stretch' && levels.has(cell)) {
+      const step = Math.min(cfg.holdMs.length, Math.floor(progress * (cfg.holdMs.length + 1)))
+      if (step <= levels.get(cell)) return
+      levels.set(cell, step)
+      vibrate(cfg.holdMs[step - 1])
+    } else if (event === 'release' || event === 'snap') {
+      levels.delete(cell)
+      if (event === 'snap') vibrate(cfg.popMs)
+    } else if (event === 'crumple') vibrate(cfg.crumpleMs)
+    else if (event === 'clear') vibrate(cfg.clearMs)
+    else if (event === 'win') vibrate(cfg.winMs)
+  }
+}
+
 export class Sound {
   constructor(cfg) {
     this.cfg = cfg
     this.muted = false
     this.clips = {}
     this.buffers = {}
+    this.holds = new Map()
   }
   async prepare(asset) {
     const Context = window.AudioContext || window.webkitAudioContext
@@ -12,12 +34,17 @@ export class Sound {
     this.out = ctx.createGain()
     this.out.gain.value = this.cfg.volume
     this.out.connect(ctx.destination)
+    this.prepareFilm()
+    if (this.cfg.freePlay) return
     await Promise.all(
       ['blue', 'red', 'red2'].map(async (name) => {
         const raw = await (await fetch(asset(name + '.wav'))).arrayBuffer()
         this.clips[name] = await ctx.decodeAudioData(raw)
       }),
     )
+  }
+  prepareFilm() {
+    const ctx = this.ctx
     // Original plastic Foley, precomputed to avoid audio work during the roll.
     for (let i = 0; i < 6; i++) {
       const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.21), ctx.sampleRate)
@@ -30,14 +57,70 @@ export class Sound {
         samples[j] =
           i === 5
             ? (n - prev) * 0.16 * (0.72 + 0.28 * Math.sin(x * 409)) * Math.sin(15 * x) ** 2
-            : 0.31 * (n - prev) * Math.exp(-x * 310) +
-              0.59 * tone * Math.exp(-x * 64) +
+            : 0.21 * (n - prev) * Math.exp(-x * 250) +
+              0.42 * tone * Math.exp(-x * 64) +
+              0.21 * Math.sin(6.283 * (870 * x + 2.8 * (1 - Math.exp(-200 * x)))) * Math.exp(-x * 104) +
               0.23 * n * Math.exp(-x * 53) +
               0.18 * Math.sin(x * 2582) * Math.exp(-x * 38)
         prev = n
       }
       this.buffers[i] = buf
     }
+    // Micro-creases over a soft bed of noise. Each grip gets a different starting offset.
+    this.film = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const data = this.film.getChannelData(0)
+    let crease = 0, pitch = 0
+    const decay = Math.exp(-440 / ctx.sampleRate)
+    for (let i = 0; i < data.length; i++) {
+      if (Math.random() < 48 / ctx.sampleRate) {
+        crease = 0.25 + Math.random() * 0.6
+        pitch = (980 + 2300 * Math.random()) * 2 * Math.PI / ctx.sampleRate
+      }
+      data[i] = (Math.random() * 2 - 1) * (0.11 + crease * 0.6) + 0.33 * crease * Math.sin(i * pitch)
+      crease *= decay
+    }
+  }
+  beginHold(cell) {
+    const ctx = this.ctx
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
+    source.buffer = this.film
+    source.loop = true
+    filter.type = 'bandpass'
+    filter.frequency.value = 480
+    filter.Q.value = 2.2
+    gain.gain.value = 0
+    source.connect(filter).connect(gain).connect(this.out)
+    source.start(0, Math.random())
+    source.stop(ctx.currentTime + this.cfg.pressMs / 1000 + 0.1)
+    this.holds.set(cell, { source, filter, gain })
+    this.sample(this.buffers[5], 0.15, 2.1, 0.075)
+    this.chime(183, 0.056, 0.074, 0, 122)
+  }
+  endHold(cell, rebound = 0) {
+    const hold = this.holds.get(cell)
+    if (!hold) return
+    this.holds.delete(cell)
+    const t = this.ctx.currentTime
+    hold.gain.gain.setTargetAtTime(0, t, 0.003)
+    hold.source.stop(t + 0.016)
+    if (!this.muted && rebound > 0.05) {
+      this.chime(182 + 80 * rebound, 0.082 * rebound, 0.105, 0, 480)
+      this.sample(this.buffers[5], 0.22 * rebound, 1.75, 0.055)
+    }
+  }
+  splash() {
+    const ctx = this.ctx, t = ctx.currentTime
+    const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
+    noise.buffer = this.film
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(4300, t)
+    filter.frequency.exponentialRampToValueAtTime(510, t + 0.21)
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.88, t + 0.019)
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.39)
+    noise.connect(filter).connect(gain).connect(this.out)
+    noise.start(t)
+    noise.stop(t + 0.4)
   }
   unlock() {
     this.ctx?.resume().catch(() => {})
@@ -70,7 +153,11 @@ export class Sound {
     s.start(t)
     s.stop(t + duration)
   }
-  play(event, n, strong) {
+  play(event, n, strong, chain = 1, color = null) {
+    if (event === 'release' || event === 'snap') {
+      this.endHold(n, event === 'release' ? strong : 0)
+      return
+    }
     if (!this.ctx || this.muted) return
     const melody = (notes, delay) => notes.forEach((h, i) => this.chime(h, 0.16, 0.65, i * delay))
     switch (event) {
@@ -91,21 +178,46 @@ export class Sound {
         break
       }
       case 'press':
-        this.chime(198, 0.09, 0.22, 0, 504)
+        this.beginHold(n)
+        break
+      case 'stretch': {
+        const voice = this.holds.get(n)
+        if (!voice) break
+        const t = this.ctx.currentTime, p = strong
+        voice.filter.frequency.setTargetAtTime(480 + 2360 * p ** 0.8, t, 0.01)
+        voice.filter.Q.setTargetAtTime(2.2 + 2.5 * p, t, 0.02)
+        voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.15 + p), t, 0.012)
+        break
+      }
+      case 'crumple':
+        this.sample(this.buffers[5], 0.25, 1.45 + 0.35 * Math.random(), 0.065)
+        this.sample(this.buffers[5], 0.12, 0.93 + 0.15 * Math.random(), 0.025)
+        break
+      case 'rub':
+        this.sample(this.buffers[5], 0.12 + 0.12 * strong, 1.45 + 0.6 * strong, 0.09)
         break
       case 'retry':
-        this.sample(this.buffers[2], 1.1, 0.87)
+        this.sample(this.buffers[2], 0.84, 0.87)
+        this.splash()
         this.chime(333, 0.13, 0.32, 0.04, 169)
         this.chime(390, 0.12, 0.14, 0.22, 830)
         this.chime(270, 0.1, 0.17, 0.41, 590)
         break
       case 'squeezePop':
-        this.sample(this.buffers[Math.floor(Math.random() * 5)], 1.12)
+      case 'pop': {
+        const step = Math.min(chain, this.cfg.combo.steps) - 1
+        const { pitchStep, gainStep } = this.cfg.combo
+        const pitch = 0.98 + step * pitchStep + 0.04 * Math.random()
+        const gain = (event === 'squeezePop' ? 0.95 : strong ? 0.99 : 0.56) *
+          (0.97 + step * gainStep + 0.06 * Math.random())
+        this.sample(this.buffers[Math.floor(Math.random() * 5)], gain, pitch)
+        if (color === 'blue') this.chime(720 * pitch, 0.116, 0.16, 0.018, 1090 * pitch)
+        if (color === 'red') {
+          this.chime(1046 * pitch, 0.1, 0.14, 0.018)
+          this.chime(1318 * pitch, 0.063, 0.12, 0.074)
+        }
         break
-      case 'pop':
-        this.sample(this.buffers[Math.floor(Math.random() * 5)], strong ? 1.18 : 0.62)
-        if (strong) this.chime(1046, 0.13, 0.29, 0.03)
-        break
+      }
       case 'crinkle':
         this.sample(this.buffers[5], 0.48, 0.95 + Math.random() * 0.4)
         break

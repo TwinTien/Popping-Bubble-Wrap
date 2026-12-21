@@ -1,13 +1,58 @@
 {
+  "freePlay": true,
   "colors": ["blue", "red", "blue", "red", "red"],
   "introMs": 1100,
   "previewMs": 1050,
   "retryMs": 1550,
-  "pressMs": 420,
-  "recoverMs": 160,
+  "pressMs": 220,
+  "recoverMs": 145,
   "showPopMs": 650,
   "profileHoldMs": 1400,
   "profileDegrees": 48,
+  "membrane": {
+    "height": 0.74,
+    "indent": 0.77,
+    "bulge": 0.27,
+    "strainStart": 0.68,
+    "quiverHz": 15,
+    "quiverDepth": 0.018,
+    "regripMs": 65,
+    "snapMs": 78
+  },
+  "stretchGain": 0.64,
+  "rubDistance": 18,
+  "rubIntervalMs": 56,
+  "crumple": {
+    "settleMs": 70,
+    "liftMs": 195,
+    "shiftPx": 5,
+    "squash": 0.075
+  },
+  "combo": {
+    "windowMs": 700,
+    "steps": 6,
+    "pitchStep": 0.025,
+    "gainStep": 0.018
+  },
+  "motion": {
+    "waveStepMs": 54,
+    "inflateMs": 320,
+    "kickMs": 145,
+    "kickPx": 3,
+    "squashMs": 190,
+    "pullPx": 6,
+    "neighborDelayMs": 24,
+    "neighborMs": 245,
+    "sparkMs": 310
+  },
+  "haptics": {
+    "touchMs": 4,
+    "crumpleMs": 3,
+    "holdMs": [6, 9],
+    "popMs": 14,
+    "clearMs": [14, 48, 9],
+    "winMs": [9, 48, 16, 52, 20]
+  },
   "swipeStartY": 1230,
   "swipeSlop": 0.015,
   "swipeCommit": 0.56,

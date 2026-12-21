@@ -10,8 +10,8 @@ for (const name of ['parcel.png', 'duck.png', 'domes.webp', 'wrap.png', 'blue.wa
   packed.assets[name] =
     'data:' + mime + ';base64,' + readFileSync(new URL('assets/' + name, root)).toString('base64')
 }
-// Bundle these four relative ES modules in dependency order for file:// play.
-const js = ['game', 'audio', 'render', 'main']
+// Bundle relative ES modules in dependency order for file:// play.
+const js = ['game', 'audio', 'membrane', 'render', 'main']
   .map((name) =>
     read(name + '.js')
       .replace(/^import .* from ['"].*['"];?\s*$/gm, '')
