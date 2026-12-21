@@ -210,19 +210,52 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     surface.monitor(layer.getContext('2d'), 160, 160, magnifier.r)
     return layer
   })
-  // Keep the two lips of the split visible after the initial snap. Geometry
-  // depends on the original pop, never on a later tap or the current frame.
-  const slit = new Path2D('M-43 1 L-19 -4 L-11 -3 L-5 -7 L13 -5 L20 -2 L42 -3 L17 3 L5 6 L-4 4 L-14 6 Z')
-  const lip = new Path2D('M-43 1 L-14 6 L-4 4 L5 6 L17 3 L42 -3 L23 7 L8 9 L-3 13 L-15 8 Z')
-  const fold = new Path2D('M-43 1 L-19 -4 L-11 -3 L-5 -7 L13 -5 L20 -2 L42 -3')
+  // Cache by the original press so rubbing, repainting and the angled view share one split.
+  const tears = new WeakMap()
+  function splitFor(cell) {
+    const key = game.presses.get(cell) ?? cells[cell]
+    if (tears.has(key)) return tears.get(key)
+    const half = 19 + Math.random() * 35
+    const angle = (Math.random() - 0.5) * Math.PI
+    const bend = (Math.random() - 0.5) * 16
+    const width = 3 + Math.random() * 3.5
+    const segments = Math.round(half / 6) + 1
+    const fold = new Path2D(), lower = new Path2D()
+    const points = []
+    fold.moveTo(-half, 0)
+    lower.moveTo(-half, 0)
+    for (let i = 1; i < segments; i++) {
+      const u = (i + Math.random() * 0.6 - 0.3) / segments
+      const x = (2 * u - 1) * half
+      const taper = sin(Math.PI * u)
+      const y = bend * taper + (Math.random() - 0.5) * 6
+      const gap = width * taper * (0.65 + 0.7 * Math.random())
+      fold.lineTo(x, y - gap)
+      lower.lineTo(x, y + gap)
+      points.push({ x, y: y + gap, curl: taper * (2 + 5 * Math.random()) })
+    }
+    fold.lineTo(half, 0)
+    lower.lineTo(half, 0)
+    const slit = new Path2D(fold)
+    for (const p of points.reverse()) {
+      slit.lineTo(p.x, p.y)
+      lower.lineTo(p.x, p.y + p.curl)
+    }
+    slit.closePath()
+    lower.closePath()
+    // Keep the tips on the plastic even when a long split starts near the rim.
+    const dx = key.dx ?? 0, dy = key.dy ?? 0
+    const inset = min(0.34, (65 - half) / (Math.hypot(dx, dy) || 1))
+    const split = { slit, fold, lip: lower, angle, x: dx * inset, y: dy * inset }
+    tears.set(key, split)
+    return split
+  }
   function tear(cell, x, y, radius, t, oblique) {
-    const original = game.presses.get(cell)
-    const dx = original?.dx ?? 0, dy = original?.dy ?? 0
+    const split = splitFor(cell)
     const age = t - game.popAt[cell]
-    const snap = age >= 0 && age < elastic.snapMs ? sin(Math.PI * age / elastic.snapMs) : 0
+    const snap = !reducedMotion.matches && age >= 0 && age < elastic.snapMs ? sin(Math.PI * age / elastic.snapMs) : 0
     const amount = game.crumple(cell, t)
     const rub = game.rubs.get(cell)
-    const variant = sin(2.48 * cell + 0.7)
     scope(() => {
       g.translate(x, y)
       g.scale(radius / 73, radius / 73 * (oblique ? tilt : 1))
@@ -238,15 +271,13 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         circle(X, Y, 31, dent)
         g.globalAlpha = 1
       }
-      g.translate(dx * 0.31, dy * 0.31)
-      const angle = (cell % 2 ? 0.54 : -0.54) + 0.27 * variant + dy * 0.003
-      g.rotate(angle)
-      g.scale(0.96 + 0.08 * variant, 1 + snap * 0.9 + amount * 0.6)
-      path(slit, '#334059', '#fcfeff', 4)
-      path(slit, gradient(-7, 12, ['#152138', '#394861', '#8595aa']))
-      path(fold, null, '#5c687e', 1.8)
-      path(lip, gradient(2, 11, ['#fff', '#f3faff', '#96a6bd']), '#ffffffef', 1.2)
-      path('M-43 1 l-10 6 M42 -3 l11 -6 M-5 -7 l-6 -8', null, '#77859dbb', 1.7)
+      g.translate(split.x, split.y)
+      g.rotate(split.angle)
+      g.scale(1, 1 + snap * 0.9 + amount * 0.6)
+      path(split.slit, '#334059', '#fcfeff', 3.5)
+      path(split.slit, gradient(-9, 18, ['#152138', '#394861', '#8595aa']))
+      path(split.fold, null, '#526078', 1.6)
+      path(split.lip, gradient(0, 14, ['#fff', '#f3faff', '#96a6bd']), '#ffffffef', 1.2)
     })
   }
   function pressFilm(cell, x, y, radius, t) {
@@ -269,15 +300,39 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   }
   function profile(x, y, r, type, frame, press) {
     const k = r / 112
-    const rim = type && frame < 12 ? tints[type].ink : '#d0efff'
+    const rim = type && frame < 12 ? tints[type].ink : '#f5f6ff'
     oval(x, y + 7, r * 1.035, r * tilt, '#080d29aa')
     scope(() => {
       glow(rim, 12)
-      oval(x, y, r * 1.025, r * tilt, '#315178', rim, 4)
+      oval(x, y, r * 1.025, r * tilt, type ? '#315178' : '#bfc3d2', rim, 4)
     })
     if (frame < 12) {
+      if (!type) {
+        // The camera looks through the clear dome onto the same film as the sheet.
+        const c = cells[press?.cell ?? 7]
+        scope(() => {
+          g.beginPath()
+          g.ellipse(x, y, r, r * tilt, 0, 0, tau)
+          g.clip()
+          g.drawImage(board, c.x - 73, c.y - 73, 146, 146, x - r, y - r * tilt, 2 * r, 2 * r * tilt)
+        })
+      }
       if (press) surface.monitor(g, x, y, r)
       else g.drawImage(rest[type], x - 160, y - 160)
+      return
+    }
+    // Project the same photographed film and recoil frames as the board.
+    if (!type && press) {
+      const cell = cells[press.cell]
+      scope(() => {
+        g.beginPath()
+        g.ellipse(x, y, r, r * tilt, 0, 0, tau)
+        g.clip()
+        g.translate(x, y)
+        g.scale(r / 73, r / 73 * tilt)
+        g.translate(-cell.x, -cell.y)
+        filmCell(cell, type, frame)
+      })
       return
     }
     g.drawImage(
@@ -357,39 +412,60 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       }
     })
   }
-  function burst(x, y, r, age, type = 0, chain = 1) {
-    if (age < 0 || age >= motion.sparkMs) return
-    const u = age / motion.sparkMs
-    const ink = ['#df9127', '#008fa5', '#cb1557'][type]
-    const color = ['#ffce41', '#43fffa', '#ff64a3'][type]
-    const power = 1 + min(5, chain - 1) * 0.035
+  // Refract a moving band of the sheet, leaving the cut itself in focus.
+  const air = document.createElement('canvas')
+  air.width = air.height = 272
+  const lens = air.getContext('2d')
+  const mask = lens.createRadialGradient(136, 136, 0, 136, 136, 136)
+  mask.addColorStop(0.2, '#ffffff00')
+  mask.addColorStop(0.55, '#ffffff80')
+  mask.addColorStop(0.76, '#fff')
+  mask.addColorStop(0.86, '#fff')
+  mask.addColorStop(1, '#ffffff00')
+  // Tapered reflections on opposite sides of the jet, normal to the split.
+  const gust = new Path2D('M-.76 -.51 Q-.18 -1.1 .62 -.63 Q-.16 -.98 -.76 -.51')
+  const wisp = new Path2D('M-.34 -.64 Q-.23 -.53 -.13 -.26 Q-.25 -.46 -.34 -.64')
+  function releaseAir(cell, x, y, radius, age, oblique) {
+    if (reducedMotion.matches || age < 0 || age >= motion.airMs || game.wrong?.cell === cell) return
+    const split = splitFor(cell)
+    const aspect = oblique ? tilt : 1
+    x += split.x * radius / 73
+    y += split.y * radius / 73 * aspect
+    const u = age / motion.airMs
+    const wave = 1 - (1 - u) ** 2
+    const reach = radius * (0.42 + (oblique ? 1.26 : 1.96) * wave)
+    const strength = (1 - u * u) ** 2
+    const zoom = u < 0.06 ? -0.16 : 0.35 * (1 - u) ** 1.5
+    const sample = reach / (1 + zoom)
+    const kick = g.getTransform().f
+    lens.globalCompositeOperation = 'copy'
+    lens.drawImage(canvas, x - sample, y + kick - sample * aspect,
+      2 * sample, 2 * sample * aspect, 0, 0, air.width, air.height)
+    lens.globalCompositeOperation = 'destination-in'
+    lens.fillStyle = mask
+    lens.fillRect(0, 0, air.width, air.height)
     scope(() => {
-      g.globalAlpha = (1 - u) ** 1.25
-      const radius = r * (0.42 + sqrt(u) * (type === 1 ? 1.56 : 1.04))
-      circle(x, y, radius, null, ink, 11 * (1 - u))
-      circle(x, y, radius, null, '#fffdf2', 6 * (1 - u))
-      if (type === 1) {
-        circle(x, y, radius * 0.75, null, color, 7 * (1 - u))
-        circle(x, y, radius * 0.75 - 3, null, '#fff', 3 * (1 - u))
+      if (!oblique) g.clip(plate)
+      g.translate(x, y)
+      g.scale(1, aspect)
+      // The first frame draws inward. The following frames sweep past the fingertip.
+      g.globalAlpha = 0.55 * strength
+      for (let i = 1; i <= 3; i++) {
+        const r = sample + (reach - sample) * i / 3
+        g.drawImage(air, -r, -r, 2 * r, 2 * r)
       }
-      const count = type === 2 ? 12 : 10
-      for (let i = 0; i < count; i++) {
-        const a = (i + 0.25) * tau / count + chain * 0.45,
-          d = r * (0.46 + sqrt(u) * (1.03 + (i % 3) * 0.32)) * power
-        const X = x + d * cos(a),
-          Y = y + d * sin(a) + 32 * u * u
-        if (type === 2 && i % 2 === 0) {
-          const ray = new Path2D()
-          ray.moveTo(X, Y)
-          ray.lineTo(X + 32 * power * cos(a), Y + 32 * power * sin(a))
-          path(ray, null, ink, 10 * (1 - u))
-          path(ray, null, '#fff4de', 5 * (1 - u))
-        } else if (i % 2) {
-          const s = (i % 3 ? 20 : 28) * power * (1 - u)
-          star(X, Y, s, ink, a + u)
-          star(X, Y, s * 0.8, color, a + u)
-          star(X, Y, s * 0.53, '#fff', a + u)
-        } else circle(X, Y, 6 * (1 - u), '#fff', ink, 2)
+      if (u < 0.06) return
+      g.globalAlpha = strength
+      g.rotate(split.angle)
+      g.scale(reach, reach)
+      for (let i = 0; i < 2; i++) {
+        g.translate(0, 0.033)
+        path(gust, '#46658685')
+        g.translate(0, -0.033)
+        path(gust, '#ffffffed')
+        path(wisp, '#ffffffde')
+        g.rotate(Math.PI + 0.19)
+        g.scale(0.84, 0.92)
       }
     })
   }
@@ -481,11 +557,10 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         profile(x, y, r, type, frame, press)
         if (press && frame >= 12) tear(press.cell, x, y, r, t, true)
       })
-      if (press && !press.flat && age >= 0) {
+      if (press && !press.flat) releaseAir(press.cell, x, y, r, age, true)
+      if (press && !press.flat && game.wrong && age >= 0) {
         const scale = r / max(73, Math.hypot(press.dx, press.dy) / 0.86)
-        const X = x + press.dx * scale, Y = y + press.dy * scale * tilt
-        if (game.wrong) spill(X, Y, age, 1.45)
-        else burst(X, Y, r * 0.68, age, type, press.chain)
+        spill(x + press.dx * scale, y + press.dy * scale * tilt, age, 1.45)
       }
     })
   }
@@ -742,6 +817,13 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       })
       if (press.id != null) pressureRing(press, t)
     }
+    // Draw after all cells, outside the per-pocket clip, so air can cross the seam.
+    if (!reduced && scroll === 0) {
+      for (const { cell } of game.presses.values()) {
+        const c = cells[cell]
+        releaseAir(cell, c.x, c.y, 73, t - game.popAt[cell], false)
+      }
+    }
     if (mode === 'wrong') {
       const { cell, dx, dy } = game.wrong
       const c = cells[cell]
@@ -761,13 +843,6 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
             path('M416 ' + y + ' l54 -28 54 28', null, '#fff8dc', 16)
           })
       }
-    }
-    for (const c of cells) {
-      if (c.i === game.wrong?.cell) continue
-      const press = game.presses.get(c.i)
-      const type = press && !press.silver ? types[press.rank] : 0
-      burst(c.x + (press?.dx ?? 0) * 0.7, c.y + (press?.dy ?? 0) * 0.7,
-        press ? 77 : 51, t - game.popAt[c.i], type, press?.chain)
     }
     g.restore()
     monitor(t, frames)

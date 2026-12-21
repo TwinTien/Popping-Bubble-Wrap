@@ -43,7 +43,7 @@
     "pullPx": 6,
     "neighborDelayMs": 24,
     "neighborMs": 245,
-    "sparkMs": 310
+    "airMs": 240
   },
   "haptics": {
     "touchMs": 4,
