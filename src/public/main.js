@@ -14,14 +14,15 @@ async function loadImage(name) {
 async function boot() {
   const cfg = window.packed?.config || (await (await fetch('tuning.json')).json())
   const sound = new Sound(cfg)
-  const [parcel, duck, domes] = await Promise.all([
+  const [parcel, duck, domes, wrap] = await Promise.all([
     loadImage('parcel.png'),
     loadImage('duck.png'),
     loadImage('domes.webp'),
+    loadImage('wrap.png'),
     sound.prepare(asset).catch((err) => console.warn('Audio unavailable', err)),
   ])
   const game = new Game(cfg, (...args) => sound.play(...args))
-  const render = createRenderer(canvas, game, { parcel, duck, domes })
+  const render = createRenderer(canvas, game, { parcel, duck, domes, wrap })
   let paused = false,
     frozen = 0,
     offset = 0,
@@ -30,6 +31,7 @@ async function boot() {
   function pause(help = false) {
     if (paused) return
     frozen = clock()
+    game.cancelHolds()
     if (game.drag) game.up(frozen, game.drag.id, true)
     paused = true
     sound.ctx?.suspend().catch(() => {})
@@ -82,6 +84,7 @@ async function boot() {
   canvas.onpointerdown = (e) => {
     if (paused || e.button !== 0) return
     e.preventDefault()
+    if (sound.ctx?.state === 'suspended') sound.unlock()
     canvas.setPointerCapture(e.pointerId)
     game.down(clock(), ...point(e), e.pointerId)
   }
@@ -104,6 +107,7 @@ async function boot() {
       game.update(t)
       if (
         (game.mode !== 'ready' && game.mode !== 'won') ||
+        (game.mode === 'ready' && game.freePreview(t)) ||
         t - lastPaint > 48 ||
         game.mode !== canvas.dataset.mode
       ) {

@@ -30,6 +30,7 @@ const allow = new Set([
   'assets/parcel.png',
   'assets/duck.png',
   'assets/domes.webp',
+  'assets/wrap.png',
   'assets/blue.wav',
   'assets/red.wav',
   'assets/red2.wav',

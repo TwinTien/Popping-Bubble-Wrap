@@ -7,7 +7,7 @@ const tau = 2 * Math.PI,
 const colors = [brown, blue, red]
 const { sin, cos, sqrt, abs, min, max } = Math
 
-export function createRenderer(canvas, game, { parcel, duck, domes }) {
+export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
@@ -65,21 +65,125 @@ export function createRenderer(canvas, game, { parcel, duck, domes }) {
       path('M0 -1 Q.13 -.1 .8 0 Q.1 .1 0 1 Q-.11 .1 -.8 0 Q-.13 -.1 0 -1', fill)
     })
   }
-  function dome(x, y, r, type, frame, side = false) {
-    const row = (type + (side ? 2 : 0)) * 3 + Math.floor(frame / 6)
-    const k = r / 112
-    if (side) {
-      oval(x, y + 9, r * 1.04, r * 0.37, '#68350950')
-      oval(x, y, r * 1.04, r * 0.35, '#fff5d1', '#bf8a46', 3)
-    } else oval(x, y + 4, r + 1, r * 0.96, '#56392065', '#ffffffd4', 3)
+  // Source regions in Bao's 992 × 1586 wrap.png. The board only uses the film below the HUD.
+  const pitch = cells[1].x - cells[0].x
+  const tints = [
+    null,
+    { x: 683, y: 834, ink: '#00e2e7', core: '#00b7bf', mid: '#00c9cf' },
+    { x: 304, y: 1025, ink: '#ff0061', core: '#e50650', mid: '#f40b59' },
+  ]
+  const left = [0, 211, 401, 591, 783, 992]
+  const rowY = [170, 361, 553, 744, 936, 1128, 1318, 1509]
+  // Each entry chooses an unmarked row of the same column. Keep the original light direction.
+  const clean = [
+    [2, 6, 5, 6, 0],
+    [5, 6, 6, 5, 1],
+    [2, 6, 5, 6, 2],
+    [5, 6, 6, 5, 4],
+    [2, 6, 5, 6, 5],
+    [6, 6, 6, 6, 6],
+  ]
+  function filmBase() {
+    // Continue the sheet right to the box edges, without extra grid lines or color grading.
+    g.drawImage(wrap, 0, 155, 992, 20, 58, 452, 825, 26)
+    g.drawImage(wrap, 0, 1507, 992, 33, 58, 1413, 825, 27)
+    for (const c of cells) {
+      const col = c.i % 5,
+        row = Math.floor(c.i / 5)
+      const sy = clean[row][col]
+      const x0 = col === 0 ? 58 : Math.round(c.x - pitch / 2)
+      const x1 = col === 4 ? 883 : Math.round(c.x + pitch / 2)
+      const y0 = Math.round(c.y - pitch / 2),
+        y1 = Math.round(c.y + pitch / 2)
+      g.drawImage(
+        wrap,
+        left[col],
+        rowY[sy],
+        left[col + 1] - left[col],
+        rowY[sy + 1] - rowY[sy],
+        x0,
+        y0,
+        x1 - x0,
+        y1 - y0,
+      )
+    }
+  }
+  function dent(c, type, frame) {
+    const row = type * 3 + Math.floor(frame / 6)
     g.drawImage(
       domes,
-      (frame % 6) * 240,
+      (frame % 6) * 240 + 0.65,
+      row * 240 + 0.65,
+      238.7,
+      238.7,
+      c.x - pitch / 2,
+      c.y - pitch / 2,
+      pitch,
+      pitch,
+    )
+  }
+  function filmCell(c, type, frame) {
+    const { x, y } = c
+    if (frame >= 12) {
+      // Use both actual ruptured pockets from the first column, including the crumpled flange.
+      const sy = c.i % 2 ? 361 : 171
+      const d = pitch + 0.5
+      g.drawImage(wrap, 19, sy, 191, 190, x - d / 2, y - d / 2, d, d)
+      if (frame < 14)
+        scope(() => {
+          g.globalAlpha = (14 - frame) * 0.31
+          dent(c, type, frame)
+        })
+      return
+    }
+    if (type === 0) {
+      scope(() => {
+        g.globalAlpha = min(1, frame / 6)
+        dent(c, 0, frame)
+      })
+      return
+    }
+    const tint = tints[type]
+    const r = pitch * 0.462
+    scope(() => {
+      glow(tint.ink + '60', 21)
+      circle(x, y, r, tint.core)
+      glow('transparent', 0)
+      g.beginPath()
+      g.arc(x, y, r, 0, tau)
+      g.clip()
+      // Keep the photographed highlights. Cover the printed example digit so memory
+      // cues can be shown and hidden independently from each persistent colored pocket.
+      g.drawImage(wrap, tint.x - 88, tint.y - 88, 176, 176, x - r, y - r, r * 2, r * 2)
+      const center = g.createRadialGradient(x, y, 0, x, y, r)
+      center.addColorStop(0, tint.core)
+      center.addColorStop(0.54, tint.mid)
+      center.addColorStop(0.72, tint.mid + '00')
+      circle(x, y, r, center)
+    })
+    if (frame)
+      scope(() => {
+        g.globalAlpha = min(1, frame / 7)
+        dent(c, type, frame)
+      })
+  }
+  function profile(x, y, r, type, frame) {
+    const row = type * 3 + Math.floor(frame / 6)
+    const k = r / 112
+    const rim = type && frame < 12 ? tints[type].ink : '#d0efff'
+    oval(x, y + 9, r * 1.035, r * 0.37, '#080d29aa')
+    scope(() => {
+      glow(rim, 12)
+      oval(x, y, r * 1.025, r * 0.35, '#315178', rim, 4)
+    })
+    g.drawImage(
+      domes,
+      (6 + (frame % 6)) * 240,
       row * 240,
       240,
       240,
       x - 120 * k,
-      y - (side ? 155 : 120) * k,
+      y - 155 * k,
       240 * k,
       240 * k,
     )
@@ -91,17 +195,12 @@ export function createRenderer(canvas, game, { parcel, duck, domes }) {
   const screen = g
   g = board.getContext('2d')
   g.drawImage(parcel, 0, 0, 941, 1672)
+  const plate = new Path2D()
+  plate.roundRect(58, 452, 825, 988, 23)
   scope(() => {
-    const plate = new Path2D()
-    plate.roundRect(78.8, 475.8, 782.75, 939.3, 25)
     g.clip(plate)
-    for (let j = 0; j < 7; j++)
-      for (let i = 0; i < 6; i++) {
-        g.drawImage(parcel, 234.2, 1102.2, 155.7, 155.7, 78.8 + 156.55 * i, 475.8 + 156.55 * j, 157.2, 157.2)
-      }
+    filmBase()
   })
-  for (const c of cells) dome(c.x, c.y, 76.3, 0, 0)
-  bar(58, 451, 825, 991, 25, null, '#fff4e3bb', 5)
   g = screen
   g.lineJoin = g.lineCap = 'round'
   function burst(x, y, r, age) {
@@ -120,93 +219,137 @@ export function createRenderer(canvas, game, { parcel, duck, domes }) {
       }
     })
   }
-  function focus(c, t) {
-    const pulse = sin(t * 0.012)
+  function focus(c, type) {
+    const ink = tints[type].ink
     scope(() => {
-      glow('#ffad17', 18)
-      circle(c.x, c.y, 78, null, '#fffdea', 7)
-      circle(c.x, c.y, 84 + 2 * pulse, null, '#ffbd1e', 6)
-      for (let i = -1; i <= 1; i++) {
-        const a = -Math.PI / 2 + i * 0.38,
-          len = 19 + 5 * pulse
-        path(
-          'M' + (c.x + 91 * cos(a)) + ' ' + (c.y + 91 * sin(a)) + ' l' + len * cos(a) + ' ' + len * sin(a),
-          null,
-          '#fff4ad',
-          10,
-        )
+      glow(ink + '58', 18)
+      circle(c.x, c.y, 79, null, '#ffffffee', 8)
+      circle(c.x, c.y, 79, null, ink, 5)
+      for (const dx of [-1, 1])
+        for (const dy of [-1, 1]) {
+          const p = new Path2D()
+          p.moveTo(c.x + dx * 61, c.y + dy * 61)
+          p.lineTo(c.x + dx * 74, c.y + dy * 74)
+          path(p, null, ink, 9)
+        }
+    })
+    scope(() => {
+      g.shadowOffsetY = 7
+      g.shadowOffsetX = 4
+      glow('#130522d9', 10)
+      g.font = 'italic 1000 80px "Arial Black","Segoe UI",system-ui,sans-serif'
+      g.textBaseline = 'middle'
+      g.textAlign = 'center'
+      g.fillStyle = 'white'
+      g.fillText(String(game.guide + 1), c.x - 2, c.y - 2)
+    })
+  }
+  // Keep the same large viewing area throughout the demonstration and the player's turn.
+  // The preview reads only the demonstrated cell or a cell already touched by the player.
+  const panel = new Path2D()
+  panel.roundRect(87, 117, 767, 289, 44)
+  const windowBox = new Path2D()
+  windowBox.roundRect(430, 124, 413, 266, 32)
+  const panelBackground = gradient(117, 289, ['#fff6d8', '#ffedbc', '#ffe6ab'])
+  const night = gradient(124, 266, ['#121938', '#273966', '#475b8c'])
+  const mascot = new Path2D('M96 151 Q169 124 199 135 L239 164 L239 235 L211 256 L211 280 Q180 300 101 283 Z')
+  function closeUp(type, frame, age) {
+    scope(() => {
+      path(windowBox, night, '#a85b22', 6)
+      g.clip(windowBox)
+      const light = g.createRadialGradient(636, 296, 10, 636, 296, 233)
+      light.addColorStop(0, '#6faaff90')
+      light.addColorStop(1, '#3873e000')
+      g.fillStyle = light
+      g.fillRect(428, 119, 418, 277)
+      profile(636, 304, 180, type, frame)
+      if (age >= 0 && age < 360) {
+        g.translate(636, 283)
+        g.scale(1, 0.62)
+        burst(0, 0, 145, age)
       }
     })
   }
-  function monitor(t, frames) {
-    const { mode, next, guide, cfg } = game
-    const show = mode === 'guide',
-      ready = mode === 'ready',
-      done = mode === 'won'
-    const previous = seq[next - 1]?.cell
-    const recent = next > 0 && t - game.popAt[previous] < cfg.showPopMs
-    const active = show ? guide : next - 1
-    const now = seq[active]
-    bar(350, 115, 501, 274, 26, gradient(115, 274, ['#ffefc1', '#ffedbd', '#fff1d5']))
-    if (ready || (show && guide < 0)) {
-      text(ready ? 'Bụp Bụp!' : 'Nhìn kỹ nhé!', 599, 192, ready ? 83 : 59)
-      text(ready ? 'Thử tài trí nhớ' : 'Nhớ thứ tự 5 ô', 599, 264, 42, '#9c4610')
-    } else if (mode === 'wrong') {
-      text('Chưa đúng!', 599, 192, 60, red)
-      text('Cùng xem lại nhé', 599, 260, 42, brown)
-    } else if ((mode === 'clear' || done) && !recent) {
-      text(done ? 'Quà của bạn!' : game.scroll ? 'Cuộn lên nào!' : 'Vuốt lên!', 599, 188, 56)
-      if (done) {
-        for (let i = -1; i <= 1; i++)
-          star(599 + i * 76, 259 + abs(i) * 10, 35 + 5 * sin(t * 0.006 + i), '#ffa20b')
-      } else text('Từ mép dưới hộp', 599, 259, 38, '#924317')
-    } else if (!show && !recent) {
-      text(next ? 'Đúng rồi!' : 'Đến lượt bạn!', 599, 190, 58)
-      text('Chạm ô thứ ' + (next + 1), 599, 258, 44, '#954112')
-    } else {
-      const v = types[active]
-      const popped = frames[now.cell] >= 12
-      text(show ? 'Ghi nhớ' : popped ? 'Bụp!' : 'Đúng!', 467, 187, 47, colors[v], 218)
-      text(show ? 'Ô thứ ' + (guide + 1) : next + ' / 5', 467, 248, 38, brown, 205)
-      scope(() => {
-        const box = new Path2D()
-        box.roundRect(581, 125, 252, 170, 22)
-        path(box, gradient(125, 170, ['#efb967', '#fff6d5']), '#bf772b', 4)
-        g.clip(box)
-        dome(707, 243, 105, v, frames[now.cell], true)
-        burst(707, 225, 77, t - game.popAt[now.cell])
-      })
-    }
-    path('M405 346 L788 346', null, '#dfaa60', 10)
+  function steps(mode, guide, next) {
+    const show = mode === 'guide'
+    path('M127 345 H393', null, '#d4994c', 8)
     seq.forEach((_, i) => {
-      const x = [405, 500, 595, 690, 785][i],
+      const x = 127 + i * 66,
         v = types[i]
       const on = show && i === guide
-      const visible = ready || (show && i <= guide) || i < next
-      const r = on ? 35 + 2 * sin(t * 0.012) : 30
+      const visible = mode === 'ready' || (show && i <= guide) || i < next
+      const r = on ? 31 : 26
       const fill = !visible
         ? ['#fffdf6', '#ffe8b2', '#ffd28a']
         : v === 1
-          ? ['#57e1ff', '#1090ff', '#0164c9']
-          : ['#ff9687', '#ff3734', '#cf161d']
-      circle(x, 346, r, gradient(346 - r, 2 * r, fill), visible ? colors[v] : '#ce8f44', 3)
-      if (i < next) path('M' + (x - 15) + ' 344 l11 12 20 -22', null, '#fffdf0', 7)
-      else if (ready) oval(x - 10, 331, 7, 5, '#ffffffdd')
-      else text(String(i + 1), x, 343, 37, visible ? '#ffffff' : '#935822')
-      if (on) path('M' + x + ' 306 l-12 -16 h24 Z', '#ffbf24', '#923c0a', 3)
+          ? ['#72ffff', '#00cbd1', '#0099a6']
+          : ['#ff90b1', '#ff1464', '#cd004a']
+      circle(x, 345, r, gradient(345 - r, 2 * r, fill), visible ? colors[v] : '#ce8f44', 3)
+      if (i < next) path('M' + (x - 13) + ' 344 l10 10 18 -20', null, '#fffdf0', 6)
+      else if (mode === 'ready') oval(x - 9, 333, 6, 4, '#ffffffdd')
+      else text(String(i + 1), x, 343, 34, visible ? 'white' : '#935822')
+      if (on) circle(x, 345, r + 3, null, '#f69a14', 4)
     })
-    if (show && now && t - game.shownAt < 330) {
-      for (let j = 0; j < 3; j++) {
-        const a = -1.38 + j * 0.45,
-          m = 32 + 8 * sin(t * 0.037)
-        path(
-          'M' + (284 + 33 * cos(a)) + ' ' + (239 + 33 * sin(a)) + ' l' + m * cos(a) + ' ' + m * sin(a),
-          null,
-          '#ff9412',
-          9,
-        )
+  }
+  function monitor(t, frames) {
+    const { mode, guide, next, cfg } = game
+    const ready = mode === 'ready',
+      show = mode === 'guide',
+      done = mode === 'won',
+      wrong = mode === 'wrong'
+    const free = game.freePreview(t)
+    const index = show ? guide : next - 1
+    const current = seq[index]?.cell
+    const age = free ? t - game.popAt[free.cell] : next > 0 ? t - game.popAt[current] : -Infinity
+    const recent = !free && next > 0 && age < cfg.showPopMs
+    const finished = done || (mode === 'clear' && !recent && !free)
+    const showContact = next > 0 && !wrong && age < cfg.profileHoldMs
+    const type = free ? 0 : ready ? 1 : (show && guide >= 0) || showContact ? types[index] : 0
+    const frame = free ? frames[free.cell] : type && !ready ? frames[current] : 0
+    let labels
+    if (free && !show && age < cfg.showPopMs) labels = frame >= 12 ? ['Bụp!', 'Ô bạc'] : ['Bóp', 'tự do']
+    else if (ready) labels = ['Bụp', 'Bụp!']
+    else if (show) labels = guide < 0 ? ['Nhìn kỹ', 'nhé!'] : ['Ghi nhớ', 'Ô ' + (guide + 1)]
+    else if (wrong) labels = ['Sai ô!', 'Xem lại']
+    else if (done) labels = ['Bạn', 'thắng!']
+    else if (mode === 'clear' && !recent) labels = ['Vuốt lên', 'mở quà']
+    else if (recent) labels = [frame >= 12 ? 'Bụp!' : 'Đúng!', next + ' / 5']
+    else labels = ['Chạm', 'ô thứ ' + (next + 1)]
+    scope(() => {
+      g.clip(panel)
+      g.fillStyle = panelBackground
+      g.fillRect(85, 115, 774, 295)
+      // Reuse the mascot on the original parcel at a smaller scale.
+      scope(() => {
+        g.clip(mascot)
+        g.drawImage(parcel, 97, 129, 254, 273, 96, 136, 142, 153)
+      })
+      text(labels[0], 332, 181, ready ? 57 : 42, wrong ? red : brown, 166)
+      text(
+        labels[1],
+        332,
+        246,
+        ready ? 60 : 48,
+        wrong ? brown : type === 1 ? '#007589' : type === 2 ? '#c70e46' : '#9c4511',
+        167,
+      )
+      steps(mode, guide, next)
+      if (!finished) closeUp(type, frame, age)
+      else {
+        path(windowBox, night, '#a85b22', 6)
+        if (done) {
+          text('Quà của bạn!', 636, 203, 47, '#fff5d2', 371)
+          for (let i = -1; i <= 1; i++)
+            star(636 + i * 88, 304 + abs(i) * 10, 42 + 5 * sin(t * 0.006 + i), '#ffca3a')
+        } else {
+          text('Từ mép dưới hộp', 636, 318, 40, '#fff5d2', 376)
+          for (let i = 0; i < 3; i++) {
+            const y = 261 - i * 33 - 10 * sin(t * 0.007)
+            path('M580 ' + y + ' l56 -28 56 28', null, i === 2 ? '#ffca3a' : '#fff6dd', 13)
+          }
+        }
       }
-    }
+    })
   }
   function rollUp() {
     const p = game.scroll,
@@ -220,7 +363,7 @@ export function createRenderer(canvas, game, { parcel, duck, domes }) {
       glow('#491609ab', 18)
       path(
         body,
-        gradient(-r, r * 2, ['#596678', '#cedde9', '#faf8ec', '#abc0d6', '#7790ac', '#576277']),
+        gradient(-r, r * 2, ['#727184', '#d2d6e3', '#fffbf2', '#d3d9e4', '#b2bacb', '#75788a']),
         '#fff3db',
         3,
       )
@@ -275,10 +418,30 @@ export function createRenderer(canvas, game, { parcel, duck, domes }) {
       })
     }
   }
+  // The printed rings cross onto adjacent silver cells. Preserve those narrow
+  // parts of the cover when drawing the free-squeeze animation underneath.
+  const rings = new Path2D()
+  for (const [x, y, rx, ry] of [
+    [488.5, 456, 164, 165],
+    [683, 834, 128, 133],
+    [304, 1025, 97, 98],
+  ]) {
+    for (const pad of [-6, 6]) {
+      rings.moveTo(x + rx + pad, y)
+      rings.ellipse(x, y, rx + pad, ry + pad, 0, 0, tau)
+    }
+  }
   return function render(t) {
     const frames = cells.map((c) => game.frame(c.i, t))
     const { mode, guide, scroll, edge } = game
     g.drawImage(board, 0, 0)
+    if (mode === 'ready')
+      scope(() => {
+        // The cover shows the sample's three colored pockets. Skip one unmarked row to fit 5 × 6.
+        g.clip(plate)
+        g.drawImage(wrap, 0, 155, 992, 972, 58, 452, 825, 805)
+        g.drawImage(wrap, 0, 1318, 992, 221, 58, 1257, 825, 183)
+      })
     if (scroll > 0) {
       bar(52, 447, 837, 998, 12, '#9c582b', '#81401f', 6)
       g.drawImage(duck, 58, 452, 825, 988)
@@ -286,20 +449,28 @@ export function createRenderer(canvas, game, { parcel, duck, domes }) {
       if (edge > 445) g.drawImage(board, 0, 445, 941, edge - 445, 0, 445, 941, edge - 445)
     }
     scope(() => {
+      if (mode === 'ready') {
+        if (!game.free.size) return
+        for (const i of game.free.keys()) filmCell(cells[i], 0, frames[i])
+        g.translate(58, 452)
+        g.scale(825 / 992, 805 / 972)
+        g.translate(0, -155)
+        g.clip(rings, 'evenodd')
+        g.drawImage(wrap, 0, 0)
+        return
+      }
       g.beginPath()
       g.rect(0, 440, 941, max(0, edge - 440))
       g.clip()
       for (const c of cells) {
         const i = seq.findIndex((s) => s.cell === c.i)
         const visible = i >= 0 && (mode !== 'guide' || i <= guide)
-        if ((visible || frames[c.i]) && edge > c.y - 83)
-          dome(c.x, c.y, 76.3, visible ? types[i] : 0, frames[c.i])
+        if ((visible || frames[c.i]) && edge > c.y - 83) filmCell(c, visible ? types[i] : 0, frames[c.i])
       }
     })
     if (mode === 'guide' && guide >= 0) {
       const c = cells[seq[guide].cell]
-      focus(c, t)
-      text(String(guide + 1), c.x, c.y, 70, '#fff')
+      focus(c, types[guide])
     }
     if (mode === 'wrong') {
       const c = cells[game.wrong.cell]

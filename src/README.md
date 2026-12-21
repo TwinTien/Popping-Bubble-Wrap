@@ -12,7 +12,9 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 ## Play and tune
 
-Press Play. Each of the five cells stays colored once shown. Only the current preview cell has a number and highlight. When the numbers disappear, tap the colored cells in order at any pace. Each press starts a pop animation without waiting for release. Repeated touches on a solved cell are ignored. A wrong selection or the review button repeats the same layout from the beginning. Swipe up from the lower edge after five hits. A new game samples five distinct positions from all 30 cells.
+Press Play. Each of the five cells stays colored once shown. Only the current preview cell has a number and highlight. When the numbers disappear, tap the colored cells in order at any pace. Each colored press starts a pop animation without waiting for release. Repeated touches on a solved cell are ignored. A wrong selection or the review button repeats the same layout from the beginning. Swipe up from the lower edge after five hits. A new game samples five distinct positions from all 30 cells.
+
+Silver cells accept free taps or holds. A hold keeps both cameras dented until release. Cancellation restores the bubble. Silver pops do not advance the sequence, trigger a retry or pop again when rolled. If a silver cell becomes a target during the preview, it reinflates when revealed. The latest press owns the close-up.
 
 Edit `public/tuning.json`. Colors are ordered by demonstration step. Preview and animation durations are in milliseconds. They do not constrain player input. Swipe distance is measured in the logical 941 × 1672 canvas. Roll speed is a fraction per millisecond.
 
@@ -22,4 +24,5 @@ Internal concept test under the project's approved preview. Keep release clearan
 
 - `parcel.png` and `duck.png` are unchanged copies of the project's OpenAI ImageGen preview art from `baodevtoolbox/output/unboxing-gameplay-v1.png` and `unboxing-animatic/duck.png`, based on Bao's reference. OpenAI terms apply. Verify underlying reference rights before public release.
 - `blue.wav`, `red.wav`, `red2.wav` are local Windows Zira voice renders from the same project preview, under Windows terms for internal evaluation. Replace or clear voice usage before distribution. No voice engine or font is bundled.
-- `domes.webp` is an original procedural sprite atlas rendered from the project's `unboxing-animatic/domes.cjs`. The optional `tools/atlas.cjs` exporter uses the original local preview setup with @napi-rs/canvas. The shipped atlas is sufficient for normal development, builds and play. The film roll and Web Audio effects adapt the project's original procedural preview code. No third-party audio recordings or music are used.
+- `wrap.png` is the unchanged 992 × 1586 reference supplied by Bao for this demo. Use is limited to project evaluation pending release clearance. The cover omits one plain row to fit 5 × 6. Play uses the intact and flattened regions as sprites. The center of each cyan or rose target masks the sample digit, so the live number can disappear without losing the color. The sample HUD is not drawn.
+- `domes.webp` is an original procedural atlas for pressing, rupture and the oblique view. Rebuild with `node tools/atlas.cjs` from `src/` using @napi-rs/canvas 1.2.1 (MIT) in the project's local preview tools. The packaged WebP is sufficient for builds and play. The roll and Web Audio effects use the project's original procedural preview code.

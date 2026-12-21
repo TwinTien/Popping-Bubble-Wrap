@@ -96,6 +96,9 @@ export class Sound {
       case 'retry':
         this.chime(333, 0.13, 0.32, 0, 169)
         break
+      case 'squeezePop':
+        this.sample(this.buffers[Math.floor(Math.random() * 5)], 1.12)
+        break
       case 'pop':
         this.sample(this.buffers[Math.floor(Math.random() * 5)], strong ? 1.18 : 0.62)
         if (strong) this.chime(1046, 0.13, 0.29, 0.03)

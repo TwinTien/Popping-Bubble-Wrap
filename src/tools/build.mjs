@@ -4,7 +4,7 @@ const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
-for (const name of ['parcel.png', 'duck.png', 'domes.webp', 'blue.wav', 'red.wav', 'red2.wav']) {
+for (const name of ['parcel.png', 'duck.png', 'domes.webp', 'wrap.png', 'blue.wav', 'red.wav', 'red2.wav']) {
   const ext = name.split('.').pop()
   const mime = ext === 'wav' ? 'audio/wav' : 'image/' + ext
   packed.assets[name] =
