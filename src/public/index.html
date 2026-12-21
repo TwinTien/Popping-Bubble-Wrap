@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#141d3d">
+  <title>Bụp Bụp! • Mở hộp cùng Vịt</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="stage" aria-label="Bụp Bụp! Mở hộp cùng Vịt">
+  <canvas width="941" height="1672" aria-label="Bảng 5 cột, 6 hàng. Chạm 5 ô màu theo thứ tự Vịt vừa chỉ."></canvas>
+  <div id="loading" role="status">Đang mở hộp…</div>
+  <button id="pause" aria-label="Tạm dừng" hidden></button>
+  <button id="sound" class="small" aria-label="Tắt tiếng" hidden>
+    <svg viewBox="0 0 32 32"><path d="M3 12h6l8-7v22l-8-7H3Z" fill="currentColor" stroke="none"/><path id="waves" d="M21 10q6 6 0 12M25 6q10 10 0 20"/><path id="silent" d="m22 12 8 8m0-8-8 8"/></svg>
+  </button>
+  <button id="help" class="small" aria-label="Cách chơi" hidden>?</button>
+  <button id="action" hidden>Chơi ngay</button>
+  <section id="overlay" hidden>
+    <article>
+      <h1>Tạm dừng</h1>
+      <p>Vịt sẽ chỉ lần lượt <b>5 ô màu</b>. Khi các số biến mất, chạm các ô màu theo đúng thứ tự Vịt vừa chỉ.</p>
+      <p>Không giới hạn thời gian. Quên thì bấm <b>Xem lại</b>. Đúng cả 5 ô, vuốt lên để mở quà!</p>
+      <button id="resume">Tiếp tục</button>
+      <button id="reset">Ván mới</button>
+    </article>
+  </section>
+  <span id="status" role="status"></span>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

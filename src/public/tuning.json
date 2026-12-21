@@ -1,0 +1,12 @@
+{
+  "colors": ["blue", "red", "blue", "red", "red"],
+  "introMs": 1100,
+  "previewMs": 1050,
+  "retryMs": 1150,
+  "pressMs": 145,
+  "showPopMs": 390,
+  "swipeStartY": 1230,
+  "swipeCommit": 0.56,
+  "rollSpeed": 0.00105,
+  "volume": 0.72
+}

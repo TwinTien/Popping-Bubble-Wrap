@@ -1,0 +1,13 @@
+{
+  "name": "unboxing-bup-bup",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "lan": "node tools/serve.mjs --lan",
+    "build": "node tools/build.mjs",
+    "test": "node --test tools/game.test.mjs"
+  }
+}
