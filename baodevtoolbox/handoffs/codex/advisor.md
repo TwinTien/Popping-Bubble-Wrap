@@ -1,23 +1,23 @@
 # gamejam11 / codex / advisor
 
-Project: gamejam11 · Machine: office · Updated: 2026-12-21 · Session: UNBOXING-WEB v2 free play
+Project: gamejam11 · Machine: office · Updated: 2026-12-21 · Session: UNBOXING-WEB v2 clear film and air release
 
 ## Doing
 
 ## Next
 
-- UNBOXING-WEB v2 is ready for Bao's phone playtest. From src/ run npm run lan on a trusted network and open the displayed URL on a phone. Check the 220 ms hold, off-center pressure, early release, rapid pops, vibration, rubbing and Bơm lại. No physical phone tested yet.
+- Await Bao's feedback on transparency during the 220 ms hold and visibility of the air pulse beyond the fingertip. If the temporary LAN session has expired, run npm run lan from src/ on a trusted network. Codex verified the build and LAN response on office, without a physical phone.
 - Bao explicitly selected projects/Popping-Bubble-Wrap/src/ for the web demo. PROJECT.md still has pending source and status pointers. No tracker was closed.
 
 ## Done
 
-- Revision: 1fc0e48ea3815c212fd4dae0e96bb94364dc9aaf on Popping-Bubble-Wrap (office, local only).
-- Subject: Polish bubble feedback and default to free play
+- Revision: 34665dcc100627c101d8e426a27ce57c7f21eb2c on Popping-Bubble-Wrap (office, local only).
+- Subject: Keep silver bubbles clear under pressure and refine pop effects
 - UNBOXING-WEB v2 free play defaults to 30 inflated silver pockets with manual refill. Bao temporarily disabled colored targets, memory, victory and failure. The memory mode remains available via freePlay in src/public/tuning.json.
 - Both cameras share the pressure surface. Early release restores the film in 145 ms. Re-gripping preserves the shape and restarts the hold timer.
-- Added combo audio, phased haptics, neighbor motion, color effects in memory mode and wave reinflation. Popped film retains a visible split and responds to rubbing without another pop. See src/README.md for tuning and asset provenance.
-- Checks: 18/18 Node tests, offline build, staged diff and full commit verification passed. Chrome mouse and emulated touch covered all 30 pops, release, rubbing, refill and pause/reset on office. Only the vibration requests were simulated.
-- Evidence on office: baodevtoolbox/output/Bup-Bup.html and baodevtoolbox/output/unboxing-web-test/free-start.png, free-hold.png, free-flat.png, free-rub.png and free-restored.png. Original concept preview: baodevtoolbox/output/Unboxing-Gameplay-v1.mp4.
+- The sheet and angled close-up share silver film detail through the dent and after collapse. Each pop generates a variable split that stays fixed during rubbing. A 240 ms refractive air pulse replaces sparks and respects reduced motion. The color effects described in src/README.md predate this change.
+- Checks: 18/18 Node tests, offline build, LAN response, staged diff and full commit verification passed. Chrome emulated touch covered all 30 pops, release, rubbing, refill, pause/reset, corner multitouch and reduced motion.
+- Evidence on office: baodevtoolbox/output/Bup-Bup.html and baodevtoolbox/output/unboxing-web-test/ screenshots silver-clear2-hold.png, air-corners.png and air-flat.png. Original concept preview: baodevtoolbox/output/Unboxing-Gameplay-v1.mp4.
 - Docs/theme-doc.md is the original brief. NotebookLM research and English submission materials are separate jam deliverables.
 
 ## Uncommitted
