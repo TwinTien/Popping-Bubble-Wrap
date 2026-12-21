@@ -10,7 +10,7 @@
 </head>
 <body>
 <main id="stage" aria-label="Bụp Bụp! Mở hộp cùng Vịt">
-  <canvas width="941" height="1672" aria-label="Bảng 5 cột, 6 hàng. Chạm 5 ô màu theo thứ tự Vịt vừa chỉ."></canvas>
+  <canvas width="941" height="1672" aria-label="Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ."></canvas>
   <div id="loading" role="status">Đang mở hộp…</div>
   <button id="pause" aria-label="Tạm dừng" hidden></button>
   <button id="sound" class="small" aria-label="Tắt tiếng" hidden>
@@ -21,8 +21,9 @@
   <section id="overlay" hidden>
     <article>
       <h1>Tạm dừng</h1>
-      <p>Vịt sẽ chỉ lần lượt <b>5 ô màu</b>. Khi các số biến mất, chạm các ô màu theo đúng thứ tự Vịt vừa chỉ.</p>
-      <p><b>Ô bạc</b> cho bạn bóp tự do. Chạm nhanh hoặc giữ rồi thả để nghe tiếng bụp. Không tính vào lượt chơi.</p>
+      <p>Nhớ thứ tự <b>5 ô màu</b> Vịt chỉ. Khi số biến mất, <b>nhấn giữ</b> từng ô theo thứ tự đó đến khi vỡ.</p>
+      <p>Thả sớm, ô sẽ phồng lại. Làm vỡ ô sai, nước chảy ra và bạn chơi lại từ đầu.</p>
+      <p>Giữ <b>ô bạc</b> để bóp chơi, không tính lượt.</p>
       <p>Quên thì bấm <b>Xem lại</b>. Đúng cả 5 ô, vuốt lên để mở quà!</p>
       <button id="resume">Tiếp tục</button>
       <button id="reset">Ván mới</button>

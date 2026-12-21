@@ -12,13 +12,15 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 ## Play and tune
 
-Press Play. Each of the five cells stays colored once shown. Only the current preview cell has a number and highlight. When the numbers disappear, tap the colored cells in order at any pace. Each colored press starts a pop animation without waiting for release. Repeated touches on a solved cell are ignored. A wrong selection or the review button repeats the same layout from the beginning. Swipe up from the lower edge after five hits. A new game samples five distinct positions from all 30 cells.
+Press Play. Each of the five cells stays colored once shown. Only the current preview cell has a number and highlight. When the numbers disappear, hold the colored cells in order until each pops. There is no time limit between choices. Repeated touches on a solved cell are ignored. A wrong pop spills water and repeats the same layout from the beginning. The review button repeats the layout on demand. Swipe up from the lower edge after five hits. A new game samples five distinct positions from all 30 cells.
 
-Silver cells accept free taps or holds. A hold keeps both cameras dented until release. Cancellation restores the bubble. Silver pops do not advance the sequence, trigger a retry or pop again when rolled. If a silver cell becomes a target during the preview, it reinflates when revealed. The latest press owns the close-up.
+All playable cells pop automatically at the hold threshold. Releasing early, sliding off a cell or cancelling a touch restores it without changing progress. The indentation follows the pointer within the cell. The 48° close-up follows the latest active hold, with priority given to a wrong pop. Silver pops do not advance the sequence, trigger a retry or pop again when rolled. If a silver cell becomes a target during the preview, it reinflates when revealed.
 
-Edit `public/tuning.json`. Colors are ordered by demonstration step. Preview and animation durations are in milliseconds. They do not constrain player input. Swipe distance is measured in the logical 941 × 1672 canvas. Roll speed is a fraction per millisecond.
+Edit `public/tuning.json`. Colors are ordered by demonstration step. Times are in milliseconds. `pressMs` (420) sets the hold threshold, `recoverMs` (160) controls reinflation and `retryMs` (1550) starts at the wrong pop. Swipe distance is measured in the logical 941 × 1672 canvas. Roll speed is a fraction per millisecond.
 
 ## Asset provenance and use
+
+The close-up angle is baked into `domes.webp`. Rebuild the atlas after changing `profileDegrees`.
 
 Internal concept test under the project's approved preview. Keep release clearance separate.
 

@@ -1,6 +1,7 @@
 // Offline, deterministic material bake for the film. The game only decodes one WebP.
 const { writeFileSync } = require('node:fs')
 const { join } = require('node:path')
+const { profileDegrees } = require('../public/tuning.json')
 const { createCanvas } = require('../../baodevtoolbox/output/popspell-animatic/node_modules/@napi-rs/canvas')
 const { sin, cos, abs, exp, min, max, atan2, hypot, sqrt, round } = Math
 const size = 240,
@@ -14,7 +15,7 @@ function fade(x) {
   return t * t * (3 - 2 * t)
 }
 
-// An inflated sheet, a finger indentation and a buckled film share a single height field.
+// Bake the overall compression. The local indentation follows the live pointer.
 function membrane(frame, seed, side) {
   const force = clamp(frame / 10)
   const air = frame < 12 ? 1 : frame === 12 ? 0.54 : frame === 13 ? 0.19 : 0
@@ -65,9 +66,8 @@ function membrane(frame, seed, side) {
         folds += 0.026 * abs(sin(6 * x + 5 * y + warp * 0.74)) + 0.014 * abs(sin(11 * x - 4 * y + warp * 1.3))
       }
       const bubble = 0.893 * sqrt(max(0, 1 - r * r))
-      const compression = force * (0.715 * exp(-r * r * 3.9) + 0.06) * (1 - r ** 4)
-      const height = air * (bubble - compression) * (1 - 0.37 * force * force)
-      const pinch = dent * (0.026 * abs(pleat) + 0.004 * sin(24 * a + warp)) * r
+      const height = air * bubble * (1 - 0.54 * force)
+      const pinch = dent * (0.012 * abs(pleat) + 0.002 * sin(24 * a + warp)) * r ** 3
       const collapse = flat * (0.022 + folds * min(1, r * 3.1) + recoil * sin(17 * r + 5 * a))
       const film =
         (side ? 0.16 : 1) * (1 - 0.88 * flat) * edge * (skirt + 0.008 * bell((seal - 0.022) / 0.012)) +
@@ -121,7 +121,7 @@ function shade(x, y, r, nx, ny, nz, air, dent, type, seed, side) {
     0.09 * bell((r - 0.805) / 0.12) +
     0.039 * sin(2 * a + seed) * d +
     0.034 * cos(x * 7 - y * 3 + seed) -
-    0.085 * dent * bell(d / 0.37)
+    0.025 * dent
   const hue = 0.5 + 0.5 * sin(4 * x + 5 * y + seed)
   const shimmer = air * bell((r - 0.72) / 0.22) * clamp(0.5 + nx + 0.43 * ny)
   const warpFilm = sin(9 * x + 6 * y + seed) + 0.64 * cos(8 * x - 9 * y)
@@ -152,7 +152,8 @@ function tile(ctx, frame, type, side, seed) {
   const { heights: h, radii, air, dent } = membrane(frame, seed, side)
   const image = ctx.createImageData(size, size),
     out = image.data
-  const view = side ? 0.345 : 1,
+  // Keep the projected rim inside the tile.
+  const view = side ? sin(profileDegrees * Math.PI / 180) : 1,
     up = sqrt(1 - view * view)
   for (let i = 1; i <= size; i++) {
     let last = null
@@ -180,7 +181,7 @@ function tile(ctx, frame, type, side, seed) {
         seed,
         side,
       )
-      const row = side ? round(155 + half * (y * view - h[p] * up)) : j - 1
+      const row = side ? round(136 + half * (y * view - h[p] * up)) : j - 1
       if (!side) {
         const k = ((j - 1) * size + i - 1) * 4
         out[k] = rgb[0]

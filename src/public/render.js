@@ -167,14 +167,69 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         dent(c, type, frame)
       })
   }
+  // Same projection as tools/atlas.cjs. Project the contact through the current dome height.
+  const tilt = sin(game.cfg.profileDegrees * Math.PI / 180)
+  const magnifier = { x: 636, y: 268, r: 148 }
+  function contact(press, x, y, r, frame, oblique) {
+    const dx = press.dx / 73, dy = press.dy / 73
+    const distance = Math.hypot(dx, dy)
+    const inset = min(1, 0.9 / (distance || 1))
+    const force = min(frame / 10, 1)
+    const height = frame >= 12 ? 0 : 0.957 * (1 - 0.54 * force)
+    const z = height * (1 - 0.55 * force) * sqrt(max(0, 1 - (distance * inset) ** 2))
+    return {
+      x: x + dx * r * inset,
+      y: y + r * (oblique ? dy * inset * tilt - z * sqrt(1 - tilt * tilt) : dy * inset),
+      height,
+    }
+  }
+  function indentation(press, t, x, y, r, frame, oblique) {
+    const force = game.pressure(press, t)
+    const point = contact(press, x, y, r, frame, oblique)
+    const depth = oblique ? tilt : 1
+    scope(() => {
+      // The back of the dome projects above the rim; the front ends at the seal.
+      const back = Math.hypot(depth, point.height * sqrt(1 - depth * depth))
+      g.beginPath()
+      g.ellipse(x, y, r, r * back, 0, Math.PI, tau)
+      g.ellipse(x, y, r, r * depth, 0, 0, Math.PI)
+      g.clip()
+      g.translate(point.x, point.y)
+      g.scale(1, depth)
+      const radius = r * (0.23 + 0.32 * sqrt(force))
+      const hollow = g.createRadialGradient(0, 0, 0, 0, 0, radius)
+      hollow.addColorStop(0, '#13234ab5')
+      hollow.addColorStop(0.49, '#11173591')
+      hollow.addColorStop(0.68, '#1a1a3f55')
+      hollow.addColorStop(0.83, '#ffffff73')
+      hollow.addColorStop(1, '#ffffff00')
+      g.globalAlpha = press.id == null ? min(1, force * 3) : 0.76 + force * 0.24
+      circle(0, 0, radius, hollow)
+      const shine = new Path2D()
+      shine.arc(0, 0, radius * 0.67, 0.3, 1.66)
+      path(shine, null, '#ffffffd9', radius * 0.105)
+      const shade = new Path2D()
+      shade.arc(0, 0, radius * 0.63, 3.5, 4.83)
+      path(shade, null, '#1514336e', radius * 0.13)
+      if (oblique && press.id != null) circle(0, 0, r * 0.063, '#fffce9', '#3a214e88', r * 0.014)
+    })
+  }
+  function pressureRing(press, t) {
+    const c = cells[press.cell]
+    circle(c.x, c.y, 77, null, '#462344c9', 10)
+    const arc = new Path2D()
+    arc.arc(c.x, c.y, 77, -tau / 4, tau * (game.pressure(press, t) - 0.25))
+    path(arc, null, '#ffe254', 7)
+    circle(c.x + press.dx, c.y + press.dy, 7, '#fff', '#462344', 2)
+  }
   function profile(x, y, r, type, frame) {
     const row = type * 3 + Math.floor(frame / 6)
     const k = r / 112
     const rim = type && frame < 12 ? tints[type].ink : '#d0efff'
-    oval(x, y + 9, r * 1.035, r * 0.37, '#080d29aa')
+    oval(x, y + 7, r * 1.035, r * tilt, '#080d29aa')
     scope(() => {
       glow(rim, 12)
-      oval(x, y, r * 1.025, r * 0.35, '#315178', rim, 4)
+      oval(x, y, r * 1.025, r * tilt, '#315178', rim, 4)
     })
     g.drawImage(
       domes,
@@ -183,7 +238,7 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       240,
       240,
       x - 120 * k,
-      y - 155 * k,
+      y - 136 * k,
       240 * k,
       240 * k,
     )
@@ -217,6 +272,44 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         if (i % 2) star(X, Y, (i % 3 ? 18 : 29) * (1 - u), i % 3 ? '#fffadd' : '#ffba27', a + u)
         else circle(X, Y, 6 * (1 - u), 'white')
       }
+    })
+  }
+  function spill(x, y, age, scale) {
+    const u = age / game.cfg.retryMs
+    const flow = min(1, age / 190)
+    scope(() => {
+      g.translate(x, y)
+      g.scale(scale, scale)
+      g.globalAlpha = min(1, (1 - u) * 5)
+      const water = gradient(-10, 102, ['#74faff', '#129cee', '#00d5ff'])
+      const line = '#0061a6'
+      // An initial splash, followed by a continuous stream and falling beads.
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4, f = age / (415 + (i % 4) * 58)
+        if (f >= 1) continue
+        const X = cos(a) * f * 125, Y = sin(a) * f * 72 - 135 * f + 243 * f ** 2
+        const r = (7 + i % 5) * sqrt(1 - f)
+        circle(X, Y, r, water, line, 1.5)
+        circle(X - r / 3, Y - r / 3, r / 3, 'white')
+      }
+      const length = 95 * flow
+      const stream = new Path2D()
+      for (let i = 0; i <= 22; i++) {
+        const d = i / 22
+        const X = sin(d * 8 - age * 0.018) * 4 * d + 12 * sin(d * 4)
+        stream.lineTo(X, d * length)
+      }
+      const width = 7 + 11 * (1 - u)
+      path(stream, null, line, width + 4)
+      path(stream, null, water, width)
+      g.translate(-width / 4, 0)
+      path(stream, null, '#ddffff', width * 0.22)
+      g.translate(width / 4, 0)
+      oval(0, 0, 17, 11, water, line, 2)
+      oval(-5, -4, 7, 3, '#fff')
+      const drop = (age % 300) / 300
+      oval(-9, length, width * 0.76, width, water, line, 2)
+      if (flow === 1) oval(-9, length + 95 * drop ** 2, 6, 10, water, line, 2)
     })
   }
   function focus(c, type) {
@@ -253,7 +346,7 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   const panelBackground = gradient(117, 289, ['#fff6d8', '#ffedbc', '#ffe6ab'])
   const night = gradient(124, 266, ['#121938', '#273966', '#475b8c'])
   const mascot = new Path2D('M96 151 Q169 124 199 135 L239 164 L239 235 L211 256 L211 280 Q180 300 101 283 Z')
-  function closeUp(type, frame, age) {
+  function closeUp(type, frame, age, press, t) {
     scope(() => {
       path(windowBox, night, '#a85b22', 6)
       g.clip(windowBox)
@@ -262,11 +355,13 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       light.addColorStop(1, '#3873e000')
       g.fillStyle = light
       g.fillRect(428, 119, 418, 277)
-      profile(636, 304, 180, type, frame)
-      if (age >= 0 && age < 360) {
-        g.translate(636, 283)
-        g.scale(1, 0.62)
-        burst(0, 0, 145, age)
+      const { x, y, r } = magnifier
+      profile(x, y, r, type, frame)
+      if (press && frame < 12) indentation(press, t, x, y, r, frame, true)
+      if (press && age >= 0) {
+        const p = contact(press, x, y, r, frame, true)
+        if (game.wrong) spill(p.x, p.y, age, 1.45)
+        else burst(p.x, p.y, r, age)
       }
     })
   }
@@ -297,24 +392,22 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       show = mode === 'guide',
       done = mode === 'won',
       wrong = mode === 'wrong'
-    const free = game.freePreview(t)
-    const index = show ? guide : next - 1
-    const current = seq[index]?.cell
-    const age = free ? t - game.popAt[free.cell] : next > 0 ? t - game.popAt[current] : -Infinity
-    const recent = !free && next > 0 && age < cfg.showPopMs
-    const finished = done || (mode === 'clear' && !recent && !free)
-    const showContact = next > 0 && !wrong && age < cfg.profileHoldMs
-    const type = free ? 0 : ready ? 1 : (show && guide >= 0) || showContact ? types[index] : 0
-    const frame = free ? frames[free.cell] : type && !ready ? frames[current] : 0
+    const press = game.preview(t)
+    const age = press ? t - game.popAt[press.cell] : -Infinity
+    const recent = age >= 0 && age < cfg.showPopMs
+    const finished = done || (mode === 'clear' && !recent && press?.id == null && !press?.silver)
+    const type = press ? (press.silver ? 0 : types[press.rank]) : ready ? 1 : show && guide >= 0 ? types[guide] : 0
+    const frame = press ? frames[press.cell] : 0
     let labels
-    if (free && !show && age < cfg.showPopMs) labels = frame >= 12 ? ['Bụp!', 'Ô bạc'] : ['Bóp', 'tự do']
+    if (press?.id != null && !show) labels = ['Giữ...', press.silver ? 'Ô bạc' : 'Ô màu']
+    else if (press?.silver && !show && recent) labels = ['Bụp!', 'Ô bạc']
     else if (ready) labels = ['Bụp', 'Bụp!']
     else if (show) labels = guide < 0 ? ['Nhìn kỹ', 'nhé!'] : ['Ghi nhớ', 'Ô ' + (guide + 1)]
     else if (wrong) labels = ['Sai ô!', 'Xem lại']
     else if (done) labels = ['Bạn', 'thắng!']
     else if (mode === 'clear' && !recent) labels = ['Vuốt lên', 'mở quà']
-    else if (recent) labels = [frame >= 12 ? 'Bụp!' : 'Đúng!', next + ' / 5']
-    else labels = ['Chạm', 'ô thứ ' + (next + 1)]
+    else if (recent) labels = ['Bụp!', next + ' / 5']
+    else labels = ['Giữ', 'ô thứ ' + (next + 1)]
     scope(() => {
       g.clip(panel)
       g.fillStyle = panelBackground
@@ -334,7 +427,7 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         167,
       )
       steps(mode, guide, next)
-      if (!finished) closeUp(type, frame, age)
+      if (!finished) closeUp(type, frame, age, press, t)
       else {
         path(windowBox, night, '#a85b22', 6)
         if (done) {
@@ -450,8 +543,8 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     }
     scope(() => {
       if (mode === 'ready') {
-        if (!game.free.size) return
-        for (const i of game.free.keys()) filmCell(cells[i], 0, frames[i])
+        if (!game.presses.size) return
+        for (const i of game.presses.keys()) filmCell(cells[i], 0, frames[i])
         g.translate(58, 452)
         g.scale(825 / 992, 805 / 972)
         g.translate(0, -155)
@@ -472,10 +565,19 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       const c = cells[seq[guide].cell]
       focus(c, types[guide])
     }
+    for (const press of game.presses.values()) {
+      const c = cells[press.cell]
+      if (frames[c.i] >= 12) continue
+      indentation(press, t, c.x, c.y, 73, frames[c.i], false)
+      if (press.id != null) pressureRing(press, t)
+    }
     if (mode === 'wrong') {
-      const c = cells[game.wrong.cell]
-      circle(c.x, c.y, 73, '#7819097a', '#ff4b34', 9)
-      text('×', c.x, c.y - 5, 98, '#fff')
+      const { cell, dx, dy } = game.wrong
+      const c = cells[cell]
+      circle(c.x, c.y, 74, null, '#e63728', 7)
+      spill(c.x + dx, c.y + dy, t - game.popAt[cell], 1)
+      circle(c.x + 51, c.y - 51, 26, '#e63728', '#fff', 4)
+      text('×', c.x + 51, c.y - 56, 48, '#fff')
     }
     if (mode === 'clear') {
       rollUp()
@@ -489,7 +591,11 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
           })
       }
     }
-    for (const c of cells) burst(c.x, c.y, 77, t - game.popAt[c.i])
+    for (const c of cells) {
+      if (c.i === game.wrong?.cell) continue
+      const press = game.presses.get(c.i)
+      burst(c.x + (press?.dx ?? 0), c.y + (press?.dy ?? 0), 77, t - game.popAt[c.i])
+    }
     monitor(t, frames)
     if (mode === 'won') confetti(t)
     for (const x of [121, 237, 338, 452, 578, 659, 820]) {

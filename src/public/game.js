@@ -19,9 +19,8 @@ export class Game {
     this.guide = -1
     this.wrong = null
     this.popAt = cells.map(() => Infinity)
-    this.touchedAt = cells.map(() => Infinity)
     this.drag = null
-    this.free = new Map()
+    this.presses = new Map()
     this.scroll = this.destination = this.crinkleAt = 0
   }
   start(t) {
@@ -41,27 +40,32 @@ export class Game {
   }
   get count() {
     // Count sequence hits and cells cleared by the roll, never free squeezes.
-    return this.popAt.filter((time, cell) => Number.isFinite(time) && !this.free.has(cell)).length
+    return this.popAt.filter(
+      (time, cell) => Number.isFinite(time) && !this.presses.get(cell)?.silver && cell !== this.wrong?.cell,
+    ).length
   }
-  freePreview(t) {
-    if (this.mode === 'wrong' || this.mode === 'won' || this.destination > 0) return null
-    let latest = null
-    const target = this.seq[this.next - 1]?.cell
-    for (const squeeze of this.free.values()) {
-      if (t - this.popAt[squeeze.cell] >= this.cfg.profileHoldMs) continue
-      if (
-        this.next &&
-        this.touchedAt[target] > squeeze.start &&
-        (squeeze.id === null || t - this.popAt[target] < this.cfg.showPopMs)
-      )
-        continue
-      if (!latest || squeeze.start >= latest.start) latest = squeeze
+  preview(t) {
+    if (this.wrong) return this.wrong
+    if (this.mode === 'won' || this.destination > 0) return null
+    let held = null, latest = null
+    for (const press of this.presses.values()) {
+      if (t - this.popAt[press.cell] >= this.cfg.profileHoldMs) continue
+      if (press.id != null) held = press
+      latest = press
     }
-    return latest
+    return held ?? latest
   }
-  cancelHolds(id) {
-    for (const [cell, press] of this.free) {
-      if (press.id !== null && (id === undefined || press.id === id)) this.free.delete(cell)
+  pressure(press, t) {
+    const elapsed = (press.released ?? t) - press.start
+    const recovery = press.released == null ? 1 : clamp(1 - (t - press.released) / this.cfg.recoverMs) ** 2
+    return clamp(elapsed / this.cfg.pressMs) * recovery
+  }
+  cancelHolds(t, id) {
+    for (const press of this.presses.values()) {
+      if (press.id != null && (id === undefined || press.id === id)) {
+        press.id = null
+        press.released = t
+      }
     }
   }
   pop(cell, t) {
@@ -75,7 +79,7 @@ export class Game {
         this.guide++
         // An unrevealed target behaves just like any other silver pocket.
         const revealed = this.seq[this.guide].cell
-        this.free.delete(revealed)
+        this.presses.delete(revealed)
         this.popAt[revealed] = Infinity
         this.shownAt = t
         this.advanceAt = t + this.cfg.previewMs
@@ -85,25 +89,32 @@ export class Game {
         this.sound('turn')
       }
     }
-    for (const [cell, press] of this.free) {
-      if (t >= press.due && !Number.isFinite(this.popAt[cell])) {
+    // Resolve simultaneous holds in press order. Only a rupture commits a choice.
+    for (const [cell, press] of this.presses) {
+      if (press.released != null && t - press.released >= this.cfg.recoverMs) this.presses.delete(cell)
+      if (press.id == null || t - press.start < this.cfg.pressMs) continue
+      press.id = null
+      if (press.silver) {
         this.popAt[cell] = t
         this.sound('squeezePop')
+      } else if (press.rank !== this.next) {
+        this.popAt[cell] = t
+        this.wrong = press
+        this.mode = 'wrong'
+        this.cancelHolds(t)
+        this.sound('retry')
+        break
+      } else {
+        this.pop(cell, t)
+        this.next++
+        if (this.next === this.seq.length) {
+          this.mode = 'clear'
+          this.lastFrame = t
+          this.sound('clear')
+        }
       }
     }
-    // A touch is accepted immediately. Its animation never blocks another choice.
-    if (this.mode === 'play' || this.mode === 'wrong') {
-      for (const { cell } of this.seq) {
-        if (t - this.touchedAt[cell] >= this.cfg.pressMs && !Number.isFinite(this.popAt[cell]))
-          this.pop(cell, t)
-      }
-      if (this.mode === 'wrong' && t - this.wrong.t >= this.cfg.retryMs) this.review(t)
-      else if (this.seq.every(({ cell }) => Number.isFinite(this.popAt[cell]))) {
-        this.mode = 'clear'
-        this.lastFrame = t
-        this.sound('clear')
-      }
-    }
+    if (this.wrong && t - this.popAt[this.wrong.cell] >= this.cfg.retryMs) this.review(t)
     if (this.mode === 'clear') {
       const step = Math.min(60, t - this.lastFrame) * this.cfg.rollSpeed
       this.lastFrame = t
@@ -118,7 +129,7 @@ export class Game {
           const offset = (Math.floor(c.i / 5) % 2 ? 1 : -1) * ((c.i % 5) - 2) * 19
           if (this.edge > c.y + offset + 98) continue
           // An already flattened cell crosses the roller silently.
-          this.free.delete(c.i)
+          this.presses.delete(c.i)
           if (!Number.isFinite(this.popAt[c.i])) this.pop(c.i, t)
         }
       }
@@ -142,45 +153,39 @@ export class Game {
       if (this.destination > 0) return
     }
     const c = cells.find((c) => Math.hypot(x - c.x, y - c.y) <= 78)
-    if (!c || this.free.has(c.i) || Number.isFinite(this.touchedAt[c.i])) return
+    if (!c || this.presses.get(c.i)?.id != null || Number.isFinite(this.popAt[c.i])) return
     // On the cover, the source artwork already has two flat and three marked cells.
     if (this.mode === 'ready' && [0, 5, 7, 18, 21].includes(c.i)) return
     const rank = this.seq.findIndex((s) => s.cell === c.i)
-    if (this.mode === 'ready' || rank < 0 || (this.mode === 'guide' && rank > this.guide)) {
-      this.free.set(c.i, { cell: c.i, id, start: t, due: Infinity })
-      this.sound('press')
-      return
-    }
-    if (this.mode !== 'play' || this.next === this.seq.length) return
-    if (c.i !== this.seq[this.next].cell) {
-      this.wrong = { cell: c.i, t }
-      this.mode = 'wrong'
-      this.sound('retry')
-      return
-    }
-    this.touchedAt[c.i] = t
-    this.next++
+    const silver = this.mode === 'ready' || rank < 0 || (this.mode === 'guide' && rank > this.guide)
+    if (!silver && this.mode !== 'play') return
+    // Re-pressing a recovering cell starts a fresh hold at the end of the queue.
+    this.presses.delete(c.i)
+    this.presses.set(c.i, { cell: c.i, id, start: t, rank, silver, dx: x - c.x, dy: y - c.y })
     this.sound('press')
   }
   move(t, x, y, id) {
+    for (const press of this.presses.values()) {
+      if (press.id !== id) continue
+      const c = cells[press.cell]
+      if (Math.hypot(x - c.x, y - c.y) > 78) this.cancelHolds(t, id)
+      else {
+        press.dx = x - c.x
+        press.dy = y - c.y
+      }
+    }
     if (this.drag?.id === id) {
       const amount = (this.drag.y - y) / 1060
       if (amount > this.cfg.swipeSlop || this.destination > 0) {
-        this.cancelHolds()
+        this.cancelHolds(t)
         this.destination = Math.max(this.destination, clamp(this.drag.base + amount))
       }
     }
   }
   up(t, id, cancelled = false) {
-    if (cancelled) this.cancelHolds(id)
-    else {
-      for (const press of this.free.values()) {
-        if (press.id !== id) continue
-        press.id = null
-        press.due = Math.max(t, press.start + this.cfg.pressMs)
-      }
-      this.update(t)
-    }
+    // A release at the threshold can land between two animation frames.
+    if (!cancelled) this.update(t)
+    this.cancelHolds(t, id)
     if (this.drag?.id === id) {
       this.drag = null
       if (!cancelled && this.destination >= this.cfg.swipeCommit) this.destination = 1
@@ -190,8 +195,7 @@ export class Game {
   frame(cell, t) {
     const elapsed = t - this.popAt[cell]
     if (elapsed >= 0) return Math.min(17, 12 + Math.floor(elapsed * 0.06))
-    const age = t - (this.free.get(cell)?.start ?? this.touchedAt[cell])
-    if (age >= 0) return 1 + Math.floor(10 * clamp(age / this.cfg.pressMs))
-    return 0
+    const press = this.presses.get(cell)
+    return press ? Math.ceil(11 * this.pressure(press, t)) : 0
   }
 }

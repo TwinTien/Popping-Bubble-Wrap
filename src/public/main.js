@@ -31,7 +31,7 @@ async function boot() {
   function pause(help = false) {
     if (paused) return
     frozen = clock()
-    game.cancelHolds()
+    game.cancelHolds(frozen)
     if (game.drag) game.up(frozen, game.drag.id, true)
     paused = true
     sound.ctx?.suspend().catch(() => {})
@@ -71,7 +71,10 @@ async function boot() {
     if (!sound.muted) sound.play('turn')
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !['ready', 'won'].includes(game.mode)) pause()
+    if (document.hidden) {
+      if (game.mode === 'ready') game.cancelHolds(clock())
+      else if (game.mode !== 'won') pause()
+    }
   })
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') paused ? resume() : pause()
@@ -107,7 +110,7 @@ async function boot() {
       game.update(t)
       if (
         (game.mode !== 'ready' && game.mode !== 'won') ||
-        (game.mode === 'ready' && game.freePreview(t)) ||
+        (game.mode === 'ready' && game.preview(t)) ||
         t - lastPaint > 48 ||
         game.mode !== canvas.dataset.mode
       ) {
@@ -129,7 +132,7 @@ async function boot() {
         el('status').textContent = {
           ready: 'Bụp Bụp!',
           guide: 'Ghi nhớ thứ tự 5 ô',
-          play: 'Đã chọn đúng ' + game.next + ' trên 5 ô',
+          play: 'Đã làm vỡ đúng ' + game.next + ' trên 5 ô',
           wrong: 'Chưa đúng. Xem lại từ đầu.',
           clear: 'Vuốt lên để mở hộp',
           won: 'Bạn đã nhận được Vịt!',
