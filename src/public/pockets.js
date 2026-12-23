@@ -18,15 +18,17 @@ function arcLine(ctx,r,start,end,color,width){
   ctx.lineWidth=width
   ctx.stroke()
 }
-export function drawPocket(ctx,c,material,flat=false,pose=null){
+export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0){
   const [base,ink,light,mid,low,spent]=skins[material]
   const d=Math.min(1,pose?.depth||0)
   ctx.save()
   ctx.translate(c.x,c.y)
   ctx.lineCap='round'
-  dot(ctx,0,0,75,75,base)
+  if(!charge) dot(ctx,0,0,75,75,base)
+  const growth=1+charge*.024+bounce*.045
+  ctx.scale(growth,growth)
   dot(ctx,0,3,71,71,ink+'80')
-  dot(ctx,0,0,71,71,ink)
+  dot(ctx,0,0,71,71,charge===3 ? "#bf641c" : ink)
   if(flat){
     dot(ctx,0,0,69,69,spent)
     arcLine(ctx,65,.35,2.8,light+'b0',5)
@@ -48,6 +50,16 @@ export function drawPocket(ctx,c,material,flat=false,pose=null){
     color.addColorStop(.92,low)
     color.addColorStop(1,mid)
     dot(ctx,0,0,66,66,color)
+    if(charge){
+      const warm=ctx.createRadialGradient(-18,-24,0,0,0,67)
+      warm.addColorStop(0,'#fff8ad')
+      warm.addColorStop(.55,'#ffbe35')
+      warm.addColorStop(.95,'#ff8416')
+      warm.addColorStop(1,'#ffe086')
+      ctx.globalAlpha=[0,.14,.43,1][charge]
+      dot(ctx,0,0,67,67,warm)
+      ctx.globalAlpha=1
+    }
     arcLine(ctx,62,.24,2.2,light+'a8',5)
     arcLine(ctx,52,.56,1.04,light+'b5',6)
     if(d>.01){
@@ -55,8 +67,8 @@ export function drawPocket(ctx,c,material,flat=false,pose=null){
       ctx.translate((pose.dx||0)*.26,(pose.dy||0)*.26)
       const r=42*d
       const dent=ctx.createLinearGradient(0,-r,0,r)
-      dent.addColorStop(0,ink)
-      dent.addColorStop(.5,low)
+      dent.addColorStop(0,charge===3?'#ae5111':ink)
+      dent.addColorStop(.5,charge===3?'#ffa21e':low)
       dent.addColorStop(1,light)
       dot(ctx,0,0,r,.94*r,dent)
       arcLine(ctx,r,3.55,5.76,ink,3*d)
@@ -65,6 +77,113 @@ export function drawPocket(ctx,c,material,flat=false,pose=null){
     dot(ctx,-29-9*d,-34+7*d,21-10*d,10,'#fffefa',-.71)
     dot(ctx,-47,-7,5.5,7.5,'#fffefa',.28)
     dot(ctx,-5+13*d,-48,5+8*d,4+2*d,'#fffefa',-.15)
+  }
+  ctx.restore()
+}
+
+// Reuse the cardboard grain from the lower flap behind the rolled-away sheet.
+export function emptyBox(scene){
+  const bed=document.createElement('canvas')
+  bed.width=1080
+  bed.height=1920
+  const ctx=bed.getContext('2d')
+  ctx.drawImage(scene,0,0,1080,1920)
+  ctx.save()
+  ctx.clip(new Path2D('M231 798 L848 798 L861 812 L864 1500 L884 1529 L193 1529 L216 1501 L217 811 Z'))
+  ctx.drawImage(scene,242,1545,594,64,190,797,698,736)
+  const depth=ctx.createLinearGradient(0,797,0,1529)
+  depth.addColorStop(0,'#57250be0')
+  depth.addColorStop(.19,'#89401599')
+  depth.addColorStop(.8,'#9f521f75')
+  depth.addColorStop(1,'#7f350f57')
+  ctx.fillStyle=depth
+  ctx.fillRect(190,797,700,737)
+  const shade=ctx.createLinearGradient(216,0,864,0)
+  for(const stop of [0,1]) shade.addColorStop(stop,'#53220888')
+  for(const stop of [.1,.9]) shade.addColorStop(stop,'#53220800')
+  ctx.fillStyle=shade
+  ctx.fillRect(190,797,700,737)
+  ctx.restore()
+  return bed
+}
+
+// Only the dimpled outer face wraps around the roll. The smooth lining
+// is visible in the spiral ends. Never bake the hidden toy into this texture.
+const rollTextures=new WeakMap()
+function flatStrip(game){
+  if(rollTextures.has(game.cells)) return rollTextures.get(game.cells)
+  const strip=document.createElement('canvas')
+  strip.width=156*game.cols
+  strip.height=156*4
+  const g=strip.getContext('2d')
+  g.fillStyle=skins[game.material][0]
+  g.fillRect(0,0,strip.width,strip.height)
+  for(let i=0;i<game.cols*3;i++){
+    const x=78+156*(i%game.cols),y=78+156*Math.floor(i/game.cols)
+    drawPocket(g,{i,x,y},game.material,true)
+    g.save()
+    g.translate(x,y)
+    g.rotate(i*2.17)
+    dot(g,0,0,31,7,'#fff9e6')
+    dot(g,0,0,28,4,'#496175')
+    g.restore()
+  }
+  rollTextures.set(game.cells,strip)
+  g.drawImage(strip,0,0,strip.width,156,0,468,strip.width,156)
+  return strip
+}
+export function drawRoll(ctx,game,edge,progress){
+  const [base,ink,light]=skins[game.material]
+  const r=game.rollRadius(progress)
+  if(r<1) return
+  ctx.save()
+  ctx.translate(765,edge)
+  const shell=new Path2D()
+  shell.roundRect(-455,-r,910,2*r,Math.min(21,r))
+  ctx.fillStyle=base
+  ctx.shadowColor='#56250887'
+  ctx.shadowBlur=15
+  ctx.shadowOffsetY=12
+  ctx.fill(shell)
+  ctx.shadowColor='transparent'
+  ctx.save()
+  ctx.clip(shell)
+  const strip=flatStrip(game)
+  const step=Math.PI/64
+  for(let i=0;i<64;i++){
+    const angle=(i/64-.5)*Math.PI
+    const y=r*Math.sin(angle)
+    const next=r*Math.sin(angle+step)
+    const v=(234+angle*102-progress*game.rows*156+1872)%468
+    ctx.drawImage(strip,0,v,strip.width,step*102,-426,y,852,next-y+.7)
+  }
+  const shade=ctx.createLinearGradient(0,-r,0,r)
+  shade.addColorStop(0,ink+'c0')
+  shade.addColorStop(.27,light+'aa')
+  shade.addColorStop(.39,'#ffffffad')
+  shade.addColorStop(.55,base+'55')
+  shade.addColorStop(1,ink+'ed')
+  ctx.fillStyle=shade
+  ctx.fill(shell)
+  ctx.restore()
+  ctx.strokeStyle=ink
+  ctx.lineWidth=5
+  ctx.stroke(shell)
+  for(const sign of [-1,1]){
+    ctx.save()
+    ctx.translate(sign*441,0)
+    ctx.scale(.32,1)
+    dot(ctx,0,0,r,r,light)
+    ctx.stroke()
+    ctx.rotate(progress*13)
+    ctx.lineWidth=8
+    ctx.beginPath()
+    for(let i=0;i<84;i++){
+      const a=i*.18,rho=r*i/96
+      ctx.lineTo(rho*Math.cos(a),rho*Math.sin(a))
+    }
+    ctx.stroke()
+    ctx.restore()
   }
   ctx.restore()
 }

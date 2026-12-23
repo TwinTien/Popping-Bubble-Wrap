@@ -108,7 +108,7 @@ export class Sound {
       this.sample(this.buffers[5], 0.22 * rebound, 1.75, 0.055)
     }
   }
-  quack() {
+  quack(hint=0) {
     const ctx=this.ctx, start=ctx.currentTime+.07
     const reed=ctx.createOscillator(), voice=ctx.createGain()
     reed.type='sawtooth'
@@ -127,7 +127,13 @@ export class Sound {
       band.frequency.linearRampToValueAtTime(hz*.77,start+.31)
       reed.connect(band).connect(voice)
     }
-    voice.connect(this.out)
+    if(hint){
+      const gate=ctx.createGain()
+      gate.gain.setValueAtTime(hint,start)
+      gate.gain.setValueAtTime(hint,start+.081)
+      gate.gain.exponentialRampToValueAtTime(.0001,start+.127)
+      voice.connect(gate).connect(this.out)
+    } else voice.connect(this.out)
     reed.start(start)
     reed.stop(start+.35)
   }
@@ -152,7 +158,7 @@ export class Sound {
     this.muted = !this.muted
     if (this.out) this.out.gain.value = this.muted ? 0 : this.cfg.volume
   }
-  sample(buf, gain, rate = 1, offset = 0) {
+  sample(buf, gain, rate = 1, offset = 0, delay = 0) {
     if (!buf) return
     const s = this.ctx.createBufferSource(),
       v = this.ctx.createGain()
@@ -160,7 +166,7 @@ export class Sound {
     s.playbackRate.value = rate
     v.gain.value = gain
     s.connect(v).connect(this.out)
-    s.start(0, offset)
+    s.start(this.ctx.currentTime + delay, offset)
   }
   chime(hz, gain = 0.15, duration = 0.35, delay = 0, end = hz) {
     const ctx = this.ctx,
@@ -184,19 +190,33 @@ export class Sound {
     if (!this.ctx || this.muted) return
     const melody = (notes, delay) => notes.forEach((h, i) => this.chime(h, 0.16, 0.65, i * delay))
     switch (event) {
+      case 'airTransfer':
+        this.chime(265+65*n,.054,.16,.065,385+118*n)
+        if(n===3) this.chime(785,.075,.21,.2,1046)
+        break
+      case 'cascade':
+        this.chime(470,.11,.28,0,135)
+        break
       case 'inflate':
         this.chime(155, 0.09, n ? n/1000 : .52, 0, 575)
         break
-      case 'prize':
-      case 'listen':
+      case 'toyNear':
+      case 'toyHit':
       case 'toy': {
-        if(event!=='toy' && n===0) return this.quack()
+        const volume=event==='toyNear' ? .28 : 1
+        if(n===0) return this.quack(volume*.48)
+        const [from,to,harmonic]=[null,[530,790,2],[275,140,2],[1318,1318,1.5],[659,659,2],[990,1040,1.5],[320,890,2]][n]
+        this.chime(from,.14*volume,.21,.085,to)
+        this.chime(from*harmonic,.055*volume,.15,.085,to*harmonic)
+        break
+      }
+      case 'prize':
+      case 'listen': {
+        if(n===0) return this.quack()
         const motifs = [[330,230],[530,790,480],[190,275],[1318,1976],[659,784,988,1318],[990,1480],[320,680,1320]]
-        const notes = event==='toy' ? motifs[n].slice(0,1) : motifs[n]
-        const hint=event==='toy'
-        notes.forEach((hz,i) => this.chime(hz,hint ? .09 : .16,hint ? .14 : n===3 ? .65 : .23,
-          (event === 'prize' ? .42 : .08) + i*.115, n===0 ? hz*.68 : hz))
-        if(event==='prize' && strong) motifs.slice(n-2,n+1).flat().forEach((hz,i)=>this.chime(hz,.12,.25,1.46+i*.115))
+        motifs[n].forEach((hz,i) => this.chime(hz,.16,n===3 ? .65 : .23,
+          (event === 'prize' ? .42 : .08) + i*.115,hz))
+        if(event==='prize' && strong) motifs.slice(n-2,n+1).flat().forEach((hz,i)=>this.chime(hz,.12,.25,chain/1000+i*.115))
         break
       }
       case 'start':
@@ -256,6 +276,9 @@ export class Sound {
         }
         break
       }
+      case 'rollPop':
+        this.sample(this.buffers[n%5],.37+.06*Math.random(),.93+.24*Math.random(),0,strong/1000)
+        break
       case 'crinkle':
         this.sample(this.buffers[5], 0.48, 0.95 + Math.random() * 0.4)
         break

@@ -39,9 +39,14 @@ export function drawRewards(ctx,game,art,t,reduced) {
   const at=game.cells[game.center]
   const note=t-game.noteAt
   ctx.save()
-  if(game.openedCover>0 && !Number.isFinite(game.claimAt)){
+  if(game.openedCover>0 && t<game.revealAt){
     const toy = underFilm(game,art[game.toy])
-    ctx.drawImage(toy,at.x-240,at.y-240)
+    const u=clamp((t-game.reactAt)/390)
+    const pulse=reduced || u>=1 ? 0 : Math.sin(u*Math.PI*2)*(1-u)*game.reactStrength
+    ctx.translate(at.x,at.y+10*pulse)
+    ctx.rotate([.09,-.06,.07,.17,-.04,.025,-.09][game.toy]*pulse)
+    ctx.scale(1+.09*pulse,1-.14*pulse)
+    ctx.drawImage(toy,-240,-240)
   }
   ctx.restore()
   if(note<650){
@@ -56,63 +61,29 @@ export function drawRewards(ctx,game,art,t,reduced) {
     ctx.fillText('♪',c.x-20,y)
     ctx.restore()
   }
-  if(game.star>=0){
-    const c=game.cells[game.star],press=game.presses.get(c.i)
-    const u=t-game.movedAt
-    const pulse=reduced?0:(1+Math.sin(u*Math.PI/750))*.5
-    const flash=!reduced && u<640?Math.sin(u*Math.PI/320)**2:0
-    const depth = press ? game.deformation(press,t).depth : 0
-    const r=70+5*pulse-6*depth
+  if(reduced)return
+  for(const stream of game.streams){
+    const a=game.cells[stream.from], b=game.cells[stream.to]
+    if(game.isFlat(b.i)) continue
+    const u=clamp((t-stream.t)/260)
     ctx.save()
-    ctx.translate(c.x,c.y)
-    const gold=ctx.createRadialGradient(-25,-28,2,0,0,r)
-    gold.addColorStop(0,'#fff4ac')
-    gold.addColorStop(.45,'#ffcd55')
-    gold.addColorStop(.87,'#ee8419')
-    gold.addColorStop(1,'#ffd76c')
-    ctx.globalAlpha = .79 - .08*depth
-    ctx.fillStyle=gold
-    ctx.strokeStyle='#fff8bd'
-    ctx.lineWidth=4+6*flash
-    ctx.shadowBlur=7+flash*12
-    ctx.shadowColor='#ffd344'
-    ctx.beginPath()
-    ctx.arc(0,0,r,0,Math.PI*2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.shadowBlur=0
-    if(depth>.01){
-      const dent=ctx.createLinearGradient(0,-39*depth,0,39*depth)
-      dent.addColorStop(0,'#ae5111')
-      dent.addColorStop(.5,'#ffa21e')
-      dent.addColorStop(1,'#ffec8a')
-      ctx.beginPath()
-      ctx.arc(0,0,39*depth,0,Math.PI*2)
-      ctx.fillStyle=dent
-      ctx.fill()
-    }
-    ctx.beginPath()
-    ctx.ellipse(-r*.43,-r*.54,r*.255,r*.112,-.69,0,Math.PI*2)
-    ctx.fillStyle='#fffef3'
-    ctx.fill()
-    ctx.beginPath()
-    ctx.ellipse(-r*.7,-r*.21,r*.06,r*.07,0,0,Math.PI*2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(0,0,r*.85,.38,1.32)
-    ctx.lineWidth=6
-    ctx.strokeStyle='#fff7c5ab'
-    ctx.stroke()
-    if (press?.id != null) {
-      ctx.beginPath()
-      ctx.arc(0,0,75,-Math.PI/2,Math.PI*(2*game.pressure(press,t)-.5))
-      ctx.strokeStyle='#fff'
-      ctx.lineWidth=7
-      ctx.stroke()
+    ctx.translate(a.x,a.y)
+    ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x))
+    const x=28+(Math.hypot(b.x-a.x,b.y-a.y)-64)*u
+    ctx.globalAlpha=Math.sin(Math.PI*u)
+    ctx.fillStyle='#fffce3'
+    ctx.strokeStyle='#4ab6d7'
+    ctx.lineWidth=2
+    for(let j=0;j<3;j++){
+      for(let k=0;k<stream.added;k++){
+        ctx.beginPath()
+        ctx.ellipse(x-j*21,8*Math.sin(u*6-j)+(k-(stream.added-1)/2)*19,14-j*5,8-j*2,0,0,Math.PI*2)
+        ctx.fill()
+        ctx.stroke()
+      }
     }
     ctx.restore()
   }
-  if(reduced)return
   for(const {i,t:birth,chain} of game.rings){
     const u=clamp((t-birth)/420),c=game.cells[i]
     ctx.save()
@@ -136,7 +107,7 @@ export function drawRewards(ctx,game,art,t,reduced) {
 }
 
 export function prizeConfetti(ctx,game,t,reduced){
-  const age=t-game.claimAt
+  const age=t-game.revealAt
   if(reduced || age<0 || age>=1450) return
   const c=game.cells[game.center]
   const x=filmArea.x+(c.col+.5)*filmArea.w/game.cols
@@ -166,10 +137,10 @@ export function prizeConfetti(ctx,game,t,reduced){
 
 export function drawFlight(ctx,game,art,t,reduced){
   if(!Number.isFinite(game.claimAt) || t>=game.arrival) return
-  const age=t-game.claimAt
+  const age=t-game.revealAt
   const c=game.cells[game.center], w=filmArea.w/game.cols,h=filmArea.h/game.rows
   const x=filmArea.x+(c.col+.5)*w, y=filmArea.y+(c.row+.5)*h
-  const u=clamp((age-460)/(game.arrival-game.claimAt-460))
+  const u=clamp((t-game.liftAt)/(game.arrival-game.liftAt))
   const p=reduced?0:u*u*(3-2*u)
   const bounce=reduced?0:Math.sin(Math.PI*clamp(age/460))
   const scale=1+.13*bounce-.84*p
@@ -188,8 +159,13 @@ export function drawFlight(ctx,game,art,t,reduced){
 export function sheetCaption(game,t){
   const score=game.moves+' lượt'
   const best='Kỷ lục '+(game.best[game.cells.length]??'–')
+  if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ 9 ô!'
   if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.toy]:'Bơm lại để chơi tiếp')
-  if(!game.moves && !game.level && !game.found.size) return 'Tìm quà với ít lượt nhất • Thử bóng vàng!'
+  if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.openedCover+'/9 ô'
+  if(!game.moves && !game.level && !game.found.size) return game.limit+' lượt • Bóp 3 bóng quanh một ô để tích khí'
   const opened=game.openedCover
-  return score+'   •   '+best+'   •   Đã mở '+opened+'/9 ô'
+  const left='Còn '+game.remaining+' lượt   •   '
+  if(!opened) return left+(t-game.nearAt<1300?'Có tiếng gì gần đây…':'Bóp quanh một ô để dồn hơi')
+  if(t-game.bonusAt<1300) return left+'Trúng rồi! +2 hơi   •   '+opened+'/9 ô'
+  return 'Còn '+game.remaining+' lượt   •   '+best+'   •   Đã mở '+opened+'/9 ô'
 }

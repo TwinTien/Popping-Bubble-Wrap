@@ -1,5 +1,5 @@
 import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
-import { fillSheet, drawPocket, sheetRim } from './pockets.js'
+import { fillSheet, drawPocket, sheetRim, drawRoll, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
 
@@ -63,6 +63,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     display.height = 1920
   }
   const output = display.getContext('2d', { alpha: false })
+  const empty=scene && emptyBox(scene)
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
@@ -833,13 +834,34 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const c = cells[seq[guide].cell]
       focus(c, types[guide])
     }
-    if (scene) drawRewards(g, game, art, t, reduced)
+    if (scene) {
+      for(const c of cells){
+        const level=game.charge[c.i]
+        if(!level || level===3 || game.presses.has(c.i)) continue
+        const age=t-game.chargedAt[c.i]
+        if(!reduced && age<120) continue
+        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : 0
+        drawPocket(g,c,game.material,false,null,level,swell)
+      }
+      drawRewards(g, game, art, t, reduced)
+      // Keep the full-pressure finish bright even over a dark toy.
+      for(const c of cells){
+        if(!game.isGold(c.i) || game.presses.has(c.i)) continue
+        const age=t-game.chargedAt[c.i]
+        if(!reduced && age<120) continue
+        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : .24*sin(age/85)
+        drawPocket(g,c,game.material,false,null,3,swell)
+      }
+    }
+    if(scene && t<game.revealAt){
+      for(const [i,at] of game.crushedAt) if(t>=at) drawPocket(g,cells[i],game.material,true)
+    }
     const preview = game.preview(t)
     for (const press of game.presses.values()) {
       const c = cells[press.cell]
       if (frames[c.i] >= 12) continue
       if (scene) {
-        if(c.i!==game.star) drawPocket(g,c,game.material,false,game.deformation(press,t))
+        drawPocket(g,c,game.material,false,game.deformation(press,t),game.charge[c.i])
         if (press.id != null) touchPoint(press)
         continue
       }
@@ -880,12 +902,26 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     }
     g.restore()
     if (scene) {
-      output.drawImage(scene, 0, 0, display.width, display.height)
+      const rolled=game.rollProgress(t)
+      output.drawImage(rolled>0 ? empty : scene, 0, 0, display.width, display.height)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
-      sheetRim(output,game.material)
-      output.drawImage(canvas, 78.725, 475.725, pitch * cols, pitch * game.rows,
-        339, 1158, 850, 948)
+      if(rolled<1){
+        // The wrapper and its rolled edge occlude the stationary toy.
+        if(rolled>0) drawFlight(output,game,art,t,reduced)
+        output.save()
+        const edge=game.rollEdge(rolled)
+        if(reduced) output.globalAlpha=1-rolled
+        else {
+          output.beginPath()
+          output.rect(290,edge,950,Math.max(0,2140-edge))
+          output.clip()
+        }
+        sheetRim(output,game.material)
+        output.drawImage(canvas,78.725,475.725,pitch*cols,pitch*game.rows,339,1158,850,948)
+        output.restore()
+        if(!reduced && rolled>0) drawRoll(output,game,edge,rolled)
+      }
       if (!reduced && t-game.finishAt < 440) {
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
         output.fillRect(0,0,1530,2720)
@@ -906,7 +942,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
           output.textAlign='center'
           output.fillText('?',670,938)
         } else {
-          if (!Number.isFinite(game.claimAt)) output.filter = 'brightness(0) blur(1.5px)'
+          if (t<game.revealAt) output.filter = 'brightness(0) blur(1.5px)'
           output.drawImage(art[game.toy], 608, 837, 124, 124)
         }
         output.restore()
@@ -922,7 +958,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.restore()
       }
       prizeConfetti(output,game,t,reduced)
-      drawFlight(output,game,art,t,reduced)
+      if(rolled===1) drawFlight(output,game,art,t,reduced)
       output.restore()
       return
     }

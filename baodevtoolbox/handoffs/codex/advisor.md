@@ -1,21 +1,23 @@
 # gamejam11 / codex / advisor
 
-Project: gamejam11 · Machine: office · Updated: 2026-12-23 · Session: INTRO-DEBUG V4
+Project: gamejam11 · Machine: office · Updated: 2026-12-23 · Session: INTRO-POLISH V4 / Space pause
 
 ## Doing
 
 ## Next
 
-- Await Bao's review of V4. For another polish pass, start in baodevtoolbox/output/intro-debug/. Keep the prototype separate from src/ until Bao requests integration.
-- To review, open Bup-Bup-Intro-Debug.html offline. Tap the scene for room audio, then Sleep for the lullaby and dream. Intro-v4.mp4 shows a 12 s idle loop followed by the 15.6 s sequence at 60 fps.
+- Await Bao's visual review of the typing animation. Space freezes the desk, dream or board for screenshots and resumes on the next press. Open baodevtoolbox/output/Boc-Boc-V4.html or run npm run dev in src/ and open http://127.0.0.1:5173/ in a new tab. Press Bỏ qua beside Sleep or during the dream. The real board should accept a hold immediately. Open a new tab to watch the full transition. Existing reload behavior clears game progress.
+- For polish use src/public/intro.js, intro-art.js, main.js and tuning.json. The standalone intro-debug prototype still ends on a mock. The standard build writes Bup-Bup.html, a separate file from the committed V4 snapshot.
 
 ## Done
 
-- Revision: 1d90a884f6af52284afa30c937222043920b78ef on main. Local origin/main pointed to the same revision at checkpoint. Codex did not push.
-- V4 animates the programmer's posture and finger contacts, scrolling editor, synchronized room sound, steam, moonlit clouds, windows and two-way traffic. Preserve the title-free sky, Sleep button, S-curve transforming into the childhood river, and automatic parcel opening without hands.
-- The final bubble board is a local mock. The canvas dispatches intro:ready at completion. No main-game code, level linking or save data changed. The project card still has pending source and status pointers.
-- Evidence relative to baodevtoolbox/output/intro-debug/: index.html, Bup-Bup-Intro-Debug.html, Intro-v4.mp4, SOURCES*.txt. Rebuild with node pack.cjs. On office, node qa/smoke.cjs passed offline Chrome touch emulation for both pages, including sound, seek, replay, pop and refill. The 444 x 886 timing sample averaged about 59 fps. No physical phone test. Preview scripts rely on office tools in sibling output folders.
-- Other committed session outputs under baodevtoolbox/output/ include imagegen/ concepts, memory-intro/ and dream-intro/ render sources, Bup-Bup-Hop-Qua-Ky-Uc.mp4 and Bup-Bup-Giac-Mo-Tuoi-Tho.mp4.
+- Revision: a6d3e9bef98b2b6f9f94a32d6ef8e45df7191237 on main. Codex did not push. Bao confirmed this checkout for gameplay. The project card still has pending source and status pointers.
+- INTRO-POLISH V4 uses three midnight poses, a partly open box, Pop Pop! labels on both parcels, continuous hand contours with moving fingertips and keycaps, lane-clipped traffic and reflections, two cloud layers and seven stars. Office checks covered 9,839 positions per lane and browser playback via Sleep and Bỏ qua to the 30-bubble board.
+- Space pauses animation and audio without a menu and disables clicks while frozen. Office browser checks confirmed identical screenshots while frozen in all three scenes and successful resume. Neither hand contour crossed itself in 1,441 samples over the 12 s typing cycle.
+- INTRO-SKIP V4 adds Bỏ qua at the desk and during the dream. Both exits stop animation and audio, and activate the same sheet. The control hides while settings are open.
+- INTRO-INTEGRATION V4 uses the animated night scene, Sleep, room tone and a 15.6 s dream. The opening flaps use the actual board. Mute carries over. Gameplay rules and storage code are unchanged.
+- Office evidence: 28/28 tests passed in src/tools/game.test.mjs. In-app browser verified skip before and during playback and a hold (30 to 29). Verified 11 embedded assets in baodevtoolbox/output/Boc-Boc-V4.html and tested its code with simulated canvas and no audio for full playback, missing art and skips at 0, 6 and 15.5 s. No physical phone test.
+- Asset provenance in src/README.md and baodevtoolbox/output/intro-debug/SOURCES*.txt.
 
 ## Uncommitted
 
@@ -28,4 +30,4 @@ Project: gamejam11 · Machine: office · Updated: 2026-12-23 · Session: INTRO-D
 
 ## Waiting on Bao
 
-- [INTRO-DEBUG V4] Bao owns visual acceptance and the decision to integrate later. No implementation blocker.
+- [INTRO-INTEGRATION V4] Visual acceptance of the integrated transition and game feel.

@@ -20,7 +20,7 @@ export class Cascade extends Game {
       }
       const data = JSON.parse(storage.getItem(progressKey))
       for (const n of [30,42,56]) {
-        const score=data?.best?.[n]
+        const score=data?.rules===2 ? data.best?.[n] : undefined
         if (Number.isInteger(score) && score>0 && score<=n) this.best[n]=score
       }
       if (Number.isSafeInteger(data?.level) && data.level >= 0) this.level = data.level
@@ -28,7 +28,7 @@ export class Cascade extends Game {
     } catch { /* Storage is optional in private browsing. */ }
   }
   save() {
-    try { this.storage.setItem(progressKey, JSON.stringify({level:this.level,found:[...this.found],best:this.best})) }
+    try { this.storage.setItem(progressKey, JSON.stringify({rules:2,level:this.level,found:[...this.found],best:this.best})) }
     catch { /* Keep the collection in memory. */ }
   }
   sheet(t, first = false) {
@@ -36,9 +36,16 @@ export class Cascade extends Game {
     this.moves=0
     this.lastPocket=null
     this.arrival=Infinity
+    this.rollAt=this.revealAt=this.liftAt=Infinity
+    this.prizePending=false
+    this.rollRow=-1
+    this.crushedAt=new Map()
     this.delivered=this.found.size
-    this.firstGold=true
+    this.streams=[]
+    this.reactAt=this.hintAt=this.bonusAt=this.nearAt=-Infinity
     this.cols = 5 + this.level % 3
+    this.limit=[12,16,20][this.level%3]
+    this.retryAt=Infinity
     this.rows = this.cols + 1
     this.material = Math.floor(this.level/3) % materials.length
     const n = this.cols * this.rows
@@ -48,9 +55,9 @@ export class Cascade extends Game {
     }))
     this.reset(t)
     this.pending = new Map()
-    this.complete = this.sweeping = false
-    this.star = this.secret = -1
-    this.moveAt = t + (first ? 400 : this.refillDelay(0)+this.cfg.motion.inflateMs)
+    this.complete = false
+    this.charge = new Uint8Array(n)
+    this.chargedAt = new Float64Array(n).fill(-Infinity)
     this.startAt = t
     this.waveAt = first ? -Infinity : t
     this.claimAt = this.noteAt = this.finishAt = -Infinity
@@ -63,10 +70,16 @@ export class Cascade extends Game {
     this.cover = [this.center,...this.neighbors(this.center)]
     this.spot = choose(this.cover)
     this.save()
-    if (!first) this.sound('inflate',this.moveAt-t)
+    if (!first) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
   }
   get openedCover() {
     return this.cover.filter(i=>this.isFlat(i)).length
+  }
+  get remaining() {
+    return this.limit-this.moves
+  }
+  get exhausted() {
+    return this.remaining===0 && !Number.isFinite(this.claimAt)
   }
   refillDelay(row) {
     return (this.rows-1-row)*this.cfg.motion.refillRowMs
@@ -81,7 +94,14 @@ export class Cascade extends Game {
     return [157+(u-.5)*156.55,554+(v-.5)*156.55]
   }
   down(t,x,y,id) {
+    if(this.exhausted || Number.isFinite(this.claimAt)) return
+    // A queued pocket already belongs to the free wave.
+    if(this.cells.some(c=>this.pending.has(c.i) && Math.hypot(x-c.x,y-c.y)<=78)) return
     super.down(t,x,y,id)
+    if(this.exhausted || Number.isFinite(this.claimAt)) {
+      this.cancelHolds(t)
+      return
+    }
     for (const press of this.presses.values()) if (press.id===id && this.count===this.cells.length-1) press.duration=this.cfg.pressMs+200
     if (this.rubs.get(this.spot)?.id===id) this.note(t)
   }
@@ -92,71 +112,110 @@ export class Cascade extends Game {
   available(i) {
     return !this.isFlat(i) && !this.pending.has(i) && this.presses.get(i)?.id == null
   }
-  relocate(t) {
-    if ([this.star,this.secret].some(i=>this.presses.get(i)?.id!=null)) return
-    const candidates=this.cells.map(c=>c.i).filter(i=>this.available(i) && i!==this.star &&
-      this.neighbors(i).some(j=>this.available(j)))
-    if (!candidates.length) {
-      if (this.star !== -1 && !this.neighbors(this.star).some(i=>!this.isFlat(i))) {
-        this.star=this.secret=-1
-      }
-      this.moveAt=t+400
-      return
+  isGold(i) {
+    return this.charge[i]===3 && !this.isFlat(i)
+  }
+  transfer(i,t,amount=1) {
+    let highest=0
+    for(const j of this.neighbors(i)){
+      if(this.isFlat(j) || this.pending.has(j) || this.isGold(j)) continue
+      // An isolated pocket has nothing left to detonate.
+      if(!this.neighbors(j).some(k=>!this.isFlat(k) && !this.pending.has(k))) continue
+      const added=Math.min(amount,3-this.charge[j])
+      this.charge[j]+=added
+      this.chargedAt[j]=t
+      this.streams.push({from:i,to:j,t,added})
+      highest=Math.max(highest,this.charge[j])
     }
-    const hints=this.firstGold ? candidates.filter(i=>this.cover.includes(i)) : []
-    this.star=choose(hints.length ? hints : candidates)
-    this.firstGold=false
-    this.secret=this.cells.length-this.count>this.cells.length*.2 ?
-      choose(this.neighbors(this.star).filter(i=>this.available(i))) : -1
-    this.movedAt=t
-    this.moveAt=t+3000+Math.random()*1000
+    if(highest) this.sound('airTransfer',highest)
   }
   pop(i,t,press=null) {
-    if (this.isFlat(i)) return
+    if (this.isFlat(i) || (press && this.exhausted)) return
+    const gold=this.isGold(i)
+    const hit=this.cover.includes(i)
+    const bonus=press && !gold && hit && !this.openedCover
+    const a=this.cells[i], b=this.cells[this.center]
+    const near=press && Math.max(Math.abs(a.col-b.col),Math.abs(a.row-b.row))===2
+    this.charge[i]=0
     this.pending.delete(i)
     this.lastPocket=i
     if (press && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press)
     const left=this.cells.length-this.count
     this.rings.push({i,t,chain:press?.chain || 1})
-    if (press && i===this.secret) {
-      this.sweeping=true
-      this.star=this.secret=-1
-      this.pending.clear()
-      this.cancelHolds(t)
-      const a=this.cells[i]
-      for (const c of this.cells) if (!this.isFlat(c.i))
-        this.pending.set(c.i,t+85*Math.hypot(c.col-a.col,c.row-a.row))
-      this.sound('clear')
-    } else if (i===this.star) {
-      const around=this.neighbors(i).filter(j=>j!==this.secret && this.available(j))
-      const total=Math.min(around.length,2+Math.floor(Math.random()*2))
-      for(let k=0;k<total;k++) {
-        const useful=around.filter(j=>this.cover.includes(j))
-        const j=choose(useful.length ? useful : around)
-        around.splice(around.indexOf(j),1)
-        this.pending.set(j,t+105*(k+1))
-      }
-      this.star=-1
-      this.moveAt=t+1100
+    if (press && gold) {
+      const targets=this.neighbors(i).filter(j=>this.available(j))
+      targets.slice(0,5).forEach((j,k)=>this.pending.set(j,t+95*(k+1)))
+      if(targets.length) this.sound('cascade')
+    } else if (press) {
+      this.transfer(i,t,bonus?2:1)
+      if(bonus && this.streams.some(s=>s.from===i && s.added===2)) this.bonusAt=t
     }
-    if (left<=this.cells.length*.2) this.secret=-1
+    for(const j of this.neighbors(i)){
+      if(this.isGold(j) && !this.neighbors(j).some(k=>!this.isFlat(k) && !this.pending.has(k))) this.charge[j]=0
+    }
     if (this.claimAt===-Infinity && this.openedCover===this.cover.length) {
       this.claimAt=t
       this.noteAt=-Infinity
-      this.arrival=t+1460
+      this.cancelHolds(t)
+      this.rollAt=Math.max(t+310,...this.pending.values())
+      this.revealAt=this.rollAt+1350
+      this.liftAt=this.revealAt+460
+      this.arrival=this.liftAt+1000
       const size=this.cells.length
       if (this.moves>0) this.best[size]=Math.min(this.best[size]??Infinity,this.moves)
       const fresh=!this.found.has(this.toy)
       this.found.add(this.toy)
       this.save()
-      this.sound('prize',this.toy,fresh && (this.toy===2 || this.toy===5))
-    } else if (i===this.spot) this.note(t)
+      this.prizePending=true
+      this.setComplete=fresh && (this.toy===2 || this.toy===5)
+    } else if (this.claimAt===-Infinity && (hit || near)) {
+      if(hit || this.openedCover){
+        this.reactAt=t
+        this.reactStrength=hit ? (press?1:.75) : .38
+      }
+      if(near) this.nearAt=t
+      // Rapid free pops share one audible response. Keep the replayable note.
+      if(i===this.spot) this.noteAt=t
+      if(press || t-this.hintAt>=230){
+        this.hintAt=t
+        if(i===this.spot) this.note(t)
+        else this.sound(near?'toyNear':'toyHit',this.toy)
+      }
+    }
+    if(this.exhausted) {
+      this.cancelHolds(t)
+      if(!this.pending.size) this.retryAt=t+430
+    }
     if (!left) {
       this.complete=true
       this.finishAt=t
-      this.star=this.secret=-1
       if (t>=this.arrival) this.sound('win')
+    }
+  }
+  rollProgress(t) {
+    if(t<=this.rollAt) return 0
+    const u=Math.min(1,(t-this.rollAt)/(this.revealAt-this.rollAt))
+    return u*u*(3-2*u)
+  }
+  rollEdge(p) { return 1126+p*1140 }
+  rollRadius(p) { return (48+52*Math.sqrt(p))*Math.min(1,p*22,(1-p)*9) }
+  crushRow(t,p) {
+    // The leading edge reaches each dome before the centre of the roll does.
+    const front=this.rollEdge(p)+this.rollRadius(p)
+    const h=filmArea.h/this.rows
+    while(this.rollRow+1<this.rows && front>=filmArea.y+(this.rollRow+1+.25)*h){
+      const row=++this.rollRow
+      if(p>=1) continue // Skip stale audio after a suspended frame.
+      this.sound('rub',0,.45)
+      for(let k=0;k<this.cols;k++){
+        const i=row*this.cols+(row%2 ? this.cols-1-k : k)
+        if(this.isFlat(i)) continue
+        // Keep automatic pops separate from the player's score and toy discovery.
+        const delay=k*16
+        this.crushedAt.set(i,t+delay)
+        this.sound('rollPop',i,delay)
+      }
     }
   }
   chestLabel(t) {
@@ -166,6 +225,11 @@ export class Cascade extends Game {
   update(t) {
     super.update(t)
     if (!this.pending) return
+    if(this.prizePending && t>=this.revealAt){
+      this.prizePending=false
+      this.sound('prize',this.toy,this.setComplete,this.arrival-this.revealAt)
+    }
+    const roll=this.rollProgress(t)
     for (const [i,due] of this.pending) if (due<=t) {
       if (this.presses.get(i)?.id!=null) {
         this.sound('release',i,0)
@@ -173,7 +237,8 @@ export class Cascade extends Game {
       }
       this.pop(i,t)
     }
+    if(roll>0) this.crushRow(t,roll)
     this.rings=this.rings.filter(r=>t-r.t<450)
-    if (!this.sweeping && !this.complete && t>=this.moveAt) this.relocate(t)
+    this.streams=this.streams.filter(s=>t-s.t<270)
   }
 }
