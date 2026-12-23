@@ -1229,6 +1229,8 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     { glow: '#28b7be', core: '#7ae7db', hot: '#d5fff4' },
     { glow: '#f2984c', core: '#ffcc7c', hot: '#fff5cf' },
   ]
+  // Give the moving lights a colored edge once the road leaves the dark city.
+  const laneInk = ['#076099', '#c26a1e']
   // Measure distance in illustration space. Even at a hairpin, a filament
   // advances by the same distance per second, independent of knot density.
   function flowGeometry(lane, unfold) {
@@ -1308,6 +1310,12 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
         dot(x, y, 2.15 * size, hot)
       })
     }
+    // Put the ink behind the lights, inside the same feathered mask.
+    alpha(unfold, () => {
+      g.globalCompositeOperation = 'destination-over'
+      alpha(0.28, () => paint(spine, null, laneInk[j], 23))
+      alpha(0.54, () => paint(spine, null, laneInk[j], 10))
+    })
   }
   // All of the continuation exists from the start. Only its visibility
   // changes, so a short, compressed hairpin never grows out of the road.
@@ -1356,7 +1364,7 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     })
     g = scene
     save(() => {
-      g.globalCompositeOperation = 'lighter'
+      if (t < 3.32) g.globalCompositeOperation = 'lighter'
       pic(lightLayer, 0, 0, 720, 1280)
     })
     alpha(unfold, () => {
@@ -1566,7 +1574,6 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     const s = mix(scale, 720 / 566, turn)
     const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
     const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
-    alpha(0.44 * turn, () => rect(0, 0, 720, 1280, '#041623'))
     alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {
       halo(x, y - 14, 433, '#df9254', 0.17)
       for (let i = 1; i <= 7; i++)
@@ -1714,12 +1721,22 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       stickerLight(165, 1222, bump(t, 1.54, 2.06, 2.12, 2.76))
     })
   }
+  // One textured surface behind the road dissolve, the unboxing and the live board.
+  const memoryBackdrop = still(720, 1280, () => {
+    rect(0, 0, 720, 1280, rad(360, 650, 685, ...cfg.memoryColors))
+    alpha(0.15, () => {
+      g.globalCompositeOperation = 'screen'
+      pic(mist, 0, 0, 720, 1280)
+    })
+    for (let x = 1; x < 720; x += 4) line(x, 0, x, 1280, '#0756730a', 1)
+    for (let y = 1; y < 1280; y += 4) line(0, y, 720, y, '#f3ffdf0c', 1)
+  }, 1)
   // Transfer the same animation clock and recorder to the game canvas.
   // The game clock already excludes Space, pause menus and background time.
   function continueStream(start, recordedAt) {
     master = board
     g = board.getContext('2d')
-    desk = nod = sleeping = menu = parcelArt = null
+    desk = nod = sleeping = menu = mist = parcelArt = null
     firstFeed = null
     t = cfg.durationMs / 1000
     // Cache only the scenery. The camera and film must update together on
@@ -1734,9 +1751,8 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
         if (lastBackground === -Infinity || (!reduced.matches && ms - lastBackground >= 32)) {
           const output = g
           g = bg
-          pic(mist, 0, 0, 720, 1280)
-          streamLight(overhead, 1)
-          rect(0, 0, 720, 1280, '#04162370')
+          pic(memoryBackdrop, 0, 0, 720, 1280)
+          streamLight(overhead)
           g = output
           lastBackground = ms
         }
@@ -1752,13 +1768,12 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     }
   }
 
-  function streamLight(view, memory) {
+  function streamLight(view) {
     driftFog(false)
     const softness = 1 - 0.32 * go(6.24, arrival) + 0.16 * go(turnAt, phoneAt)
     alpha(go(2.9, 4.35) * cfg.flowBrightness * softness, () => memoryFlow(view))
-    alpha(memory, () =>
-      rect(0, 0, 720, 1280, rad(360, 632, 812, '#06142c00', '#06132806', '#01091e9c')))
   }
+  let lastMemory = 0
   function frame(time, clock, silent, recorded = null, cut = 0) {
     muted = silent
     t = time
@@ -1768,6 +1783,11 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       g.lineCap = g.lineJoin = 'round'
       const cam = camera()
       const memory = go(3.32, 4.74)
+      // Match the desktop margins to the camera, including a mid-fade Space pause.
+      if (memory !== lastMemory) {
+        document.body.style.setProperty('--night-opacity', 1 - memory)
+        lastMemory = memory
+      }
       if (memory < 1) {
         room(cam)
         // Let the desk fall into shadow as the viewer's gaze follows the road.
@@ -1784,10 +1804,10 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
           alpha(blur * 0.63, () => rect(0, 0, 720, 1280, '#031828'))
         }
       }
-      alpha(memory, () => pic(mist, 0, 0, 720, 1280))
+      alpha(memory, () => pic(memoryBackdrop, 0, 0, 720, 1280))
       const view = flowView(cam, go(4.74, 6.35))
       memories()
-      streamLight(view, memory)
+      streamLight(view)
       if (memory === 1) dream(recorded, cut, view)
       else driftFog(true)
     })

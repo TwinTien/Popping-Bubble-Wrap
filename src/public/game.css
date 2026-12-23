@@ -192,8 +192,15 @@ article button {
   filter: none;
 }
 
-body:has(.boc) { background: radial-gradient(ellipse at center, #268e91, #093543); }
-body:has(#intro:not([hidden])) { background: radial-gradient(ellipse at 36% 38%, #1c3553, #080f1b); }
+body:has(.boc) { background: radial-gradient(ellipse at center, #63c4b1, #28899f 74%, #237790); }
+body:has(#intro:not([hidden]))::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--night-opacity, 1);
+  background: radial-gradient(ellipse at 50% 43%, #183b4c, #071425 82%);
+}
 #intro { position: absolute; inset: 0; background: #0d1d30; }
 #intro > button {
   border: 0;
@@ -237,8 +244,8 @@ body:has(#intro:not([hidden])) { background: radial-gradient(ellipse at 36% 38%,
 }
 #intro #cutTape:hover, #intro #cutTape:active { box-shadow: none; background: transparent; transform: none; }
 #intro #cutTape:active { cursor: grabbing; }
-body:has(.boc) { background: radial-gradient(ellipse at 50% 43%, #183b4c, #071425 82%); }
-.boc { background:#071f30; }
+.boc { background: radial-gradient(circle at 50% 51%, #9be3b7, #7cd0b2 32%, #43abaf 63%, #2a8ca4 94%); }
+.boc:has(#intro:not([hidden])) { background:#071f30; }
 .boc #action, .boc #pause, .boc .small {
   display:flex;
   color:#fff6d0;

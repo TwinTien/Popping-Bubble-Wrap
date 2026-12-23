@@ -11,6 +11,7 @@
     "trafficLights": 0.52,
     "flowSpeed": [182, -147],
     "flowBrightness": 0.83,
+    "memoryColors": ["#9be3b7", "#7cd0b2", "#43abaf", "#2a8ca4"],
     "cloudSpeed": [12, 15],
     "cloudOpacity": [0.35, 0.46],
     "starCount": 7,

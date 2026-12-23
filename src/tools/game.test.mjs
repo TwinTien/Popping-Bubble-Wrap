@@ -424,13 +424,13 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
   assert.equal(g.count, 1)
 })
 
-import { Cascade, filmArea } from '../public/cascade.js'
+import { Cascade, filmArea, parcels } from '../public/cascade.js'
 
-test('the centered film maps every displayed pocket to its touch center on all three sheets', () => {
+test('the centered film maps every displayed pocket to its touch center across all eight levels', () => {
   const { x, y, w, h } = filmArea
   assert.equal(x + w / 2, 1530 / 2)
   assert.equal(y + h / 2, 2720 / 2)
-  for (const level of [0, 1, 2]) {
+  for (const level of parcels.keys()) {
     const game = trial(level)
     for (const cell of game.cells) {
       const [u, v] = game.point(
@@ -820,7 +820,10 @@ test('Hard keeps both toys hidden through pre-flats and gives separate prize sou
   squeeze(g,flat.i,500)
   assert.equal(g.moves,0)
   assert.equal(g.progressCount,0)
+  assert.deepEqual(g.prizeSlots.map(p=>g.cells[p.center].col),[1,5])
+  assert.deepEqual(g.prizeSlots.map(p=>g.opened(p)),[0,0])
   g.pop(g.center,900,{silver:true})
+  assert.deepEqual(g.prizeSlots.map(p=>g.opened(p)),g.cells[g.center].col===1?[3,0]:[0,3])
   assert.equal(g.openedCover,3)
   assert.ok(g.charge.some(v=>v===2))
   assert.equal(g.opened(g.second),0)
