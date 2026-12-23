@@ -1,19 +1,17 @@
 // Adapted from the project V4 canvas animation. Keep its drawing state local
 // so the city, poses and textures can be released once the box opens.
 // The playing canvas supplies the lid textures and the final frame.
-export function createIntroArt(master, board, images) {
-  const [desk, nod, sleeping, crossing, menu, river, closedRef] = images
+export function createIntroArt(master, board, images, cfg) {
+  const [desk, nod, sleeping, crossing, menu, river, parcelArt] = images
   let idle = 0, muted = false
-  const { sin, cos, PI, min, max, pow, abs, exp, round, floor } = Math,
+  const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
     TAU = PI * 2
   const S = 1.5
   let g = master.getContext('2d'),
-    t = 0,
-    seed = 10
+    t = 0
   function createCanvas(w, h) {
     return Object.assign(document.createElement('canvas'), { width: w, height: h })
   }
-  const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const sat = (x) => max(0, min(1, x)),
     mix = (a, b, x) => a + (b - a) * x,
     smooth = (x) => sat(x) ** 2 * (3 - 2 * sat(x)),
@@ -197,6 +195,26 @@ export function createIntroArt(master, board, images) {
     })
   }
 
+  // Draw the English shipping label in parcel space before projecting each face.
+  function label(x, y, width, height, slope, dark) {
+    save(() => {
+      g.transform(1, slope, 0, 1, x, y)
+      rect(0, 0, width, height, dark ? '#cfaf8d' : '#ffedca', '#4b291b', 1.7, 4)
+      g.fillStyle = '#301909'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.font = '900 21px "Segoe UI", sans-serif'
+      g.fillText('Pop Pop!', width / 2, height * 0.42, width - 7)
+      for (let i = 0; i < 19; i++) {
+        const bx = 6 + i * (width - 12) / 19
+        rect(bx, height * 0.73, 0.9 + i * 7 % 5 * 0.37, height * 0.15, '#543521')
+      }
+    })
+  }
+  const closedRef = still(566, 1006, () => {
+    pic(parcelArt, 0, 0, 566, 1006)
+    label(285, 572, 66, 60, -0.48, false)
+  })
   // Desk animation in camera space. One contact timeline drives finger joints,
   // the editor, and the switches in the ambient sound track.
   const phrase = [
@@ -250,9 +268,7 @@ export function createIntroArt(master, board, images) {
   function rhythm(clock) {
     const s = clock % phraseTime
     const keys = [0, 0, 0, 0, 0, 0, 0, 0]
-    let left = 0,
-      right = 0,
-      typed = 0,
+    let typed = 0,
       enter = -1
     for (let [hit, k] of phrase) {
       const a = s - hit
@@ -264,13 +280,10 @@ export function createIntroArt(master, board, images) {
       const push = bump(a, -0.096, -0.004, 0.015, 0.104)
       const lift = bump(a, -0.157, -0.11, -0.084, -0.032)
       keys[k] = push - 0.36 * lift
-      const palm = push + 0.33 * lift
-      if (k < 4) left += palm
-      else right += palm
     }
     const read = bump(s, 3.19, 3.7, 4.07, 4.67)
     const think = bump(s, 9.58, 10.63, 11.05, 11.92)
-    return { s, keys, left, right, typed, enter, read, think }
+    return { s, keys, typed, enter, read, think }
   }
   // Syntax in the monitor's local perspective. Return advances the viewport by
   // one baseline. Completed lines and the cursor cross the loop boundary together.
@@ -291,7 +304,7 @@ export function createIntroArt(master, board, images) {
       g.beginPath()
       g.rect(0, 0, 195, 148)
       g.clip()
-      rect(0, 0, 195, 149, lin(0, 0, 190, 140, '#263146', '#1c2739', '#1e293b'))
+      rect(0, 0, 195, 149, lin(0, 0, 190, 140, '#163659', '#102943', '#11263d'))
       g.translate(0, 14 * motion)
       for (let j = -11; j <= 0; j++) {
         const row = rows + j
@@ -315,25 +328,8 @@ export function createIntroArt(master, board, images) {
       }
     })
   }
-  let keyboardPlate, shoulderCel, headCel
+  let shoulderCel, headCel
   function deskLayers() {
-    // Reserve the key bed under both hands. The wrists are painted over it.
-    keyboardPlate = still(272, 137, () => {
-      g.translate(-346, -931)
-      g.transform(1, -0.224, 1.06, 0.886, 362, 994)
-      rect(0, 0, 224, 59, lin(0, 0, 0, 55, '#997867', '#514241', '#322b32'), '#261828', 2, 3)
-      for (let row = 0; row < 5; row++) {
-        for (let i = 0; i < 12; i++) {
-          let x = 6 + i * 18 + (row % 2) * 3,
-            y = 5 + row * 10
-          if (row === 4 && i > 2 && i < 8) continue
-          let w = row === 4 && i === 2 ? 106 : 15.9
-          rect(x, y + 2, w, 9, '#170f1c', null, 1, 1.6)
-          rect(x, y, w, 7.7, lin(x, y, x + 2, y + 8, '#756465', '#372f37'), '#261b28', 1.2, 1.3)
-          line(x + 1, y + 0.6, x + w - 1, y + 0.6, '#fcbd8275', 0.9)
-        }
-      }
-    })
     // The chair stays in front of the character. Feather the shirt into the
     // immobile lower arm; its upper edge is free to follow the rib cage.
     shoulderCel = still(
@@ -363,7 +359,7 @@ export function createIntroArt(master, board, images) {
     })
   }
   function posture(r) {
-    if (!keyboardPlate) deskLayers()
+    if (!headCel) deskLayers()
     const breath = sin(idle * 1.67 + 0.34 * sin(0.93 * idle))
     const settling = go(0.07, 0.98)
     const down = bump(r.s, 7.75, 8.11, 8.23, 8.86)
@@ -386,137 +382,66 @@ export function createIntroArt(master, board, images) {
     at(751 + sx - 2.6 * cos(1.62 * idle), 826 + sy - 3 * raise + 3 * drop, tilt, 1, () => {
       pic(headCel, 547 - 751, 563 - 826, 316, 304)
 
-      paint('M-52 24 Q-4 -4 73 -13 Q52 -4 38 -4 Q-2 4 -46 30 Z', '#303242')
+      paint('M-52 24 Q-4 -4 73 -13 Q52 -4 38 -4 Q-2 4 -46 30 Z', '#101628')
       paint('M-50 24 Q-3 -5 69 -12', null, '#17141a', 2.6)
     })
   }
-  // Independent knuckles, distal contact points, and wrist loading. Draw the
-  // far hand behind the foreground sleeve and the near arm over the keyboard.
+  // Only the fingertips move. Each contact replaces its original silhouette
+  // down to the keycap, leaving both painted palms, wrists and sleeves intact.
+  const contacts = [
+    // fingertip, first knuckle, palm anchor, half-width
+    [429, 1007, 436, 1000, 453, 1009, 6],
+    [442, 990, 450, 983, 470, 995, 6.4],
+    [458, 976, 465, 973, 488, 990, 6],
+    [480, 972, 488, 973, 504, 986, 5.2],
+    [520, 977, 534, 958, 560, 961, 6.5],
+    [541, 949, 551, 946, 570, 951, 4.4],
+  ]
   function hands(r) {
-    const stop = go(0.02, 0.62),
-      rest = (r.read + 0.75 * r.think) * (1 - stop) + stop
-    const taps = r.keys.map((k) => k * (1 - stop))
-    const l = r.left * (1 - stop),
-      rr = r.right * (1 - stop)
-    const lx = 1 + 4 * sin(idle * 2.7) - 3 * rest + 1.2 * l,
-      ly = 4.2 * l + 4 * rest - 1.1 * cos(4.7 * idle)
-    const rx = -1 + 4 * cos(idle * 2.2) + 2 * rest - 1.5 * rr,
-      ry = 4.2 * rr + 4 * rest + 0.92 * sin(3.1 * idle)
-    const border = '#53251b'
-    paint('M436 992 L555 1003 L548 1038 L519 1053 L541 1081 L521 1091 L492 1051 L467 1055Z', '#623b2e')
-    paint('M450 1010 L555 1003 L548 1038 L466 1050Z', '#1e1921')
-    paint('M435 1000 L472 1003 L480 1047 L440 1055Z', '#1c1520')
-    paint('M422 1044 L478 1034 L479 1045 L422 1056Z', '#56423f')
-    paint('M517 954 Q557 924 586 937 L577 972Z', '#764633')
-    save(() => {
-      g.clip(
-        new Path2D(
-          'M363 984 L445 965 L511 962 L547 953 L582 949 L566 1016 L515 1028 L445 1039 L421 1044Z',
-        ),
-      )
-      pic(keyboardPlate, 346, 931, 272, 137)
-    })
-    function finger(x, y, dx, h, k, w) {
-      const p = taps[k]
-      const ex = x + dx - 3 * p,
-        ey = y + h + 9 * p
-      const a = x + dx * 0.7,
-        b = y - 23 + 10 * p
-      const path =
-        'M' + x + ' ' + y + ' C' + (x - 10) + ' ' + (y - 12) + ' ' + a + ' ' + b + ' ' + ex + ' ' + ey
-      paint(path, null, border, w + 3.5)
-      paint(path, null, lin(x, y - 13, x, y + 10, '#ffcd83', '#ffb169', '#e67c46'), w)
-      paint(
-        'M' +
-          (x - 2) +
-          ' ' +
-          (y - w * 0.38) +
-          ' Q' +
-          a +
-          ' ' +
-          (b - w * 0.43) +
-          ' ' +
-          (ex + 5) +
-          ' ' +
-          (ey - 7),
-        null,
-        '#ffe6a595',
-        2.4,
-      )
+    const typing = 1 - go(0.02, 0.62)
+    if (!typing) return
+    // The far ring finger is behind the index. Enter uses the same hand.
+    const strikes = r.keys.slice(0, 6)
+    if (r.keys[6]) strikes[5] = r.keys[6]
+    if (r.keys[7]) strikes[4] = r.keys[7]
+    for (let i = contacts.length - 1; i >= 0; i--) {
+      const press = strikes[i] * typing
+      if (!press) continue
+      const [x,y,kx,ky,px,py,w] = contacts[i]
+      const travel = cfg.keyTravel * press
+      const tipX = x - 0.45 * travel, tipY = y + travel
+      const jointY = ky + travel * 0.72
+      const depth = max(0, travel) * 0.52
+      const far = i >= 4
+      const skin = far ? '#ab6c4d' : '#cf885b'
+      // Blend in just before key lift, and return to the exact illustration at rest.
+      alpha(smooth(abs(press) * 4), () => {
+        save(() => {
+          const mask = new Path2D()
+          mask.moveTo(x, y)
+          mask.quadraticCurveTo(kx - 1, ky - 5, min(kx + 8, px), ky)
+          const key = new Path2D()
+          key.ellipse(x, y, w + 3, w + 2, -0.28, 0, TAU)
+          if (i !== 5) {
+            paint(mask, null, '#101621', w * 2 + 2)
+            g.clip(key)
+            rect(x - 11, y - 9, 25, 22, '#0a101a')
+            line(x - 10, y + w + depth, x + 10, y + w - 4 + depth, far ? '#15314a' : '#3d3840', 6)
+          }
+        })
+        const bone = new Path2D()
+        bone.moveTo(px, py)
+        bone.bezierCurveTo(kx + 3, jointY + (far ? 1 : -2), kx, jointY - 5, tipX, tipY)
+        paint(bone, null, '#341f21', 2 * w + 2)
+        paint(bone, null, lin(x, jointY - w, x, tipY + w, '#e9b391', skin, '#875039'), 2 * w)
+        // Feather the joint into the palm instead of drawing a ring at the cut.
+        dot(px, py, w + 3, rad(px, py, w + 3, skin, skin + 'ea', skin + '00'))
+        const rim = new Path2D()
+        rim.moveTo(tipX - w * 0.52, tipY - w * 0.66)
+        rim.quadraticCurveTo(kx - 1, jointY - w - 4, kx + 7, jointY - w + 1)
+        paint(rim, null, far ? '#b2d9ff' : '#ffe0b3', 1.45)
+      })
     }
-    save(() => {
-      g.clip(new Path2D('M481 911 L594 925 L564 1017 L490 1023Z'))
-      g.translate(rx, ry)
-      oval(551, 978, 54, 16, '#1a1016a6')
-      for (let i = 3; i >= 0; i--) finger(553 + 9 * i, 968 - i * 4, -37 + i * 2, 7 - i * 2, i + 4, 12.8)
-      paint(
-        'M597 950 Q579 934 566 945 Q557 947 547 957 Q545 969 558 973 L539 978 Q524 973 522 983 Q520 992 535 993 Q548 995 563 1000 L592 1010',
-        lin(562, 934, 553, 999, '#ffcd80', '#ff9f57', '#e17138'),
-        border,
-        2.3,
-      )
-      paint('M545 958 L562 953 L565 970 L551 970Z', '#ffb666')
-      paint('M528 985 Q529 978 537 982 L536 988 Q531 990 528 985Z', '#ffd599')
-      paint('M549 955 Q558 955 566 963 M558 949 Q568 949 575 958', null, '#cb6136', 1.8)
-    })
-    // Anchor the elbow. The wrist rises while the heel of the hand travels.
-    const x = lx,
-      y = ly
-    oval(474 + x, 1016, 56, 23, '#1e1218a9')
-    for (let i = 3; i >= 0; i--)
-      finger(
-        456 + 15 * i + x,
-        1012 - 6 * i + y,
-        [-29, -33, -34, -32][i],
-        [6, 0, -6, -7][i],
-        i,
-        13.1 + i * 0.79,
-      )
-    save(() => {
-      g.translate(x, y)
-      const skin = lin(471, 991, 532, 1064, '#ffcb83', '#ffb267', '#fda35e', '#ffb96b')
-      const limb =
-        'M448 1007 Q450 1036 474 1052 L' +
-        (481 - x) +
-        ' ' +
-        (1118 - y) +
-        ' Q' +
-        (530 - x) +
-        ' ' +
-        (1155 - y) +
-        ' ' +
-        (541 - x) +
-        ' ' +
-        (1082 - y) +
-        ' Q528 1051 521 1035 Q532 1010 502 985'
-      paint(limb, skin, border, 3)
-      paint('M448 1004 Q467 988 499 985 L511 998 L496 1019 L456 1029Z', skin)
-      paint(
-        'M452 1019 Q463 1040 480 1044 L' +
-          (491 - x) +
-          ' ' +
-          (1112 - y) +
-          ' L' +
-          (484 - x) +
-          ' ' +
-          (1094 - y) +
-          ' L475 1052 Q457 1041 452 1019Z',
-        '#e77c40a1',
-      )
-      paint('M500 991 Q526 1006 520 1034 Q519 1017 500 991Z', '#db693530')
-      paint('M506 990 Q520 1004 525 1017 Q532 1000 506 990Z', '#e88347', '#56251c', 1.6)
-      paint('M476 1051 L' + (484 - x) + ' ' + (1107 - y), null, '#ffeb9b', 2)
-    })
-    paint('M521 1123 Q533 1092 543 1078 Q528 1092 521 1123Z', '#8b3e27')
-    // Re-expose the elbow, sleeve rim and their original contact shadows.
-    save(() => {
-      g.clip(
-        new Path2D(
-          'M453 1073 L475 1073 Q484 1119 517 1114 Q539 1107 544 1066 L575 1093 L566 1181 L456 1187Z',
-        ),
-      )
-      pic(desk, 0, 0, 941, 1672)
-    })
   }
   function coffee() {
     // The plume rises in rolling curls and thins with age.
@@ -548,34 +473,6 @@ export function createIntroArt(master, board, images) {
   const windowMask = new Path2D(
     'M135 0 H592 L879 61 L879 574 L817 619 L710 596 L563 681 L246 721 L145 590 L145 371 L116 220Z',
   )
-  const nightStars = [
-    [185, 28, 6],
-    [238, 12, 2],
-    [285, 152, 4],
-    [251, 44, 2],
-    [316, 22, 4],
-    [347, 85, 3],
-    [392, 168, 4],
-    [415, 10, 2],
-    [486, 41, 3],
-    [449, 98, 5],
-    [484, 132, 4],
-    [700, 31, 3],
-    [719, 66, 4],
-    [768, 105, 6],
-    [731, 193, 4],
-    [700, 116, 2],
-    [640, 57, 3],
-    [558, 68, 3],
-    [463, 216, 2],
-    [195, 82, 4],
-    [517, 190, 2],
-    [450, 257, 3],
-    [286, 184, 3],
-    [305, 126, 2],
-    [370, 147, 2],
-    [223, 120, 2],
-  ]
   const litWindows = [
     [178, 398, 4, 5],
     [204, 431, 4, 6],
@@ -621,95 +518,46 @@ export function createIntroArt(master, board, images) {
   function pulse(time, period, phase, sharpness = 4) {
     return Math.pow(0.5 + 0.5 * cos(TAU * (time / period + phase)), sharpness)
   }
-  function meteor(start, x, y, dx, dy, duration) {
-    const h = (idle - start) / duration
-    if (h < 0 || h >= 1) return
-    const k = sin(h * PI),
-      u = x + dx * h,
-      v = y + dy * h
-    alpha(k, () => {
-      const ax = u - dx * 0.49,
-        ay = v - dy * 0.49
-      paint(
-        'M' + ax + ' ' + ay + ' L' + u + ' ' + (v - 1.5) + ' L' + u + ' ' + (v + 1.5) + 'Z',
-        lin(ax, ay, u, v, '#b2eeff00', '#b4e5ff7c', '#fffdda'),
-      )
-      halo(u, v, 16, '#aeeaff', 0.68)
-      sparkle(u, v, 4.6 * k, '#fffbe7', 0.36)
-      for (let j = 0; j < 7; j++)
-        dot(u - j * dx * 0.043, v - j * dy * 0.043 + sin(42 * j) * 4, 0.95 - j * 0.12, '#d5efffcc')
-    })
-  }
-  // Soft banks of very thin vapour moving behind the skyline.
-  const vapour = still(
-    510,
-    70,
-    () => {
-      for (let i = 0; i < 92; i++) {
-        const x = rand() * 391 + 60,
-          y = 36 + 5 * sin(x * 0.06) + 11 * (rand() - 0.5)
-        at(x, y, 0, 1, () => {
-          g.scale(1, 0.08 + 0.12 * rand())
-          dot(0, 0, 58, rad(0, 0, 58, '#aedcff24', '#81d6ff00'))
-        })
-      }
-    },
-    1,
-  )
-  // Side-lit high clouds. Paint each bank once, then drift it across the window
-  // at a different depth. Smooth the alpha at the edge of the flight path.
-  function highCloud(seed) {
-    const p = still(
-      414,
-      102,
-      () => {
-        for (let j = 0; j < 3; j++) {
-          const pts = []
-          for (let x = 0; x <= 384; x += 3) {
-            let envelope = Math.pow(sin((x * PI) / 384), 2)
-            let u = x + seed * 120 + j * 36
-            let lobe =
-              8 + 10 * cos(0.034 * u) + 6 * sin(0.091 * u) + 2.5 * cos(0.24 * u) + 1.2 * sin(u * 1.72)
-            const y =
-              62 - x * 0.022 + 5 * j + 0.77 * sin(u * 0.16) - envelope * (19 + lobe * (1 - j * 0.24))
-            pts.push([x + 14, y])
+  // Render two periods into each strip so subpixel scrolling has no tile seam.
+  const cloudWidth = 960
+  function cloudBank(seed, clusters) {
+    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    return still(2 * cloudWidth, 150, () => {
+      for (const [cx, cy, radius, slope] of clusters) {
+        for (let i = 0; i < 34; i++) {
+          const d = rand() * 2 - 1
+          const x = cx + d * radius
+          const y = cy + d * slope + sin(5 * d) * 5 + (rand() - 0.5) * 27
+          const w = 28 + rand() * 70
+          const h = (0.6 + rand()) * (22 - abs(d) * 13)
+          for (const u of [x - cloudWidth, x, x + cloudWidth, x + 2 * cloudWidth]) {
+            if (u + w < 0 || u - w > 2 * cloudWidth) continue
+            save(() => {
+              g.translate(u, y)
+              g.scale(w, h)
+              dot(0, 0, 1, rad(0, 0, 1, '#849dbb25', '#54759b12', '#384d6900'))
+            })
           }
-          const edge = new Path2D()
-          for (let pt of pts) edge.lineTo(...pt)
-          alpha(0.65 - j * 0.12, () =>
-            paint(
-              edge,
-              null,
-              lin(8, 0, 390, 0, '#addfff00', '#b9e8ffb9', '#ffedbc', '#d6f9ff99', '#b8ebff00'),
-              1.6,
-            ),
-          )
-          edge.lineTo(410, 92)
-          edge.lineTo(12, 92)
-          edge.closePath()
-          paint(edge, lin(0, 18, 0, 83, '#ffe7b1', '#82b5d8cb', '#4c89c180', '#3678b100'))
         }
-        g.globalCompositeOperation = 'destination-in'
-        rect(0, 0, 414, 102, lin(0, 0, 414, 0, '#0000', '#000', '#000', '#000', '#0000'))
-      },
-      1,
-    )
-    return p
+      }
+    }, 1)
   }
-  const banks = [highCloud(1), highCloud(4)]
-  function drift(time) {
-    for (const [id, phase, speed, y, width, height, strength] of [
-      [0, 0.422, 8, 162, 324, 58, 0.32],
-      [1, 0.29, 5.2, 193, 413, 91, 0.39],
-      [0, 0.86, 7.1, 157, 330, 69, 0.45],
-      [1, 0.08, 9, 195, 360, 80, 0.41],
-      [0, 0.68, 5.6, 243, 291, 54, 0.28],
-    ]) {
-      const v = (phase + (time * speed) / 1080) % 1
-      alpha(strength * bump(v, 0, 0.16, 0.78, 1), () =>
-        pic(banks[id], -230 + v * 1080, y + 3 * sin(v * 10), width, height),
-      )
+  const clouds = [
+    cloudBank(10, [[100, 96, 157, -8], [380, 58, 95, -12], [715, 86, 138, -6]]),
+    cloudBank(73, [[78, 75, 124, -14], [357, 53, 99, 5], [732, 93, 167, -15]]),
+  ]
+  const stars = [[192,119], [312,57], [348,176], [481,99], [570,201], [638,76], [761,153]]
+  function nightSky(l) {
+    for (let i = 0; i < min(cfg.starCount, stars.length); i++) {
+      const [x, y] = stars[i]
+      const light = pulse(l, 3.3 + i * 0.41, i * 0.371, 2)
+      alpha(0.24 + 0.62 * light, () => dot(x, y, 1.15 + 0.77 * light, '#d8eaff'))
     }
+    clouds.forEach((bank, i) => {
+      const x = ((l * cfg.cloudSpeed[i] + 330 * i) % cloudWidth) - cloudWidth
+      const y = i ? 139 : 28
+      alpha(cfg.cloudOpacity[i], () => pic(bank, x, y, 2 * cloudWidth, 150))
+    })
   }
   // Windows of the near apartment blocks, aligned to the perspective of each
   // facade. Separate the colour of television light from warm room lights.
@@ -761,53 +609,20 @@ export function createIntroArt(master, board, images) {
           0.38 * lit,
         )
     }
-    const k = (l % 8.2) / 8.2
-    for (let i = 0; i < 5; i++) {
-      let x = 681 + i * 8,
-        y = 381 - 157 * k + 4 * i
-      let a = bump(k, 0.01, 0.16, 0.76, 0.94) * smooth((y - [309, 286, 261, 265, 306][i]) / 19)
-      if (a > 0)
-        alpha(a, () => {
-          rect(x, y, 3, 42, lin(x, y, x, y + 42, '#e1ffff00', '#cbffff', '#49cfff00'))
-          lampGlow(x, y + 13, 13, 35, 0, 0.8)
-        })
-    }
   }
   function sky() {
     const l = idle
-    alpha(1 - go(2.88, 4.55), () => {
-      save(() => {
-        g.clip(windowMask)
-        halo(574, 140, 161, '#ffd599', 0.1 + 0.12 * pulse(l, 5.7, 0, 1))
-        halo(605, 172, 59, '#fff0ae', 0.14 + 0.22 * pulse(l, 5.7, 0.03, 1.4))
-        for (let i = 0; i < nightStars.length; i++) {
-          const [x, y, size] = nightStars[i]
-          const lit = pulse(l, 2.8 + ((i * 2.331) % 3.3), i * 0.743, 3)
-          if (lit > 0.035)
-            alpha(lit, () => {
-              halo(x, y, size * 3.55, '#8acaff', 0.54)
-              sparkle(x, y, size * (1 + 0.58 * lit), '#fffde6')
-              dot(x, y, size * 0.27, 'white')
-            })
-        }
-        for (let i = 0; i < 3; i++) {
-          let a = pulse(l, 4.37, 0.36 + i * 0.058, 20)
-          if (a > 0.01)
-            alpha(a, () => {
-              let x = [627, 608, 554][i],
-                y = [143, 177, 195][i]
-              halo(x, y, 22, '#fff7aa', 0.9)
-              sparkle(x, y, 6 + i, '#fffdda', 0.16)
-            })
-        }
-        alpha(0.21, () => pic(vapour, 175 + 100 * sin(l * 0.041), 174, 529, 73))
-        alpha(0.36, () => pic(vapour, 335 + 128 * sin(l * 0.026 + 0.9), 223, 493, 61))
-        alpha(0.3, () => pic(vapour, 35 + 96 * sin(l * 0.034), 252, 612, 54))
-        drift(l)
+    const fade = 1 - go(2.88, 4.55)
+    if (!fade) return
+    save(() => {
+      g.clip(windowMask)
+      // Blue haze fades above the roofs. Keep the horizon and the road dark.
+      alpha(cfg.skyHaze * fade, () => {
+        rect(110, 0, 780, 365, lin(0, 0, 0, 365, '#28416780', '#2b4264', '#2d4764', '#1f364b00'))
+      })
+      alpha(fade, () => nightSky(l))
+      alpha(cfg.cityLights * fade, () => {
         cityLife(l)
-        const cycle = idle % 22
-        meteor(idle - cycle + 0.85, 510, 35, -261, 153, 1.17)
-        meteor(idle - cycle + 12.47, 797, 56, -175, 106, 0.87)
         // Distant plane above the horizon, small paired position lights.
         const v = (idle / 44 + 0.12) % 1,
           x = 117 + v * 765,
@@ -841,106 +656,73 @@ export function createIntroArt(master, board, images) {
           halo(x, y, 8 + f * 9, '#ff5635', 0.2 + f * 0.69)
           dot(x, y, 1.15 + f, '#ffb181')
         }
-        // A soft band of light travels up the glass tower and fades at the spire.
-        const height = 400 - ((l * 0.129 + 0.37) % 1) * 193
-        for (const [x, top] of [
-          [682, 316],
-          [688, 295],
-          [697, 262],
-          [702, 263],
-          [711, 310],
-        ]) {
-          const y = max(top, height)
-          if (y - height < 14)
-            alpha((1 - (y - height) / 14) * sat((410 - y) / 24), () => {
-              line(x, y, x, y + 9, '#cdffffb8', 1.4)
-              halo(x, y, 12, '#44dbff', 0.38)
-            })
-        }
       })
     })
   }
-  // Two lane splines and distance lookup tables. The roadway tapers from
-  // 120px across to the vanishing point; foreshorten length in the same ratio.
-  const tracks = [
-    [
-      [435, 424],
-      [409, 426],
-      [388, 430],
-      [417, 435],
-      [472, 442],
-      [506, 452],
-      [504, 459],
-      [460, 469],
-      [368, 480],
-      [267, 495],
-      [211, 513],
-      [188, 531],
-      [185, 546],
-      [203, 560],
-      [240, 578],
-      [299, 599],
-      [344, 615],
-      [375, 632],
-      [392, 648],
-      [394, 663],
-      [377, 679],
-      [344, 693],
-      [305, 703],
-      [251, 716],
-    ],
-    [
-      [433, 421],
-      [399, 425],
-      [385, 428],
-      [409, 432],
-      [489, 439],
-      [529, 447],
-      [538, 458],
-      [521, 468],
-      [469, 478],
-      [373, 490],
-      [299, 502],
-      [255, 515],
-      [235, 528],
-      [231, 541],
-      [246, 552],
-      [283, 566],
-      [365, 588],
-      [420, 608],
-      [448, 628],
-      [453, 651],
-      [445, 672],
-      [421, 688],
-      [382, 700],
-      [322, 714],
-    ],
+  // Cross-sections traced on midnight.png from the skyline to the monitor.
+  // Each row pairs the two asphalt edges with the painted center line.
+  const road = [
+    // White edge, divider, red edge
+    [438, 425, 438, 426, 438, 427],
+    [400, 428, 404, 429, 410, 430],
+    [378, 431, 392, 431, 408, 431],
+    [392, 435, 403, 433, 415, 432],
+    [437, 440, 439, 438, 441, 436],
+    [476, 446, 482, 442, 487, 440],
+    [496, 452, 511, 448, 524, 445],
+    [501, 459, 523, 458, 546, 457],
+    [488, 466, 508, 469, 530, 470],
+    [450, 474, 455, 479, 463, 484],
+    [401, 481, 403, 486, 406, 491],
+    [350, 488, 352, 493, 354, 498],
+    [301, 496, 307, 502, 313, 508],
+    [253, 505, 266, 511, 279, 518],
+    [209, 516, 232, 522, 259, 529],
+    [180, 528, 215, 533, 251, 539],
+    [168, 544, 210, 545, 256, 550],
+    [184, 563, 223, 562, 275, 564],
+    [220, 586, 254, 577, 302, 576],
+    [264, 603, 292, 591, 339, 589],
+    [312, 621, 336, 607, 383, 603],
+    [344, 635, 376, 621, 427, 619],
+    [362, 646, 405, 636, 463, 638],
+    [368, 657, 422, 655, 478, 657],
+    [357, 670, 416, 671, 468, 675],
+    [329, 684, 392, 686, 446, 689],
+    [297, 695, 356, 702, 407, 704],
+    [254, 708, 303, 718, 357, 714],
   ]
-  function buildLane(knots) {
-    const samples = []
-    let total = 0,
-      prev
+  // Use the same spline for the car centers and the two clipping masks.
+  function spline(knots) {
+    const points = []
     for (let i = 0; i < knots.length - 1; i++) {
-      let a = knots[max(i - 1, 0)],
+      const a = knots[max(i - 1, 0)],
         b = knots[i],
         c = knots[i + 1],
         d = knots[min(i + 2, knots.length - 1)]
-      for (let j = 0; j < 35; j++) {
-        let h = j / 35
-        let [x, y] = [0, 1].map(
-          (k) =>
-            b[k] +
-            0.5 *
-              h *
-              (c[k] -
-                a[k] +
-                h * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + h * (3 * (b[k] - c[k]) + d[k] - a[k]))),
-        )
-        let s = 0.106 + 0.92 * sat((y - 420) / 286) ** 0.71
-        if (prev) total += Math.hypot(x - prev.x, (y - prev.y) * 2.2) / s
-        prev = { x, y, s, dist: total }
-        samples.push(prev)
+      for (let j = 0; j < 16; j++) {
+        const h = j / 16
+        points.push([0, 1].map((k) =>
+          b[k] + 0.5 * h * (c[k] - a[k] + h * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] +
+            h * (3 * (b[k] - c[k]) + d[k] - a[k]))),
+        ))
       }
+    }
+    points.push(knots[knots.length - 1])
+    return points
+  }
+  const edges = [0, 2, 4].map((i) => spline(road.map((row) => row.slice(i, i + 2))))
+  const laneClips = [0, 1].map((i) => polygon([...edges[i], ...edges[i + 1].slice().reverse()]))
+  function buildLane(index) {
+    const samples = []
+    let total = 0, prev
+    for (const [i, [ax, ay]] of edges[index].entries()) {
+      const [bx, by] = edges[index + 1][i]
+      const x = (ax + bx) / 2, y = (ay + by) / 2
+      const s = 0.106 + 0.92 * sat((y - 420) / 286) ** 0.71
+      if (prev) total += Math.hypot(x - prev.x, (y - prev.y) * 2.2) / s
+      prev = { x, y, s, dist: total }
+      samples.push(prev)
     }
     return (h) => {
       const d = total * sat(h)
@@ -957,7 +739,7 @@ export function createIntroArt(master, board, images) {
       return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), s: mix(a.s, b.s, k) }
     }
   }
-  const streets = tracks.map(buildLane)
+  const streets = [0, 1].map(buildLane)
   // Parameterize the long exposure along each lane. The two filaments are
   // offsets perpendicular to travel in road space, before perspective projection.
   const laneSamples = streets.map((lane) => {
@@ -991,7 +773,7 @@ export function createIntroArt(master, board, images) {
       p = []
     samples(u, p)
     const [x, y, s, dx, dy, ox, oy] = p
-    const span = 0.028 + 0.013 * sin(unit * 2.72) + 0.065 * glide
+    const span = 0.016 + 0.006 * sin(unit * 2.72) + 0.065 * glide
     const red = j === 1
     const energy = level * (red ? 1.12 : 0.82) * (0.83 + 0.17 * sin(unit * 4.7 + u * 12))
     const hot = red ? '#ff5b36' : '#fffdec',
@@ -1060,15 +842,15 @@ export function createIntroArt(master, board, images) {
       const xx = x + ox * h,
         yy = y + oy * h - 1.85 * s
       dot(xx, yy, 0.56 + 1.22 * s, hot)
-      const end = red ? 12 : 25
-      line(
-        xx,
-        yy + 2 * s,
-        xx + dx * s * end,
-        yy + (dy * end + 2) * s,
-        lin(xx, yy, xx + dx * s * end, yy + dy * s * end, light + 'ab', light + '00'),
-        2.95 * s,
-      )
+      // Project reflections along the bend, including the inside of the hairpin.
+      const beam = new Path2D()
+      beam.moveTo(xx, yy + 2 * s)
+      const reach = red ? 0.0036 : 0.0075
+      for (let k = 1; k <= 4; k++) {
+        samples(u + reach * k / 4, p)
+        beam.lineTo(p[0] + p[5] * h, p[1] + p[6] * h)
+      }
+      paint(beam, null, lin(xx, yy, p[0], p[1], light + 'ab', light + '00'), 2.95 * s)
     }
   }
   const vehicles = laneSamples.map((lane, j) => {
@@ -1081,24 +863,23 @@ export function createIntroArt(master, board, images) {
     }
     return points.map((t) => t / elapsed)
   })
-  const streetClip = new Path2D('M363 411 H593 L518 694 L246 721 L145 568 L144 479 L346 464Z')
   function traffic() {
     const fade = 1 - go(3.23, 4.43),
       glide = go(1.61, 3.79)
     if (!fade) return
-    save(() => {
-      g.clip(streetClip)
-      for (let j = 0; j < 2; j++) {
+    for (let j = 0; j < 2; j++) {
+      save(() => {
+        g.clip(laneClips[j])
         const d = j ? -1 : 1,
           cycle = j ? 40.6 : 37.8
         const offset = (idle % cycle) / cycle
         for (let [i, phase] of vehicles[j].entries()) {
           let h = (2 + phase + offset * d) % 1
           const gate = smooth((h - 0.016) * 18) * smooth((1 - h) * 35)
-          if (gate > 0) alpha(gate * fade, () => ribbon(h, d, i, j, glide, 0.89 + 0.18 * glide))
+          if (gate > 0) alpha(gate * fade, () => ribbon(h, d, i, j, glide, mix(cfg.trafficLights, 1.07, glide)))
         }
-      }
-    })
+      })
+    }
   }
 
   // Parcel faces use the supplied closed-box art as a texture atlas. Project
@@ -1432,8 +1213,7 @@ export function createIntroArt(master, board, images) {
             ),
           )
           alpha(h, () => {
-            // The nod cel was drawn against the previous skyline. Composite the
-            // exposed towers behind his silhouette from the new night plate.
+            // Keep the same distant buildings behind the moving silhouette.
             pic(nod, 0, 0, 941, 1672)
             save(() => {
               g.clip(
@@ -1446,12 +1226,13 @@ export function createIntroArt(master, board, images) {
           })
           alpha(rest, () => pic(sleeping, 0, 0, 941, 1672))
         })
+      label(197, 1208, 82, 56, -0.315, true)
       alpha(1 - go(2.35, 3.48), coffee)
       sky()
       traffic()
       alpha(flow, () => pic(crossing, 0, 0, 941, 1672))
       alpha(1 - go(0, 0.49), overlay)
-      if (t >= 1.84 && t < 2.24) halo(435, 1163, 48, '#ffe3ab', 0.42 * sin((PI * (t - 1.84)) / 0.4))
+      if (t >= 1.84 && t < 2.24) halo(240, 1149, 44, '#ffe3ab', 0.42 * sin((PI * (t - 1.84)) / 0.4))
     })
   }
   function frame(time, clock, silent) {

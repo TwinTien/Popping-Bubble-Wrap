@@ -1,9 +1,9 @@
 import { createIntroArt } from './intro-art.js'
 
 export const introImages = [
-  'intro/skyline.png',
-  'intro/nod-v2.png',
-  'intro/skyline-asleep.png',
+  'intro/midnight.png',
+  'intro/midnight-nod.png',
+  'intro/midnight-asleep.png',
   'intro/crossing.png',
   'intro/menu.png',
   'intro/river.png',
@@ -37,7 +37,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     Promise.all(introImages.map(loadImage)),
     loadScore(ctx, asset(introMusic)),
   ])
-  const art = createIntroArt(view, board, images)
+  const art = createIntroArt(view, board, images, cfg)
   const events = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
   let room, level, music, musicStart, roomStart
