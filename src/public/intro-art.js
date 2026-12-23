@@ -1,8 +1,6 @@
-// Adapted from the project V4 canvas animation. Keep its drawing state local
-// so the city, poses and textures can be released once the box opens.
-// The playing canvas supplies the lid textures and the final frame.
-export function createIntroArt(master, board, images, cfg) {
-  const [desk, nod, sleeping, crossing, menu, river, parcelArt] = images
+// The animated stream and phone continue on the gameplay canvas.
+export function createIntroArt(master, board, images, cfg, firstFeed) {
+  let [desk, nod, sleeping, menu, mist, parcelArt] = images
   let idle = 0, muted = false
   const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
     TAU = PI * 2
@@ -17,8 +15,7 @@ export function createIntroArt(master, board, images, cfg) {
     smooth = (x) => sat(x) ** 2 * (3 - 2 * sat(x)),
     go = (a, b) => smooth((t - a) / (b - a))
   const ink = '#603525',
-    cream = '#fff2c7',
-    chalk = '#fff9df'
+    cream = '#fff2c7'
   function save(fn) {
     g.save()
     fn()
@@ -96,105 +93,21 @@ export function createIntroArt(master, board, images, cfg) {
   function pic(img, x = 0, y = 0, w = img.width / S, h = img.height / S) {
     g.drawImage(img, x, y, w, h)
   }
-  function sparkle(x, y, r, c = chalk, a = 0) {
-    at(x, y, a, r, () => paint('M0 -1 Q.09 -.09 .8 0 Q.09 .09 0 1 Q-.09 .09 -.8 0 Q-.09 -.09 0 -1', c))
-  }
   function halo(x, y, r, c = '#ffcc65', v = 0.5) {
     alpha(v, () => {
       g.globalCompositeOperation = 'screen'
       dot(x, y, r, rad(x, y, r, c, c + '00'))
     })
   }
-  function cord(path, width = 10) {
-    paint(path, null, '#5f301a', width + 3)
-    paint(path, null, '#bf702f', width + 1)
-    paint(path, null, '#ffcd70', width - 4)
-    save(() => {
-      g.setLineDash([2.2, 9])
-      paint(path, null, '#915127b0', width - 1)
+  // Catch the same sticker in the desk light and again as the parcel arrives.
+  function stickerLight(x, y, level) {
+    alpha(level, () => {
+      halo(x, y, 110, '#ffad37', 0.35)
+      halo(x, y, 41, '#ffce58', 0.76)
+      halo(x - 6, y - 8, 16, '#fff7bb', 0.9)
+      oval(x - 6, y - 8, 4, 2, '#fffbe7', null, 0, -0.4)
     })
   }
-  function knot() {
-    let p = go(11.57, 12.23),
-      e = go(12.17, 12.84)
-    for (let k of [-1, 1])
-      save(() => {
-        g.scale(k, 1)
-        let x = e * 385,
-          y = 300 * e
-        if (e < 1) {
-          alpha(1 - go(12.68, 12.83), () => {
-            cord(
-              'M' +
-                x +
-                ' ' +
-                k * 300 +
-                ' Q' +
-                x * 0.35 +
-                ' ' +
-                k * 100 +
-                ' ' +
-                x +
-                ' ' +
-                y +
-                ' Q' +
-                (195 + e * 130) +
-                ' ' +
-                (6 + e * 165) +
-                ' ' +
-                (250 + e * 170) +
-                ' ' +
-                y,
-            )
-            if (p < 0.98)
-              at(0, 0, -0.17, 1 - p, () => {
-                cord('M2 -4 C52 -90 157 -117 136 -51 C117 3 58 6 0 0', 18)
-              })
-            let tip = 129 + p * 137 + e * 200
-            cord(
-              'M' +
-                x +
-                ' ' +
-                y +
-                ' Q' +
-                (70 + p * 65 + x) +
-                ' ' +
-                (70 + y) +
-                ' ' +
-                tip +
-                ' ' +
-                (135 + p * 64 + e * 220),
-              14,
-            )
-          })
-        }
-      })
-    alpha(1 - p, () => {
-      oval(0, 0, 26, 22, '#c37a33', ink, 4)
-      line(-13, -15, -2, 17, cream, 6)
-      line(-2, -18, 9, 16, cream, 6)
-    })
-  }
-  function ripple(x, y, s, k) {
-    at(x, y, 0, s, () => {
-      oval(0, 10, 388, 119, rad(0, 0, 386, '#093b47bb', '#15463d80', '#19545400'))
-      for (let j = 0; j < 5; j++) {
-        let h = (t * 0.68 + j * 0.2 + k) % 1
-        alpha(0.94 * (1 - h), () => {
-          let p = new Path2D()
-          p.ellipse(0, 0, 262 + h * 243, 65 + h * 84, 0, 0, TAU)
-          g.setLineDash([93 + j * 4, 21, 139, 7, 309, 13])
-          g.lineDashOffset = -t * 67
-          paint(p, null, j % 2 ? '#fff1a2' : '#ffce78', 5 - j * 0.56)
-        })
-      }
-      for (let j = 0; j < 10; j++) {
-        let a = j * 38 + t * 0.88
-        sparkle(cos(a) * 376, sin(a) * 102, 10 * (1 + sin(t * 4 + j)), cream)
-      }
-    })
-  }
-
   // Draw the English shipping label in parcel space before projecting each face.
   function label(x, y, width, height, slope, dark) {
     save(() => {
@@ -745,12 +658,15 @@ export function createIntroArt(master, board, images, cfg) {
   }
   const edges = [0, 2, 4].map((i) => spline(road.map((row) => row.slice(i, i + 2))))
   const laneClips = [0, 1].map((i) => polygon([...edges[i], ...edges[i + 1].slice().reverse()]))
+  function laneCenter(index, i) {
+    const [ax, ay] = edges[index][i], [bx, by] = edges[index + 1][i]
+    return [(ax + bx) / 2, (ay + by) / 2]
+  }
   function buildLane(index) {
     const samples = []
     let total = 0, prev
-    for (const [i, [ax, ay]] of edges[index].entries()) {
-      const [bx, by] = edges[index + 1][i]
-      const x = (ax + bx) / 2, y = (ay + by) / 2
+    for (let i = 0; i < edges[index].length; i++) {
+      const [x, y] = laneCenter(index, i)
       const s = 0.106 + 0.92 * sat((y - 420) / 286) ** 0.71
       if (prev) total += Math.hypot(x - prev.x, (y - prev.y) * 2.2) / s
       prev = { x, y, s, dist: total }
@@ -896,7 +812,7 @@ export function createIntroArt(master, board, images, cfg) {
     return points.map((t) => t / elapsed)
   })
   function traffic() {
-    const fade = 1 - go(3.23, 4.43),
+    const fade = 1 - go(3.14, 4.74),
       glide = go(1.61, 3.79)
     if (!fade) return
     for (let j = 0; j < 2; j++) {
@@ -958,14 +874,13 @@ export function createIntroArt(master, board, images, cfg) {
       )
     paint(p, null, '#723e21', 2.2)
   }
-  function smallBox(x, y, s, angle) {
-    save(() => {
-      ripple(x, y - 21 * s, s * 0.64, 0)
-      at(x, y, angle, s, () => {
-        g.translate(-275, -750)
-        g.clip(polygon([lid[0], lid[1], rightFace[2], rightFace[3], leftFace[3], lid[3]]))
-        pic(closedRef, 0, 0, 566, 1006)
-      })
+  const parcelShape = polygon([lid[0], lid[1], rightFace[2], rightFace[3], leftFace[3], lid[3]])
+  function distantBox(x, y, s, phase) {
+    at(x, y + sin(idle * 1.2 + phase) * 5, 0.022 * sin(idle + phase), s, () => {
+      g.translate(-283, -574)
+      g.clip(parcelShape)
+      pic(closedRef, 0, 0, 566, 1006)
+      paint(parcelShape, '#08243886')
     })
   }
   const mixPt = (a, b, h) => a.map((v, i) => mix(v, b[i], h))
@@ -975,6 +890,56 @@ export function createIntroArt(master, board, images, cfg) {
     [476, 786],
     [90, 786],
   ]
+  // Build the overhead texture at twice design resolution. The small painted
+  // perspective reference loses detail when its top face is stretched flat.
+  const kraftLid = still(566, 1006, () => {
+    rect(90, 362, 386, 424, lin(90, 362, 409, 790, '#edb872', '#f7cf91', '#e6a962'))
+    save(() => {
+      g.clip(polygon(boardCorners))
+      for (let i = 0; i < 1100; i++) {
+        const x = 90 + (i * 179.431) % 386, y = 362 + (i * 43.49) % 424
+        line(x, y, x + 0.4, y + 2 + 8 * sin(i * 37), i % 2 ? '#81431819' : '#ffedc233', 0.78)
+      }
+      for (let x = 99; x < 476; x += 8) line(x, 363, x, 785, '#b45b1510', 1)
+      rect(244, 360, 78, 430, '#ffe5b4', '#ae6035', 1.8)
+      function tapeMark(x, y) {
+        at(x, y, -0.56, 1, () => {
+          rect(-22, -13, 44, 26, '#d78b5f', null, 0, 4)
+          rect(-20, -1.4, 40, 2.8, '#ffe3b0')
+          rect(-2, -12, 4, 24, '#ffe3b0')
+          line(-9, -6, -6, -9, '#fff3ce', 1.6)
+          line(-6, -9, -3, -6, '#fff3ce', 1.6)
+        })
+      }
+      for (let y = 365; y < 810; y += 68) tapeMark(283, y)
+      rect(88, 534, 391, 80, lin(0, 534, 0, 614, '#fff0c0', '#ffe0ab', '#ffe8bb'), '#9e5529', 2)
+      for (let x = 94; x < 510; x += 64) tapeMark(x, 574)
+      for (const y of [540, 608]) line(90, y, 476, y, '#fff7cf', 2)
+      line(90, 576, 476, 576, '#fff0b8', 2)
+      line(90, 574, 476, 574, '#7f452b', 2.8)
+      // Embossed star sticker and a paper shipping slip.
+      at(407, 425, 0.15, 1, () => {
+        const star = new Path2D('M-4 -31 Q0 -39 5 -30 L14 -14 L32 -12 Q40 -10 33 -3 L20 10 L24 29 Q25 37 17 33 L0 24 L-17 33 Q-25 37 -24 28 L-20 10 L-34 -3 Q-41 -10 -31 -12 L-13 -14 Z')
+        g.translate(0, 4)
+        paint(star, '#9a4d1d66')
+        g.translate(0, -4)
+        paint(star, lin(0, -32, 0, 35, '#fff8a0', '#ffda4f', '#ed9826'), '#9d5017', 3.3)
+        paint('M-26 -7 L-10 -10 L-1 -26', null, '#fff9c7', 3)
+      })
+      rect(107, 677, 108, 86, '#b36a2c88', null, 0, 6)
+      rect(107, 674, 108, 86, '#fff3d4', '#a3693a', 1.6, 6)
+      for (let j = 0; j < 3; j++) line(119, 686 + 7 * j, 169 - j * 6, 686 + 7 * j, '#936342', 2)
+      for (let j = 0; j < 25; j++) rect(119 + j * 3.37, 717, j % 3 === 0 ? 2.5 : 1.2, 31, '#613e2b')
+      rect(184, 683, 21, 20, '#68a8af', '#5e7976', 1.4, 2)
+      paint('M187 696 L202 687 L197 700 L194 695 Z', '#fff4cd')
+    })
+    rect(94, 366, 378, 416, null, '#ffeba966', 2, 3)
+    rect(90, 362, 386, 424, null, '#693719', 3, 3)
+  }, 2)
+  function sealedLid(top) {
+    if (top === boardCorners) pic(kraftLid, 0, 0, 566, 1006)
+    else face(kraftLid, boardCorners, top)
+  }
   function rotateParcel(q) {
     // The projected up vector collapses as the camera approaches overhead.
     const yaw = 0.818 * (1 - q),
@@ -997,41 +962,27 @@ export function createIntroArt(master, board, images, cfg) {
       face(closedRef, leftFace, [top[3], top[2], bottom(2), bottom(3)])
       face(closedRef, rightFace, [top[2], top[1], bottom(1), bottom(2)])
     }
-    face(closedRef, lid, top)
-    // Project the same twine onto the moving lid and the two visible sides.
-    const [a, b, c, d] = top,
-      mid1 = mixPt(b, c, 0.5),
-      mid2 = mixPt(d, c, 0.5)
-    if (q < 0.99) {
-      for (const [j, h] of [
-        [mid1, 1],
-        [mid2, 3],
-      ]) {
-        const [x, y] = mixPt(bottom(h), bottom(2), 0.5)
-        cord('M' + j[0] + ' ' + j[1] + ' L' + x + ' ' + y, 7)
-      }
-    }
-    save(() => {
-      const mx = (a[0] + b[0] + c[0] + d[0]) / 4,
-        my = (a[1] + b[1] + c[1] + d[1]) / 4
-      g.transform(
-        (mid1[0] - mx) / 250,
-        (mid1[1] - my) / 250,
-        (mid2[0] - mx) / 300,
-        (mid2[1] - my) / 300,
-        mx,
-        my,
-      )
-      knot()
+    // Keep the painted pose on the arriving parcel until the turn starts.
+    if (q < 0.55) face(closedRef, lid, top)
+    alpha(smooth(q / 0.55), () => sealedLid(top))
+    // A soft highlight crosses the tape as it turns toward the light.
+    alpha(0.34 * sin(PI * q), () => {
+      g.clip(polygon(top))
+      const x = mix(-90, 610, q)
+      rect(0, 150, 566, 695, lin(x - 97, 0, x + 97, 58, '#fff4c300', '#fffadd', '#fff4c300'))
     })
   }
-  const openTop = new Path2D('M79 268 Q284 262 488 268 L484 317 L476 363 L91 363 L81 309 Z')
+  // Sample the real sheet while the carton rises to the middle of the stage.
+  // Its transparency lets the same memory stream show between the flaps.
   const openSides = [
     new Path2D('M90 364 L22 341 L21 807 L90 786Z'),
     new Path2D('M476 363 L544 341 L545 808 L476 786Z'),
-    openTop,
-    new Path2D('M90 785 L476 785 L505 844 L63 846 L63 837 Z'),
+    new Path2D('M79 295 H488 L477 364 H89 Z'),
+    new Path2D('M90 785 L476 785 L505 864 L63 864 Z'),
   ]
+  function playingBox() {
+    pic(board, 0, 71, 566, 1006)
+  }
   function flap(i, amount) {
     const vertical = i < 2
     const faceAxis = vertical ? 193 : 212
@@ -1063,12 +1014,11 @@ export function createIntroArt(master, board, images, cfg) {
             2,
           )
         else {
-          const top = boardCorners.map(([x, y]) => [x, y])
           save(() => {
             const clip = new Path2D()
             clip.rect(88, i === 2 ? 360 : 574, 390, 215)
             g.clip(clip)
-            face(closedRef, lid, top)
+            sealedLid(boardCorners)
           })
           line(91, 574, 475, 574, '#754020', 2)
         }
@@ -1087,63 +1037,554 @@ export function createIntroArt(master, board, images, cfg) {
           g.translate(0, -hinge)
         }
         g.clip(openSides[i])
-        pic(board, 0, 0, 566, 1006)
+        playingBox()
       }
     })
   }
   function openParcel() {
-    const reveal = go(13.95, 14.96)
+    const reveal = go(13.98, 14.7)
+    if (reveal === 1) return playingBox()
     save(() => {
       g.beginPath()
       g.rect(89, 361, 388, 426)
       g.clip()
-      pic(board, 0, 0, 566, 1006)
+      playingBox()
       alpha(0.69 * (1 - go(13.47, 14.21)), () => rect(89, 361, 388, 426, '#412213'))
     })
     for (let i of [0, 1, 2, 3]) {
       const start = [13.39, 13.47, 13, 13.1][i]
       flap(i, go(start, start + 0.65))
     }
-    if (t < 12.84)
-      save(() => {
-        g.translate(283, 574)
-        g.scale(386 / 500, 424 / 600)
-        knot()
-      })
     // Bring in the exact game framing as the flaps settle.
-    alpha(reveal, () => pic(board, 0, 0, 566, 1006))
+    alpha(reveal, playingBox)
   }
-  function dream() {
-    const near = go(9.75, 11.56)
-    const flow = go(6.24, 10.63)
-    alpha(1 - near, () => {
-      for (let i = 0; i < 3; i++) {
-        const u = sat((t - 6.25) / 6)
-        smallBox(
-          [453 - 134 * u, 234 + 153 * u, 405 - 60 * u][i],
-          [226 + 28 * u, 317 + 37 * u, 421 + 84 * u][i],
-          [0.081, 0.144, 0.208][i] * (1 + 0.25 * u),
-          0.028 * sin(t * 1.5 + i),
-        )
+  const soft = createCanvas(300, 534)
+  const preview = createCanvas(864, 720)
+  const recordAt = cfg.recordAtMs / 1000
+  const cutAt = cfg.cutAtMs / 1000
+  const openAt = cfg.openAtMs / 1000
+  const arrival = 8.32, turnAt = arrival + 0.4, phoneAt = recordAt - 1.17
+  function caption(text, x, y, size, color = cream) {
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = 'bold ' + size + 'px "Segoe UI", sans-serif'
+    g.fillStyle = color
+    g.fillText(text, x, y)
+  }
+  function hint(text) {
+    rect(118, 1074, 484, 68, '#082433ec', '#daa962', 2, 34)
+    caption(text, 360, 1106, 29)
+  }
+  // Both panes stay visible together. Use alpha compositing for the locked
+  // toy so browsers without canvas filters cannot reveal its paint early.
+  const silhouette = createCanvas(256, 256)
+  let silhouetteOf
+  function capturePanes(feed) {
+    if (silhouetteOf !== feed.toy) {
+      const ctx = silhouette.getContext('2d')
+      ctx.clearRect(0, 0, 256, 256)
+      ctx.drawImage(feed.toy, 0, 0, 256, 256)
+      ctx.globalCompositeOperation = 'source-in'
+      ctx.fillStyle = '#1d2331'
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.globalCompositeOperation = 'source-over'
+      silhouetteOf = feed.toy
+    }
+    rect(-197, -94, 306, 183, '#0c1e2f', null, 0, 20)
+    rect(-190, -75, 133, 144, lin(0, -75, 0, 69, '#fff6ce', '#f9ce8b'), '#a56832', 2, 18)
+    pic(feed.revealed ? feed.toy : silhouette, -183, -63, 120, 120)
+    save(() => {
+      const clip = new Path2D()
+      clip.roundRect(-42, -76, 146, 146, 18)
+      g.clip(clip)
+      g.drawImage(feed.sheet, feed.x - 78, feed.y - 78, 156, 156, -42, -76, 146, 146)
+    })
+    rect(-42, -76, 146, 146, null, '#88d6df', 2, 18)
+  }
+  // Keep the camera in the upper part of the scene as the package opens.
+  function phone(recorded, feed = firstFeed) {
+    const enter = go(phoneAt, recordAt), dock = go(12.95, 14.6)
+    const panes = feed ? go(14.04, 14.66) : 0
+    if (panes < 1) {
+      const k = master.width / 720
+      preview.getContext('2d').drawImage(master, 0, (430 - 90 * dock) * k,
+        master.width, 600 * k, 0, 0, preview.width, preview.height)
+    }
+    // Sweep above the lid and settle before the REC hit target is enabled.
+    const fly = 1 - enter, settle = bump(t, phoneAt + 0.46, recordAt - 0.24, recordAt - 0.24, recordAt)
+    const x = 360 + fly * fly * 710 - settle * 5
+    const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 75
+    const angle = 0.41 * fly - 0.048 * sin(PI * enter) - settle * 0.016
+    at(x, y, angle, 1 - dock * 0.16 + fly * 0.17, () => {
+      for (let i = 3; i > 0; i--)
+        rect(-250 - 6 * i, -103 - 4 * i, 500 + 12 * i, 232 + 10 * i, '#000d1826', null, 0, 54)
+      rect(-249, -109, 506, 245, '#0006', null, 0, 55)
+      rect(-253, -120, 506, 246, '#a75b27', '#492113', 5, 48)
+      rect(-253, -124, 506, 242, lin(0, -124, 0, 118, '#fff0b0', '#de8b42', '#ffc672'), '#653313', 4, 48)
+      rect(-241, -113, 482, 220, '#2c1c1b', '#ffde97', 3, 40)
+      rect(-229, -104, 458, 202, '#101e2c', '#080c11', 3, 32)
+      alpha(1 - panes, () => {
+        const mask = new Path2D()
+        mask.roundRect(-191, -99, 287, 192, 17)
+        g.clip(mask)
+        pic(preview, -191, -123, 287, 240)
+        rect(-191, -99, 287, 192, '#002e3e14')
+      })
+      alpha(panes, () => capturePanes(feed))
+      dot(-216, -45, 8, '#071c2b', '#46647b', 1.4)
+      dot(-217, -47, 3, '#84bdcb')
+      rect(-219, -29, 6, 55, '#526271', null, 0, 3)
+      const lock = bump(t, recordAt - 0.43, recordAt - 0.19, recordAt - 0.17, recordAt + 0.03)
+      const bracket = lock > 0.5 ? '#ffda77' : '#fff9dc'
+      if (panes < 0.5) for (const h of [-1, 1]) for (const v of [-1, 1]) {
+        const X = -47 + h * (125 - 16 * lock), Y = -3 + v * (78 - 10 * lock)
+        line(X, Y, X - 24 * h, Y, bracket, 3)
+        line(X, Y, X, Y - 22 * v, bracket, 3)
       }
-      for (let i = 0; i < 22; i++) {
-        const a = i * 7.39 + t * 0.42
-        alpha(0.37 * (1 + sin(a * 5)), () =>
-          oval(344 + 294 * cos(a), 651 + i * 26 + sin(a) * 9, 9 + 6 * sin(a), 0.91, cream),
-        )
+      if (recorded === null) {
+        dot(170, 0, 49, '#0d1b27', '#fff9df', 4)
+        const ready = go(recordAt - 0.23, recordAt)
+        if (!ready) return
+        const pulse = (idle % 1.9) / 1.9
+        alpha(0.62 * (1 - pulse) * ready, () =>
+          oval(170, 0, 51 + 18 * pulse, 51 + 18 * pulse, null, '#ffb89d', 2.4))
+        halo(170, 0, 75, '#ff5537', ready * (0.48 + 0.24 * cos(TAU * pulse)))
+        dot(170, 0, 41 * ready, lin(170, -40, 170, 43, '#ff664b', '#de1428'))
+        alpha(smooth((ready - 0.75) * 4), () => caption('REC', 170, -1, 27, '#fff'))
+      } else {
+        dot(165, -18, 12, sin(recorded * TAU) > -0.6 ? '#ff4635' : '#ae2424')
+        caption('REC', 165, 14, 23, '#ffded0')
+        const secs = floor(recorded)
+        const stamp = [floor(secs / 60), secs % 60].map(n => String(n).padStart(2, '0')).join(':')
+        caption(stamp, 165, 49, 23, '#fff')
       }
     })
-    const scale = mix(0.248 + 0.698 * flow, 720 / 566, near)
-    const x = 360 + sin(flow * TAU) * 81 * (1 - near)
-    const y =
-      mix(584 + 466 * flow - 186 * scale, (574 * 1280) / 1006, near) + sin(t * 2.3) * 5 * (1 - near)
-    alpha(1 - near, () => ripple(x, y + 165 * scale, scale * 0.64, 0))
-    alpha(0.59 * near * (1 - go(13.95, 14.96)), () => rect(0, 0, 720, 1280, '#002637'))
-    at(x, y, 0.02 * cos(2.3 * t) * (1 - near), scale, () => {
+  }
+  function cutScene(progress) {
+    const enter = go(recordAt, cutAt), exit = go(openAt, openAt + 0.48)
+    const start = 90 * 720 / 566, end = 720 - start, y = 574 * 1280 / 1006
+    const tip = mix(start, end, progress)
+    if (progress > 0) alpha(1 - exit, () => {
+      line(start, y + 4, tip, y + 4, '#fff0bf', 3)
+      line(start, y, tip, y, '#472210', 7)
+    })
+    if (exit >= 1) return
+    alpha(enter * (1 - exit), () => {
+      if (progress < 1) {
+        save(() => {
+          line(tip, y, end, y, '#84441b', 6)
+          g.setLineDash([13, 13])
+          g.lineDashOffset = -idle * 38
+          line(tip, y, end, y, '#fff9d8', 5)
+        })
+        const arrow = min(end, tip + 101 + 11 * sin(idle * 4))
+        line(arrow - 14, y - 13, arrow, y, '#fff9dc', 7)
+        line(arrow - 14, y + 13, arrow, y, '#fff9dc', 7)
+      }
+      // Tip stays on the seam. The handle pivots as the blade clears the edge.
+      at(tip + exit * 96, y + (1 - enter) * 300 + exit * 150, 1.09 + exit * 0.47, 1, () => {
+        rect(41, -14, 205, 49, '#47211355', null, 0, 19)
+        paint('M0 0L26 -15H85V14H18Z', lin(0,-15,0,14,'#f6ffff','#a8c3cb','#ecf6f8'), '#343138', 3)
+        for (let x = 25; x < 72; x += 15) line(x, -13, x + 18, 12, '#70818b', 1.6)
+        rect(49, -24, 191, 48, '#333540', '#382116', 4, 16)
+        rect(58, -25, 157, 50, lin(0,-25,0,25,'#ffe877','#ffb422','#d37212'), '#6d3712', 3, 11)
+        rect(69, -9, 126, 18, '#482b23', '#ffda63', 2, 8)
+        rect(95, -14, 50, 28, '#474959', '#221e28', 2, 6)
+        for (let x = 104; x < 141; x += 8) line(x, -10, x, 9, '#888891', 3)
+        dot(226, 0, 7, '#abbac1', '#222631', 2)
+      })
+    })
+  }
+  // The visible part of the stream is sampled from the actual two lanes.
+  // Continue past the monitor only after the city has dissolved. Compress
+  // lane spacing toward the same divider as the camera moves overhead.
+  const flowLanes = [0, 1].map((j) => {
+    const track = edges[1].map(([cx, cy], i) => {
+      const [x, y] = laneCenter(j, i)
+      return { x, y, u: mix(x, cx, 0.68), v: mix(y, cy, 0.68) }
+    })
+    const last = track[track.length - 1], side = j ? 1 : -1
+    const tail = spline([
+      [last.u, last.v], [230 + side * 6, 747 + side * 3],
+      [178 + side * 8, 786], [205 + side * 6, 825 - side * 4],
+      [310, 854 - side * 4], [460, 885 - side * 5], [590, 944 - side * 6],
+    ])
+    // Preserve the road tangent at the join. Both lanes keep a full-length
+    // extension even while it is hidden behind the monitor.
+    for (const [u, v] of tail.slice(1)) {
+      const weight = 1 - smooth((v - last.v) / 152)
+      track.push({ x: u + (last.x - last.u) * weight, y: v + (last.y - last.v) * weight, u, v })
+    }
+    return track
+  })
+  const colors = [
+    { glow: '#28b7be', core: '#7ae7db', hot: '#d5fff4' },
+    { glow: '#f2984c', core: '#ffcc7c', hot: '#fff5cf' },
+  ]
+  // Measure distance in illustration space. Even at a hairpin, a filament
+  // advances by the same distance per second, independent of knot density.
+  function flowGeometry(lane, unfold) {
+    let dist = 0
+    const points = []
+    for (let i = 0; i < lane.length; i++) {
+      if (!unfold && i >= edges[1].length) break
+      const knot = lane[i]
+      const x = mix(knot.x, knot.u, unfold), y = mix(knot.y, knot.v, unfold)
+      const prev = points[points.length - 1]
+      if (prev) {
+        const dx = x - prev.x, dy = y - prev.y, length = Math.hypot(dx, dy)
+        if (length < 0.001) continue
+        dist += length
+        prev.nx = -dy / length
+        prev.ny = dx / length
+      }
+      points.push({ x, y, dist, nx: prev?.nx || 0, ny: prev?.ny || 0 })
+    }
+    return points
+  }
+  const streetLanes = flowLanes.map(lane => flowGeometry(lane, 0))
+  const openLanes = flowLanes.map(lane => flowGeometry(lane, 1))
+  function flowLane(j, unfold, points) {
+    const { glow, core, hot } = colors[j]
+    const travel = idle * cfg.flowSpeed[j]
+    const spine = new Path2D()
+    for (const p of points) spine.lineTo(p.x, p.y)
+    // The first bright strands rise directly out of the headlights.
+    const haze = lin(0, 424, 0, 806, glow + '00', glow + '75', glow + 'bc', glow)
+    alpha(0.84 - 0.66 * unfold, () => paint(spine, null, haze, 0.9))
+    for (const width of [49, 34, 23, 14, 8])
+      alpha(0.045 + 0.055 * (1 - width / 49), () => paint(spine, null, haze, width))
+    // Several translucent strands carry brighter, independently paced pulses.
+    for (let strand = 0; strand < 7; strand++) {
+      const wave = new Path2D()
+      const phase = strand * 2.4
+      const offset = travel * (0.7 + strand * 0.093)
+      for (const p of points) {
+        const width = (0.26 + 1.27 * unfold) * sat((p.y - 424) / 195)
+        const bend = (strand - 3) * 1.78 + 3.1 * sin((p.dist - offset) * 0.021 + phase)
+        const delta = bend * width
+        wave.lineTo(p.x + delta * p.nx, p.y + delta * p.ny)
+      }
+      alpha(0.25, () => paint(wave, null, haze, 0.72))
+      alpha(0.045, () => paint(wave, null, haze, 5.6))
+      g.setLineDash([32 + strand * 6, 126 + 18 * strand, 3, 63 + strand * 11])
+      g.lineDashOffset = -offset - phase * 38
+      paint(wave, null, strand % 3 ? core + '6b' : hot + '91', strand % 3 ? 0.8 : 1.05)
+      g.setLineDash([])
+    }
+    // Short wakes curve behind each moving light. Interpolate between samples
+    // instead of snapping the head to the next point on the path.
+    const end = points[points.length - 1].dist
+    const direction = Math.sign(cfg.flowSpeed[j])
+    const spacing = 143
+    let index = 1
+    for (let d = ((travel % spacing) + spacing) % spacing; d < end; d += spacing) {
+      while (index < points.length - 1 && points[index].dist < d) index++
+      const a = points[index - 1], b = points[index]
+      const f = (d - a.dist) / (b.dist - a.dist)
+      const x = mix(a.x, b.x, f), y = mix(a.y, b.y, f)
+      const size = 0.28 + 0.85 * sat((y - 426) / 245)
+      const tail = new Path2D()
+      tail.moveTo(x, y)
+      let tip = b
+      for (let k = direction > 0 ? index - 1 : index; points[k]; k -= direction) {
+        tip = points[k]
+        tail.lineTo(tip.x, tip.y)
+        if (abs(tip.dist - d) > 67 * size) break
+      }
+      alpha(smooth(d / 55) * smooth((end - d) / 40), () => {
+        const trail = lin(x, y, tip.x, tip.y, core, glow + '85', glow + '00')
+        alpha(0.21, () => paint(tail, null, trail, 7 * size))
+        paint(tail, null, trail, 1.6 * size)
+        lampGlow(x, y, 17 * size, 11 * size, j ? 2 : 0, 0.65)
+        dot(x, y, 2.15 * size, hot)
+      })
+    }
+  }
+  // All of the continuation exists from the start. Only its visibility
+  // changes, so a short, compressed hairpin never grows out of the road.
+  const lightLayer = createCanvas(master.width, master.height)
+  function flowView(cam, unfold) {
+    return {
+      x: mix(cam.x, 360 - 355 * 1.83, unfold),
+      y: mix(cam.y, 76 - 426 * 2.85, unfold),
+      sx: mix(cam.s, 1.83, unfold), sy: mix(cam.s, 2.85, unfold),
+      unfold,
+    }
+  }
+  function memoryFlow(view) {
+    const { x, y, sx, sy, unfold } = view
+    const scene = g
+    g = lightLayer.getContext('2d')
+    g.clearRect(0, 0, lightLayer.width, lightLayer.height)
+    save(() => {
+      g.scale(lightLayer.width / 720, lightLayer.height / 1280)
+      g.lineJoin = g.lineCap = 'round'
+      save(() => {
+        g.translate(x, y)
+        g.scale(sx, sy)
+        g.globalCompositeOperation = 'lighter'
+        const spill = smooth(unfold * 8)
+        for (let j = 0; j < 2; j++) {
+          const points = unfold === 0 ? streetLanes[j] :
+            unfold === 1 ? openLanes[j] : flowGeometry(flowLanes[j], unfold)
+          alpha(1 - spill, () => {
+            g.clip(laneClips[j])
+            flowLane(j, unfold, points)
+          })
+          alpha(spill, () => flowLane(j, unfold, points))
+        }
+      })
+      // Feather the entire light field, including moving heads and wakes.
+      // The near edge stays inside the monitor mask until the city dissolves.
+      g.globalCompositeOperation = 'destination-in'
+      const near = mix(705, 956, go(4.82, 6.4))
+      const mask = g.createLinearGradient(0, y + 425 * sy, 0, y + near * sy)
+      mask.addColorStop(0, '#fff0')
+      mask.addColorStop(24 / (near - 425), '#fff')
+      mask.addColorStop(1 - (78 + 20 * unfold) / (near - 425), '#fff')
+      mask.addColorStop(1, '#fff0')
+      rect(0, 0, 720, 1280, mask)
+    })
+    g = scene
+    save(() => {
+      g.globalCompositeOperation = 'lighter'
+      pic(lightLayer, 0, 0, 720, 1280)
+    })
+    alpha(unfold, () => {
+      for (let i = 0; i < 78; i++) {
+        const x = 25 + (i * 197.7) % 670
+        const y = 1280 - (idle * (9 + i % 7) + i * 81.2) % 1280
+        alpha(0.39 + 0.36 * sin(i + idle * 1.7), () => {
+          if (i % 4 === 0) halo(x, y, 7 + i % 9, '#ffc374', 0.47)
+          dot(x, y, 0.9 + i % 3 * 0.6, '#ffe8ad')
+        })
+      }
+      for (const [x, y, r] of [[232, 199, 12], [571, 357, 17], [126, 623, 15], [513, 852, 16], [79, 1115, 22]]) {
+        at(x + sin(idle + y) * 5, y + 13 * sin(idle * 0.85 + x), -0.42, r, () => {
+          oval(0, 0, 1, 0.69, lin(0, -0.7, 0, 0.7, '#ffb992a3', '#7bdfff22', '#41f4e86b'), '#a0f7feac', 0.06)
+          oval(-0.38, -0.32, 0.23, 0.098, '#fff8e6')
+        })
+      }
+    })
+  }
+  // Suggest a childhood place, never a collectible. These dark prints stay
+  // out of focus even at their nearest point. Bake them once at low resolution.
+  function oldPrint(scene) {
+    const paper = still(256, 224, () => {
+      rect(10, 10, 236, 201, lin(10, 16, 210, 221, '#d1b99a', '#6f807f', '#cdb193'), '#efd3ad', 2, 4)
+      rect(23, 23, 210, 156, lin(48, 20, 163, 170, '#264252', '#6e7c77', '#e7ba7e'))
+      save(() => {
+        g.clip(polygon([[23, 23], [233, 23], [233, 179], [23, 179]]))
+        const dark = '#03101c'
+        dot(182, 77, 27, '#efd6a8a3')
+        if (scene === 0) {
+          // A swing below a spreading branch.
+          paint('M18 164 L32 91 L30 37 L13 10 H240 L209 42 L130 44 L69 67 L57 102 L53 173 Z', dark)
+          for (let i = 0; i < 11; i++) dot(38 + i * 18, 25 + 12 * sin(i * 1.4), 23, dark)
+          line(113, 34, 99, 125, dark, 4)
+          line(154, 34, 147, 125, dark, 4)
+          rect(93, 123, 61, 9, dark)
+        } else if (scene === 1) {
+          // A bicycle at a low fence.
+          for (let i = 0; i < 14; i++) rect(i * 19, 93, 7, 84, '#17222cb8')
+          line(0, 110, 256, 110, '#17222cb8', 10)
+          for (const x of [76, 175]) oval(x, 132, 28, 28, null, dark, 6)
+          paint('M76 132 L110 90 L125 132 Z M125 132 L156 87 L108 90 L102 78 M175 132 L151 71 L168 64 M92 78 H112', null, dark, 6)
+        } else {
+          // Roofs and the outline of a kite.
+          paint('M0 124 L63 79 L126 127 L170 101 L255 143 V190 H0 Z', dark)
+          paint('M148 55 L181 36 L207 67 L167 90 Z', dark)
+          paint('M167 90 Q165 119 143 110 T94 135', null, dark, 3)
+        }
+        paint('M0 152 Q75 170 143 151 T260 150 V200 H0 Z', dark)
+      })
+    }, 0.5)
+    return still(256, 224, () => {
+      g.filter = 'blur(2px)'
+      pic(paper, 0, 0, 256, 224)
+    }, 0.24)
+  }
+  const prints = [0, 1, 2].map(oldPrint)
+  function memories() {
+    const pass = go(4.2, 9.5)
+    alpha(bump(t, 4.17, 5.55, 7.1, 9.05), () => {
+      for (const [i, x, y, angle, size] of [
+        [0, 151, 128, -0.22, 0.79], [1, 589, 385, 0.19, 0.95], [2, 110, 698, -0.17, 1.03],
+      ]) {
+        const dx = (x - 360) * pass * 0.31, dy = pass * (91 + i * 66)
+        at(x + dx, y + dy + 8 * sin(idle * 0.52 + i), angle + 0.055 * sin(idle * 0.34 + i),
+          size * (0.84 + 0.32 * pass), () => {
+            const age = t - i * 0.63
+            alpha(bump(age, 4.17, 5.38, 5.99, 7.8), () => {
+              halo(0, 0, 186, '#8aa7a9', 0.08)
+              alpha(0.32, () => pic(prints[i], -128, -112, 256, 224))
+            })
+          })
+      }
+    })
+  }
+  // Cache wisps of different sizes in a single soft texture. A fixed noise
+  // field avoids shimmer when the banks slide or the player pauses.
+  function makeFog() {
+    const w = 480, h = 148
+    const layer = createCanvas(w, h), ctx = layer.getContext('2d')
+    const img = ctx.createImageData(w, h)
+    const grid = Float32Array.from({ length: 4096 }, (_, i) => sin(i * 7.35 + i * i * 0.57))
+    function noise(x, y) {
+      const i = floor(x), j = floor(y)
+      const u = smooth(x - i), v = smooth(y - j), k = i + j * 89
+      return mix(mix(grid[k & 4095], grid[(k + 1) & 4095], u),
+        mix(grid[(k + 89) & 4095], grid[(k + 90) & 4095], u), v)
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = x / 92, v = y / 41
+        const bend = v + noise(u, v * 0.55) * 0.59
+        const density = 0.43 + 0.3 * noise(u, bend) + 0.18 * noise(2 * u, 3 * bend) +
+          0.1 * noise(4 * u, 7 * bend) + 0.045 * noise(11 * u, 15 * bend)
+        const edge = sin(PI * y / h) ** 2 * smooth(min(x, w - 1 - x) / 42)
+        const i = (y * w + x) * 4
+        img.data[i] = 151
+        img.data[i + 1] = 201
+        img.data[i + 2] = 217
+        img.data[i + 3] = 255 * edge * density
+      }
+    }
+    ctx.putImageData(img, 0, 0)
+    return layer
+  }
+  const fog = makeFog()
+  function driftFog(front) {
+    const amount = go(3.7, 4.97) * (1 - go(arrival, phoneAt) * 0.72)
+    const phase = idle * (front ? 0.18 : 0.107)
+    alpha(amount * (front ? 0.23 : 0.27), () => {
+      const offset = 165 * sin(phase)
+      const lift = 24 * cos(phase * 1.3)
+      if (front) {
+        pic(fog, -250 + offset, 165 + lift, 1240, 244)
+        g.translate(720, 0)
+        g.scale(-1, 1)
+        pic(fog, -255 + offset, 676 - lift, 1260, 325)
+      } else {
+        pic(fog, -210 - offset, -78 - lift, 1220, 400)
+        pic(fog, -280 - offset, 837 - lift, 1280, 534)
+        g.translate(720, 0)
+        g.scale(-1, 1)
+        pic(fog, -230 - offset, 275 + lift, 1250, 520)
+      }
+    })
+  }
+
+  // Measure the median once in final screen pixels. Sampling by arc length
+  // keeps the boxes moving evenly through both tight turns. Project the same
+  // knots with the current camera while the stream is still unfolding.
+  const parcelRoute = []
+  const overhead = flowView({ x: 0, y: 0, s: 1 }, 1)
+  for (const [i, a] of flowLanes[0].entries()) {
+    const b = flowLanes[1][i], prev = parcelRoute[i - 1]
+    const u = (a.u + b.u) / 2, v = (a.v + b.v) / 2
+    const dist = prev ? prev.dist + Math.hypot((u - prev.u) * overhead.sx, (v - prev.v) * overhead.sy) : 0
+    parcelRoute.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, u, v, dist })
+  }
+  function onStream(d, view) {
+    d = min(parcelRoute[parcelRoute.length - 1].dist, max(0, d))
+    const i = max(1, parcelRoute.findIndex(p => p.dist >= d))
+    const a = parcelRoute[i - 1], b = parcelRoute[i]
+    const h = (d - a.dist) / (b.dist - a.dist)
+    return {
+      x: view.x + view.sx * mix(mix(a.x, b.x, h), mix(a.u, b.u, h), view.unfold),
+      y: view.y + view.sy * mix(mix(a.y, b.y, h), mix(a.v, b.v, h), view.unfold),
+    }
+  }
+  // Short acceleration and braking ramps, with constant speed in between.
+  function parcelDistance(time) {
+    // Start 50 ms before the fade-in so the initial pan cannot reverse the box.
+    const u = sat((time - 4.84) / 3.48)
+    const ramp = 0.16
+    const travel = u < ramp ? u * u / (2 * ramp) :
+      u > 1 - ramp ? 1 - ramp - (1 - u) ** 2 / (2 * ramp) : u - ramp / 2
+    return mix(710, 1850, travel / (1 - ramp))
+  }
+  const sharpBox = still(566, 1006, () => rotateParcel(0))
+  const softBox = still(566, 1006, () => {
+    g.filter = 'blur(3px)'
+    pic(sharpBox)
+  }, 0.25)
+  // Keep the shadow on the current while the parcel coasts, dips and lifts.
+  function landingLight(x, y, s, settle) {
+    at(x, y, 0, s, () => {
+      save(() => {
+        g.scale(1, 0.33)
+        dot(0, 0, 254, rad(0, 0, 254, '#000f24f2', '#001021b0', '#00132100'))
+        halo(0, 0, 332, '#ffb653', 0.47 + 0.24 * settle)
+      })
+      const ring = go(arrival - 0.19, turnAt + 0.28)
+      alpha(sin(PI * ring) * 0.8, () => {
+        const r = 143 + 185 * ring
+        oval(0, 0, r, r * 0.27, null, lin(-r, 0, r, 0, '#ffdb7b00', '#ffe8a1', '#ffd99600'), 3)
+      })
+      for (let i = 0; i < 21; i++) {
+        const h = (idle * 0.51 + 0.618 * i) % 1
+        const dx = (153 + 70 * h) * cos(i * 4.7 + h * 0.2)
+        alpha(sin(PI * h) * 0.78, () => {
+          const dy = 42 * sin(i * 4.7) - 125 * h
+          halo(dx, dy, 11, '#ffc560', 0.58)
+          dot(dx, dy, 1.5 + i % 3 * 0.55, '#ffeac6')
+        })
+      }
+    })
+  }
+  function dream(recorded, cut, view) {
+    const d = parcelDistance(t), turn = go(turnAt, phoneAt)
+    const settle = bump(t, arrival - 0.15, arrival + 0.13, arrival + 0.13, turnAt + 0.06)
+    const attention = go(6.2, arrival)
+    for (let i = 3; i >= 1; i--) {
+      const behind = d - 422 * i
+      const depth = sat((behind - 300) / 1220)
+      alpha((0.63 - 0.32 * attention) * smooth(depth * 3) * (1 - turn), () => {
+        const p = onStream(behind, view), size = 0.1 + 0.33 * depth
+        distantBox(p.x, p.y - 124 * size, size, i)
+      })
+    }
+    const focus = smooth((d - 742) / 795)
+    const opacity = go(4.89, 5.79)
+    const scale = mix(0.19, 0.84, sat((d - 710) / 1140))
+    const p = onStream(d, view)
+    const arc = sin(PI * turn)
+    const x = mix(p.x, 360, turn) + 17 * arc
+    const drift = 4 * sin(idle * 2.5) * (1 - go(7.72, arrival))
+    const y = mix(p.y - 124 * scale + drift + 12 * settle, 574 * 1280 / 1006, turn) - 22 * arc - 71 * (720 / 566) * go(13, 14.7)
+    const s = mix(scale, 720 / 566, turn)
+    const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
+    const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
+    alpha(0.44 * turn, () => rect(0, 0, 720, 1280, '#041623'))
+    alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {
+      halo(x, y - 14, 433, '#df9254', 0.17)
+      for (let i = 1; i <= 7; i++)
+        rect(x - 245 - 5 * i, y - 253 - 3 * i, 490 + 10 * i, 536 + 7 * i, '#010d1c17', null, 0, 15 + 3 * i)
+    })
+    alpha(opacity * focus * (1 - turn), () => {
+      halo(x, y, 350 * scale, '#ffc674', 0.13 + 0.25 * attention + 0.21 * settle)
+      landingLight(p.x, p.y + 8, scale, settle)
+    })
+    alpha(opacity, () => at(x, y, tilt, s, () => {
       g.translate(-283, -574)
-      if (t < 11.56) rotateParcel(near)
-      else openParcel()
-    })
+      alpha(0.89 * (1 - focus), () => pic(softBox, 0, 0, 566, 1006))
+      alpha(focus, () => {
+        if (turn === 0) pic(sharpBox)
+        else if (turn < 1) rotateParcel(turn)
+        else openParcel()
+        stickerLight(232, 606, bump(t, 7.87, arrival + 0.08, arrival + 0.14, turnAt))
+      })
+    }))
+    alpha(1 - focus, () => driftFog(true))
+    if (t < phoneAt) return
+    if (recorded !== null) cutScene(cut)
+    phone(recorded)
+    if (recorded === null) alpha(go(recordAt - 0.29, recordAt), () => hint('Chạm REC để ghi lại ký ức'))
+    else alpha(go(recordAt, cutAt) * (1 - go(openAt, openAt + 0.19)), () =>
+      hint('Kéo dao sang phải để mở hộp'))
   }
 
   // The key contacts and ventilation bed share the same 12 second loop as the
@@ -1221,9 +1662,9 @@ export function createIntroArt(master, board, images, cfg) {
   }
   function camera() {
     const lean = go(0.36, 2.75),
-      lift = go(2.38, 5.42),
-      s = ((1 + 0.29 * lean + 0.78 * lift) * 720) / 941
-    const X = 470.5 + 53 * lean - 140 * lift,
+      lift = go(2.38, 4.74),
+      s = (1 + 0.29 * lean + 0.78 * lift) * max(720 / 941, 1280 / 1672)
+    const X = 470.5 + 53 * lean - 140 * lift - 43 * bump(t, 0.68, 1.96, 2.11, 3.44),
       Y = 836 + 91 * lean - 310 * lift
     return { x: 360 - s * X, y: 640 - s * Y, s }
   }
@@ -1232,8 +1673,7 @@ export function createIntroArt(master, board, images, cfg) {
       g.translate(cam.x, cam.y)
       g.scale(cam.s, cam.s)
       const h = go(0.99, 1.14),
-        rest = go(1.5, 1.7),
-        flow = go(3.02, 4.76)
+        rest = go(1.5, 1.7)
       pic(desk, 0, 0, 941, 1672)
       if (h < 1) workAtDesk()
       // Restrict the keyframes to the actor. The city and the stickers do not move.
@@ -1262,34 +1702,88 @@ export function createIntroArt(master, board, images, cfg) {
       alpha(1 - go(2.35, 3.48), coffee)
       sky()
       traffic()
-      alpha(flow, () => pic(crossing, 0, 0, 941, 1672))
       alpha(1 - go(0, 0.49), overlay)
-      if (t >= 1.84 && t < 2.24) halo(240, 1149, 44, '#ffe3ab', 0.42 * sin((PI * (t - 1.84)) / 0.4))
+      stickerLight(165, 1222, bump(t, 1.54, 2.06, 2.12, 2.76))
     })
   }
-  function frame(time, clock, silent) {
+  // Transfer the same animation clock and recorder to the game canvas.
+  // The game clock already excludes Space, pause menus and background time.
+  function continueStream(start, recordedAt) {
+    master = board
+    g = board.getContext('2d')
+    desk = nod = sleeping = menu = parcelArt = null
+    firstFeed = null
+    t = cfg.durationMs / 1000
+    // Cache only the scenery. The camera and film must update together on
+    // every press frame even when the display runs faster than the stream.
+    const backdrop = createCanvas(720, 1280)
+    const bg = backdrop.getContext('2d')
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let lastBackground = -Infinity
+    return {
+      background(ms) {
+        idle = start + ms / 1000
+        if (lastBackground === -Infinity || (!reduced.matches && ms - lastBackground >= 32)) {
+          const output = g
+          g = bg
+          pic(mist, 0, 0, 720, 1280)
+          streamLight(overhead, 1)
+          rect(0, 0, 720, 1280, '#04162370')
+          g = output
+          lastBackground = ms
+        }
+        pic(backdrop, 0, 0, board.width, board.height)
+      },
+      monitor(feed) {
+        save(() => {
+          g.scale(board.width / 720, board.height / 1280)
+          g.lineCap = g.lineJoin = 'round'
+          phone(idle - recordedAt, feed)
+        })
+      },
+    }
+  }
+
+  function streamLight(view, memory) {
+    driftFog(false)
+    const softness = 1 - 0.32 * go(6.24, arrival) + 0.16 * go(turnAt, phoneAt)
+    alpha(go(2.9, 4.35) * cfg.flowBrightness * softness, () => memoryFlow(view))
+    alpha(memory, () =>
+      rect(0, 0, 720, 1280, rad(360, 632, 812, '#06142c00', '#06132806', '#01091e9c')))
+  }
+  function frame(time, clock, silent, recorded = null, cut = 0) {
     muted = silent
     t = time
     idle = clock
     save(() => {
       g.scale(master.width / 720, master.height / 1280)
       g.lineCap = g.lineJoin = 'round'
-      const memory = go(4.74, 6.65)
+      const cam = camera()
+      const memory = go(3.32, 4.74)
       if (memory < 1) {
-        room(camera())
-        const dark = go(2.15, 4.68)
-        const fog = rad(350, 455, 675, '#021c3400', '#00162c83', '#000d1bef')
-        alpha(dark, () => rect(0, 0, 720, 1280, fog))
-        alpha(0.28 * dark, () => rect(0, 0, 720, 1280, '#00142a'))
+        room(cam)
+        // Let the desk fall into shadow as the viewer's gaze follows the road.
+        alpha(go(1.62, 2.96), () => {
+          const cy = mix(951, 405, go(1.63, 3.31))
+          rect(0, 0, 720, 1280, rad(323, cy, 832, '#00132800', '#05112738', '#010916d4'))
+        })
+        const blur = go(2.85, 4.76)
+        if (blur > 0) {
+          // Soften the moving street lights before the light trail takes their place.
+          const w = round(mix(300, 32, blur)), h = round(w * 16 / 9)
+          soft.getContext('2d').drawImage(master, 0, 0, w, h)
+          alpha(blur, () => g.drawImage(soft, 0, 0, w, h, 0, 0, 720, 1280))
+          alpha(blur * 0.63, () => rect(0, 0, 720, 1280, '#031828'))
+        }
       }
-      alpha(memory, () => pic(river, 0, 0, 720, 1280))
-      if (t > 4.87 && t < 6.99) {
-        const v = go(4.87, 6.99)
-        halo(358, 443, 970, '#fff2b0', 0.49 * sin(v * PI))
-      }
-      alpha(go(6.19, 7.39), dream)
+      alpha(memory, () => pic(mist, 0, 0, 720, 1280))
+      const view = flowView(cam, go(4.74, 6.35))
+      memories()
+      streamLight(view, memory)
+      if (memory === 1) dream(recorded, cut, view)
+      else driftFog(true)
     })
   }
 
-  return { frame, createRoomTone, roomRate, phraseTime }
+  return { frame, createRoomTone, roomRate, phraseTime, continueStream }
 }

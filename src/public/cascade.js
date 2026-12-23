@@ -2,7 +2,8 @@ import { Game } from './game.js'
 
 export const toyNames = ['Vịt phi công','Mèo mun','Cún đốm','Chuông vàng','Hộp nhạc','Tàu hỏa','Tên lửa']
 export const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
-export const filmArea = { x:339, y:1158, w:850, h:948 }
+// The film, pointer projection and reward effects share this 1530 × 2720 frame.
+export const filmArea = { x:340, y:886, w:850, h:948 }
 const choose = arr => arr[Math.floor(Math.random()*arr.length)]
 const progressKey = 'boc-boc.collection.v1'
 
@@ -198,7 +199,7 @@ export class Cascade extends Game {
     const u=Math.min(1,(t-this.rollAt)/(this.revealAt-this.rollAt))
     return u*u*(3-2*u)
   }
-  rollEdge(p) { return 1126+p*1140 }
+  rollEdge(p) { return filmArea.y-32+p*1140 }
   rollRadius(p) { return (48+52*Math.sqrt(p))*Math.min(1,p*22,(1-p)*9) }
   crushRow(t,p) {
     // The leading edge reaches each dome before the centre of the roll does.

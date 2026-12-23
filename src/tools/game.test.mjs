@@ -424,7 +424,23 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
   assert.equal(g.count, 1)
 })
 
-import { Cascade } from '../public/cascade.js'
+import { Cascade, filmArea } from '../public/cascade.js'
+
+test('the centered film maps every displayed pocket to its touch center on all three sheets', () => {
+  const { x, y, w, h } = filmArea
+  assert.equal(x + w / 2, 1530 / 2)
+  assert.equal(y + h / 2, 2720 / 2)
+  for (const level of [0, 1, 2]) {
+    const game = trial(level)
+    for (const cell of game.cells) {
+      const [u, v] = game.point(
+        (x + (cell.col + 0.5) * w / game.cols) / 1530,
+        (y + (cell.row + 0.5) * h / game.rows) / 2720,
+      )
+      assert.ok(Math.hypot(u - cell.x, v - cell.y) < 0.001)
+    }
+  }
+})
 
 function trial(level=0, sound) {
   const game = new Cascade(tuning,sound)

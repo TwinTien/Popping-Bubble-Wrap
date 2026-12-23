@@ -55,7 +55,7 @@ async function boot() {
   const art = scene ? await toyArt() : []
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
   const controls = ['pause', 'sound', 'help', 'action', 'chest', 'caption']
-  let paused = false,
+  let stream, paused = false,
     frozen = 0,
     offset = 0,
     lastStatus = ''
@@ -76,10 +76,10 @@ async function boot() {
     // Render one real sheet for the opening flaps. Start its clock and input only after the dream.
     paused = true
     newSheet(true)
-    render(frozen)
+    const firstFeed = render(frozen)
     canvas.hidden = true
     try {
-      await playIntro(canvas, sound, cfg.dream, loadImage, asset)
+      stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, firstFeed)
     } catch (err) {
       console.warn('Intro unavailable, continuing to the board', err)
     }
@@ -235,7 +235,7 @@ async function boot() {
         t - lastPaint > 48 ||
         game.mode !== canvas.dataset.mode
       ) {
-        render(t)
+        render(t, stream)
         lastPaint = t
       }
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
@@ -267,6 +267,11 @@ async function boot() {
   el('intro')?.remove()
   el('loading').hidden = true
   frame()
+  if (scene && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const stage = el('stage')
+    stage.classList.add('entering')
+    el('action').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
+  }
 }
 boot().catch((err) => {
   console.error(err)

@@ -1,3 +1,4 @@
+import { filmArea } from './cascade.js'
 import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
 import { fillSheet, drawPocket, sheetRim, drawRoll, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
@@ -62,7 +63,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     display.width = 1080
     display.height = 1920
   }
-  const output = display.getContext('2d', { alpha: false })
+  const output = display.getContext('2d', { alpha: Boolean(scene) })
   const empty=scene && emptyBox(scene)
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
@@ -752,7 +753,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       rings.ellipse(x, y, rx + pad, ry + pad, 0, 0, tau)
     }
   }
-  return function render(t) {
+  return function render(t, stream) {
     const cols = game.cols || 5
     if (scene && game.cells !== cells) {
       cells = game.cells
@@ -903,7 +904,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     g.restore()
     if (scene) {
       const rolled=game.rollProgress(t)
-      output.drawImage(rolled>0 ? empty : scene, 0, 0, display.width, display.height)
+      if (stream) stream.background(t)
+      else output.clearRect(0, 0, display.width, display.height)
+      output.drawImage(empty, 0, 0, display.width, display.height)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
       if(rolled<1){
@@ -914,11 +917,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         if(reduced) output.globalAlpha=1-rolled
         else {
           output.beginPath()
-          output.rect(290,edge,950,Math.max(0,2140-edge))
+          output.rect(290,edge,950,Math.max(0,filmArea.y+filmArea.h+34-edge))
           output.clip()
         }
         sheetRim(output,game.material)
-        output.drawImage(canvas,78.725,475.725,pitch*cols,pitch*game.rows,339,1158,850,948)
+        output.drawImage(canvas,78.725,475.725,pitch*cols,pitch*game.rows,
+          filmArea.x,filmArea.y,filmArea.w,filmArea.h)
         output.restore()
         if(!reduced && rolled>0) drawRoll(output,game,edge,rolled)
       }
@@ -926,41 +930,20 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
         output.fillRect(0,0,1530,2720)
       }
-      // Keep the same mystery silhouette on the phone until the ninth pop.
-      {
-        output.save()
-        const paper = output.createLinearGradient(600, 0, 740, 0)
-        paper.addColorStop(0, '#fff7d6')
-        paper.addColorStop(1, '#fff1c9')
-        output.fillStyle = paper
-        output.beginPath()
-        output.roundRect(604, 837, 132, 125, 22)
-        output.fill()
-        if (!game.openedCover) {
-          output.fillStyle='#aa6329'
-          output.font='900 108px system-ui'
-          output.textAlign='center'
-          output.fillText('?',670,938)
-        } else {
-          if (t<game.revealAt) output.filter = 'brightness(0) blur(1.5px)'
-          output.drawImage(art[game.toy], 608, 837, 124, 124)
-        }
-        output.restore()
+      // Read the very same pixels that were drawn on the sheet this frame.
+      const sample = cells[preview?.cell ?? game.lastPocket ?? 0]
+      const feed = {
+        sheet: canvas, x: sample.x, y: sample.y + kick,
+        toy: art[game.toy], revealed: t >= game.revealAt,
       }
-      {
-        // Sample the finished board so the phone shows the very same animation frame.
-        const sample=cells[preview?.cell ?? game.lastPocket ?? 0]
-        output.save()
-        output.beginPath()
-        output.roundRect(786, 846, 173, 172, 32)
-        output.clip()
-        output.drawImage(canvas,sample.x-78,sample.y+kick-78,156,156,786,846,173,172)
-        output.restore()
-      }
+      output.restore()
+      stream?.monitor(feed)
+      output.save()
+      output.scale(display.width / 1530, display.height / 2720)
       prizeConfetti(output,game,t,reduced)
       if(rolled===1) drawFlight(output,game,art,t,reduced)
       output.restore()
-      return
+      return feed
     }
     monitor(t, frames)
     if (mode === 'won') confetti(t)

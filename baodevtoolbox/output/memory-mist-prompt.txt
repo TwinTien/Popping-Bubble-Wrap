@@ -1,0 +1,6 @@
+Pop Pop! / Memory mist
+Built-in OpenAI ImageGen. OpenAI terms apply.
+Reference: baodevtoolbox/output/memory-flow-plate-v1.png
+Result: src/public/assets/intro/memory-mist.png
+
+Edit the supplied mobile game art into an EMPTY BACKGROUND PLATE for a coded animation. Preserve the full-bleed 9:16 portrait composition and dark, inky midnight petrol-blue atmosphere, subtle soft painterly fog, and four very blurry black shadow memories tucked at the left and right edges like remembered figures, barely perceptible black shapes in faintly lighter smoke, echoes without clear faces or details. Erase COMPLETELY the entire luminous S-shaped path and all turquoise, white, gold and yellow lines, strings, highlights and glows. Erase every soap bubble and every single spark or particle of light, everything bright. Leave absolutely NO lines, no road, no streaks, no water, no flow, no stars, no boxes, no text, no foreground. Reconstruct the original soft, dark desaturated petrol blue and near black fog background underneath where the light ribbons used to be. Smooth low contrast deep blue teal negative space all down the center. Full frame only the barely-visible very dark blurry memory silhouettes at the edges in blue-black haze. This is the empty underlayer only.

@@ -1,3 +1,5 @@
+import { filmArea } from './cascade.js'
+
 // The sheet and the phone share one painted cell, including its pressure pose.
 const skins=[
   ['#bbdcd8','#467892','#e8ffff','#9de3ed','#61b4d6','#a6ccce'],
@@ -81,13 +83,45 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
   ctx.restore()
 }
 
-// Reuse the cardboard grain from the lower flap behind the rolled-away sheet.
+// Use only the cardboard from the old still. Keep transparent space around
+// the flaps so the stream can pass behind the sheet throughout play.
 export function emptyBox(scene){
   const bed=document.createElement('canvas')
   bed.width=1080
   bed.height=1920
   const ctx=bed.getContext('2d')
+  ctx.translate(0, -192)
+  const carton = new Path2D('M190 762 L80 724 Q65 718 65 732 L65 1565 Q66 1576 84 1572 L185 1530 L189 1537 L142 1622 L146 1641 L938 1641 L940 1622 L892 1536 L895 1529 L998 1573 Q1014 1574 1014 1564 L1014 734 Q1014 720 998 724 L887 763 Z')
+  ctx.save()
+  ctx.clip(carton)
   ctx.drawImage(scene,0,0,1080,1920)
+  ctx.restore()
+  // The old phone was printed on the flap. Continue the plain kraft grain
+  // across the whole flap, with its own fold, rim and edge highlights.
+  const flap = new Path2D('M190 763 L160 649 Q155 628 177 628 H903 Q925 628 920 649 L888 763 Z')
+  ctx.save()
+  ctx.clip(flap)
+  ctx.drawImage(scene,206,560,144,182,152,624,778,144)
+  const kraft=ctx.createLinearGradient(0,628,0,763)
+  kraft.addColorStop(0,'#ffe3a498')
+  kraft.addColorStop(.7,'#cc783538')
+  kraft.addColorStop(1,'#78310688')
+  ctx.fillStyle=kraft
+  ctx.fillRect(150,622,780,148)
+  ctx.strokeStyle='#80411622'
+  ctx.lineWidth=3
+  for(let x=170;x<925;x+=19){
+    ctx.beginPath()
+    ctx.moveTo(x,635)
+    ctx.lineTo(x+(540-x)*.08,765)
+    ctx.stroke()
+  }
+  ctx.strokeStyle='#ffe5ac'
+  ctx.strokeRect(158,638,768,133)
+  ctx.restore()
+  ctx.strokeStyle='#753c1e'
+  ctx.lineWidth=6
+  ctx.stroke(flap)
   ctx.save()
   ctx.clip(new Path2D('M231 798 L848 798 L861 812 L864 1500 L884 1529 L193 1529 L216 1501 L217 811 Z'))
   ctx.drawImage(scene,242,1545,594,64,190,797,698,736)
@@ -191,14 +225,14 @@ export function drawRoll(ctx,game,edge,progress){
 export function sheetRim(ctx,material){
   ctx.save()
   ctx.beginPath()
-  ctx.roundRect(315,1136,901,990,28)
+  ctx.roundRect(filmArea.x-25,filmArea.y-22,900,990,28)
   ctx.fillStyle=skins[material][0]
   ctx.fill()
   ctx.strokeStyle=skins[material][1]
   ctx.lineWidth=8
   ctx.stroke()
   ctx.beginPath()
-  ctx.roundRect(326,1147,879,968,19)
+  ctx.roundRect(filmArea.x-14,filmArea.y-11,878,968,19)
   ctx.strokeStyle='#ffffffaa'
   ctx.lineWidth=5
   ctx.stroke()

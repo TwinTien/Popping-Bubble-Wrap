@@ -1,0 +1,6 @@
+Pop Pop! / Memory flow intro
+Built-in OpenAI ImageGen. OpenAI terms apply.
+Reference: baodevtoolbox/output/memory-flow-start-v1.png
+Result: src/public/assets/intro/memory-flow.png
+
+Create a clean full-bleed 9:16 vertical background plate for this game by editing the supplied concept in place. Remove ALL FOUR cardboard packages completely at every size and remove their shadows, floating highlights around the boxes and the circular golden ring at bottom left. No boxes, no props, no toys, no foreground objects other than the few original soap bubbles. Reconstruct just dark midnight teal space where the boxes were. Absolutely preserve the one beautiful continuous flowing luminous S-shaped strand of silk turquoise and gold in the SAME position and scale, winding from distant thin upper center, curling left then right at center, left in the foreground, then continuing off the bottom edge. Preserve its elegant silky fine threads and tiny glints, and the original floating iridescent bubbles. Around this path, within the deep velvety blue-black fog on either side, maintain the existing extremely dark, intentionally very defocused black shadowy wisps of memories, no clear subjects. No scenery or horizon, no actual water, no text, no UI or icons. This texture must be empty, ready to add animated game parcels separately.
