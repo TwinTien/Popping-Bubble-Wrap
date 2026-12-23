@@ -1,31 +1,31 @@
 # gamejam11 / codex / advisor
 
-Project: gamejam11 · Machine: office · Updated: 2026-12-21 · Session: UNBOXING-WEB v2 clear film and air release
+Project: gamejam11 · Machine: office · Updated: 2026-12-23 · Session: INTRO-DEBUG V4
 
 ## Doing
 
 ## Next
 
-- Await Bao's feedback on transparency during the 220 ms hold and visibility of the air pulse beyond the fingertip. If the temporary LAN session has expired, run npm run lan from src/ on a trusted network. Codex verified the build and LAN response on office, without a physical phone.
-- Bao explicitly selected projects/Popping-Bubble-Wrap/src/ for the web demo. PROJECT.md still has pending source and status pointers. No tracker was closed.
+- Await Bao's review of V4. For another polish pass, start in baodevtoolbox/output/intro-debug/. Keep the prototype separate from src/ until Bao requests integration.
+- To review, open Bup-Bup-Intro-Debug.html offline. Tap the scene for room audio, then Sleep for the lullaby and dream. Intro-v4.mp4 shows a 12 s idle loop followed by the 15.6 s sequence at 60 fps.
 
 ## Done
 
-- Revision: 34665dcc100627c101d8e426a27ce57c7f21eb2c on Popping-Bubble-Wrap (office, local only).
-- Subject: Keep silver bubbles clear under pressure and refine pop effects
-- UNBOXING-WEB v2 free play defaults to 30 inflated silver pockets with manual refill. Bao temporarily disabled colored targets, memory, victory and failure. The memory mode remains available via freePlay in src/public/tuning.json.
-- Both cameras share the pressure surface. Early release restores the film in 145 ms. Re-gripping preserves the shape and restarts the hold timer.
-- The sheet and angled close-up share silver film detail through the dent and after collapse. Each pop generates a variable split that stays fixed during rubbing. A 240 ms refractive air pulse replaces sparks and respects reduced motion. The color effects described in src/README.md predate this change.
-- Checks: 18/18 Node tests, offline build, LAN response, staged diff and full commit verification passed. Chrome emulated touch covered all 30 pops, release, rubbing, refill, pause/reset, corner multitouch and reduced motion.
-- Evidence on office: baodevtoolbox/output/Bup-Bup.html and baodevtoolbox/output/unboxing-web-test/ screenshots silver-clear2-hold.png, air-corners.png and air-flat.png. Original concept preview: baodevtoolbox/output/Unboxing-Gameplay-v1.mp4.
-- Docs/theme-doc.md is the original brief. NotebookLM research and English submission materials are separate jam deliverables.
+- Revision: 1d90a884f6af52284afa30c937222043920b78ef on main. Local origin/main pointed to the same revision at checkpoint. Codex did not push.
+- V4 animates the programmer's posture and finger contacts, scrolling editor, synchronized room sound, steam, moonlit clouds, windows and two-way traffic. Preserve the title-free sky, Sleep button, S-curve transforming into the childhood river, and automatic parcel opening without hands.
+- The final bubble board is a local mock. The canvas dispatches intro:ready at completion. No main-game code, level linking or save data changed. The project card still has pending source and status pointers.
+- Evidence relative to baodevtoolbox/output/intro-debug/: index.html, Bup-Bup-Intro-Debug.html, Intro-v4.mp4, SOURCES*.txt. Rebuild with node pack.cjs. On office, node qa/smoke.cjs passed offline Chrome touch emulation for both pages, including sound, seek, replay, pop and refill. The 444 x 886 timing sample averaged about 59 fps. No physical phone test. Preview scripts rely on office tools in sibling output folders.
+- Other committed session outputs under baodevtoolbox/output/ include imagegen/ concepts, memory-intro/ and dream-intro/ render sources, Bup-Bup-Hop-Qua-Ky-Uc.mp4 and Bup-Bup-Giac-Mo-Tuoi-Tho.mp4.
 
 ## Uncommitted
 
-- This tracked note is unstaged and can sync through project Git once included by Bao. No staged changes or push.
-- Untracked files under Docs/ and local builds, tools and screenshots under baodevtoolbox/output/ remain excluded. Do not stage the output tree.
-- Resume note: projects/Popping-Bubble-Wrap/baodevtoolbox/handoffs/codex/advisor.md.
+- Resume note: projects/Popping-Bubble-Wrap/baodevtoolbox/handoffs/codex/advisor.md. This is the only modified tracked file. It is unstaged and can sync through project Git once Bao includes it. Nothing staged.
+- Office has 893 untracked files. Preserve them in place. The following groups cover the full untracked set at checkpoint.
+- Docs/ has ghi-chu-gameplay-bong-mau.md, image (1).png, image (2).png and source-analysis/bubble-wrap.md. baodevtoolbox/ has one recording under bao-ref/ and two other-provider notes under handoffs/deepseek/.
+- Under baodevtoolbox/output/intro-debug/ (41): Intro-v2.mp4, Intro-v3.mp4, assets/{desk-v2,nod,sleep-v2,sleep,type-left,type-right,wordmark}.png, qa/*.jpg (26), qa/*.baseline (5) and qa/music.pcm.
+- Other files under baodevtoolbox/output/: Bup-Bup-Hop-Qua-Ky-Uc-v1.mp4, Bup-Bup-QR.png, Bup-Bup.html, Unboxing-Gameplay-v1.mp4, unboxing-gameplay-v1.png, dream-intro/{film.jpg,music.pcm,review.jpg,score.txt} and memory-intro/{frames.jpg,music.pcm,review.jpg}.
+- Other untracked output trees: bubble-factory-animatic/ (6), popspell-animatic/ (33), unboxing-animatic/ (14), unboxing-web-test/ (282) and unboxing-web-tools/ (498).
 
 ## Waiting on Bao
 
-- No pending implementation decisions. Bao controls playtest acceptance and task closure.
+- [INTRO-DEBUG V4] Bao owns visual acceptance and the decision to integrate later. No implementation blocker.
