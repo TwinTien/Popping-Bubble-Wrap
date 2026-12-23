@@ -1,5 +1,13 @@
 {
   "freePlay": true,
+  "gameplayOnly": true,
+  "magnifier": {
+    "radius": 210,
+    "lift": 480,
+    "openMs": 80,
+    "holdMs": 250,
+    "closeMs": 100
+  },
   "dream": {
     "durationMs": 15600,
     "recordAtMs": 11500,
@@ -23,7 +31,8 @@
   "introMs": 1100,
   "previewMs": 1050,
   "retryMs": 1550,
-  "pressMs": 220,
+  "pressMs": 350,
+  "squeeze": { "flatten": 0.25, "spread": 0.08, "contact": 0.45 },
   "recoverMs": 145,
   "showPopMs": 650,
   "profileHoldMs": 1400,
@@ -42,6 +51,7 @@
   "rubDistance": 18,
   "rubIntervalMs": 56,
   "crumple": {
+    "collapseMs": 120,
     "settleMs": 70,
     "liftMs": 195,
     "shiftPx": 5,

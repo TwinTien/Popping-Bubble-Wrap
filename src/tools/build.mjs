@@ -7,7 +7,7 @@ const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
 const modeAssets = packed.config.freePlay
-  ? ['board.webp', ...introImages, introFoley, backgroundMusic]
+  ? ['board.webp', ...(packed.config.gameplayOnly ? [] : [...introImages, introFoley]), backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
 for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
   const ext = name.split('.').pop()

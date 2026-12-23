@@ -17,10 +17,26 @@ export function surfacePose(shape, cfg, t) {
   }
 }
 
+// Local fingertip footprint. Leave room for the shoulder at the sealed edge.
+export function pocketPose(shape, cfg, squeeze, t) {
+  const pose = surfacePose(shape, cfg, t)
+  const p = shape.tension
+  const amount = p*p*(3-2*p)
+  const size = squeeze.contact * Math.sqrt(shape.depth) * (.68 + .32*p)
+  const reach = Math.max(1, Math.hypot(pose.x,pose.y) / (1-size))
+  pose.x /= reach
+  pose.y /= reach
+  // The contact edge lies at 60% of the falloff radius.
+  pose.width = (.6 / Math.max(.01,size)) ** 2
+  pose.aspect = (1+squeeze.spread*amount)/(1-squeeze.flatten*amount)
+  pose.press *= .48 + .32*p
+  return pose
+}
+
 // The contact has a round floor and a soft shoulder. Air displaced under
 // the finger lifts the opposite wall more than the wall next to the finger.
 export function sampleHeight(pose, x, y, dome, fold) {
-  const a = x - pose.x, b = y - pose.y
+  const a = x - pose.x, b = (y - pose.y)*(pose.aspect ?? 1)
   const weight = Math.max(0, 1 - (a * a + b * b) * pose.width)
   const dent = weight * weight * (1.5 - 0.5 * weight)
   const away = 0.62 - 1.15 * (x * pose.x + y * pose.y)
@@ -115,7 +131,8 @@ export function createMembrane(cfg) {
     for (let j = 1; j < size - 1; j++) {
       for (let i = 1; i < size - 1; i++) {
         const k = j * size + i
-        if (dome[k]) height[k] = sampleHeight(pose, coords[i], coords[j], dome[k], fold[k])
+        if (dome[k]) height[k] = sampleHeight(pose, coords[i], coords[j], dome[k],
+          pose.aspect ? fold[k]*pose.strain : fold[k])
       }
     }
     // Project columns from back to front so the near lip hides the bottom
@@ -130,7 +147,21 @@ export function createMembrane(cfg) {
         const dy = (height[k - size] - height[k + size]) * radius * 0.5
         const nz = 1 / Math.sqrt(1 + dx * dx + dy * dy)
         const nx = dx * nz, ny = dy * nz
-        const d2 = ((x - pose.x) ** 2 + (y - pose.y) ** 2) * pose.width
+        const d2 = ((x - pose.x) ** 2 + ((y - pose.y)*(pose.aspect ?? 1)) ** 2) * pose.width
+        if (pose.aspect) {
+          // A translucent lighting pass preserves the underlying toy and air colors.
+          const key = -.45*nx - .89*ny
+          const contact = Math.max(0, 1-d2)
+          const lip = Math.max(0, 1-Math.abs(d2-.52)*3)
+          const reflection = map[4*(Math.round(127.5+127.5*nx)+256*Math.round(127.5+127.5*ny))+3]/255
+          const light = (key*.55-.25)*contact + .16*lip + reflection*.66
+          const n = 4*k
+          top.pixels[n] = light > 0 ? 255 : 19
+          top.pixels[n+1] = light > 0 ? 255 : 48
+          top.pixels[n+2] = light > 0 ? 255 : 82
+          top.pixels[n+3] = 255*pose.depth*Math.abs(light)
+          continue
+        }
         const occlusion = Math.max(0, 1 - d2 * 1.75)
         const ridge = Math.max(0, 1 - Math.abs(d2 - 0.58) * 3.9)
         const rim = Math.max(0, 1 - Math.abs(x * x + y * y - 0.92) * 17)

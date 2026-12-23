@@ -126,12 +126,14 @@ async function boot() {
     // Render one real sheet for the opening flaps. Start its clock and input only after the dream.
     paused = true
     newSheet(true)
-    const firstFeed = render(frozen)
-    canvas.hidden = true
-    try {
-      stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, firstFeed)
-    } catch (err) {
-      console.warn('Intro unavailable, continuing to the board', err)
+    if (!cfg.gameplayOnly) {
+      const firstFeed = render(frozen)
+      canvas.hidden = true
+      try {
+        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, firstFeed)
+      } catch (err) {
+        console.warn('Intro unavailable, continuing to the board', err)
+      }
     }
     offset = performance.now()
     paused = false

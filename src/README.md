@@ -12,6 +12,8 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 ## Play and tune
 
+The feedback build uses `gameplayOnly: true` to start on the board. The magnifier follows the held bubble. The sealed rim stays round. At full pressure, `squeeze.contact` sets the final dent width to 45% of the dome diameter. The flatten and spread settings shape the contact patch, and folds appear above `membrane.strainStart`. Set `gameplayOnly` to false and rebuild to restore the intro and phone described below.
+
 Free play starts at the night desk. Tap the scene for room audio. **Sleep** dissolves the city lights into the memory stream. When the parcel arrives, tap **REC** on the landscape phone and drag the cutter right along the tape. Partial strokes persist. The right arrow also advances the blade. The phone previews the game canvas locally. It never requests a camera or microphone, records a file or uploads media.
 
 Press **Bỏ qua** at any point to enter the real board immediately. The music starts when the browser allows audio, usually on the first interaction. One looping source continues through REC, the blade, gameplay, the postcard and Next. The speaker mutes the master gain. Space pauses the shared audio clock. Missing intro art falls back to the board and missing music leaves the animation playable. The `dream` section in `public/tuning.json` sets the REC and blade stops and the opening cue in milliseconds. The wait for input is unlimited.
@@ -26,11 +28,11 @@ After the prize reaches the collection, the controls slide out and the open box 
 
 To restore memory mode, set `freePlay` to `false` in `public/tuning.json` and rebuild the offline file. Press Play, watch five colored cells appear in sequence, then pop them in order. A wrong pop spills water and repeats the layout. Swipe up from the lower edge after five hits.
 
-Popped film keeps a visible split until reinflation. Touch or rub it to flex the wrinkles and hear a soft crinkle. The tear opens a little, then settles back into the same position. These touches never restart the pop animation, score a hit, extend a chain or cause a retry. The `crumple` settings in `public/tuning.json` control the movement and recovery.
+In free play, the round seal stays fixed while the film gathers into reflective folds over `crumple.collapseMs`. The reference is Bao's colorful bubble wrap clip at 8.30–8.80 seconds. All folds are drawn procedurally. Touch or rub the film to flex the wrinkles and hear a soft crinkle. These touches never restart the pop animation, score a hit, extend a chain or cause a retry. The `crumple` settings in `public/tuning.json` control the movement and recovery.
 
 All playable cells pop automatically at the hold threshold. Releasing early, sliding off a cell or cancelling a touch restores it without changing progress. The indentation follows the pointer within the cell. The 48° close-up follows the latest active hold, with priority given to a wrong pop. Silver pops do not advance the sequence, trigger a retry or pop again when rolled. If a silver cell becomes a target during the preview, it reinflates when revealed.
 
-Edit `public/tuning.json`. Colors are ordered by demonstration step. Times are in milliseconds. `pressMs` (220) sets the hold threshold, `recoverMs` (145) controls early release and `retryMs` (1550) starts at the wrong pop. Swipe distance is measured in the logical 941 × 1672 canvas. Roll speed is a fraction per millisecond.
+Edit `public/tuning.json`. Colors are ordered by demonstration step. Times are in milliseconds. `pressMs` (350) sets the hold threshold, `recoverMs` (145) controls early release and `retryMs` (1550) starts at the wrong pop. Swipe distance is measured in the logical 941 × 1672 canvas. Roll speed is a fraction per millisecond.
 
 ## Squeeze feedback
 

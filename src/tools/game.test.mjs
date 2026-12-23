@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Game, cells } from '../public/game.js'
-import { sampleHeight, surfacePose } from '../public/membrane.js'
+import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
 import { createHaptics, Sound } from '../public/audio.js'
-import { sheetMotion } from '../public/render.js'
+import { sheetMotion, magnifierPose } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
 const cfg = { ...tuning, freePlay: false }
 
@@ -131,6 +131,20 @@ test('film yields early, resists near rupture and preserves its shape across a f
   assert.equal(g.mode, 'play')
   assert.ok(!events.some(([e]) => e === 'snap' || e === 'retry'))
 })
+test('free play dent keeps the seal round, follows touch and folds only under late pressure', () => {
+  const pose = (dx,p) => pocketPose({dx,dy:0,depth:p,tension:p},cfg.membrane,cfg.squeeze,0)
+  const full = pose(0,1)
+  assert.ok(Math.abs(.6 / Math.sqrt(full.width) - .45) < 1e-6)
+  assert.ok(Math.abs(full.aspect - 1.08/.75) < 1e-6)
+  assert.equal(pose(0,.65).strain,0)
+  assert.equal(full.strain,1)
+  const right = pose(70,1)
+  assert.ok(right.x > 0 && right.x + cfg.squeeze.contact <= 1)
+  assert.equal(sampleHeight(right,1,0,0,0),0)
+  assert.ok(sampleHeight(right,right.x,0,.8,0) < sampleHeight(right,-right.x,0,.8,0))
+  assert.equal(sampleHeight(pose(0,0),0,0,1,0),1)
+})
+
 test('the indentation follows the finger, displaces the opposite wall and preserves the seal', () => {
   const pose = (dx) => surfacePose({ dx, dy: 0, depth: 0.9, tension: 0.8 }, cfg.membrane, 300)
   const z = (dx, x) => sampleHeight(pose(dx), x, 0, Math.sqrt(1 - x*x), 0)
@@ -544,6 +558,25 @@ test('the centered film maps every displayed pocket to its touch center across a
   }
 })
 
+test('magnifier follows the last hold, closes on release and lingers after a pop', () => {
+  const game = trial()
+  const lens = t => magnifierPose(game, game.preview(t), t, false)
+  const [a,b] = game.cells
+  game.down(500,a.x,a.y,1)
+  game.down(520,b.x,b.y,2)
+  const right = lens(610)
+  game.up(620,2)
+  assert.ok(lens(630).x < right.x)
+  game.up(640,1)
+  game.update(800)
+  assert.equal(lens(800),null)
+  game.down(900,a.x,a.y,3)
+  const pop = 900 + tuning.pressMs
+  game.update(pop)
+  assert.equal(lens(pop + tuning.magnifier.holdMs).opacity,1)
+  assert.equal(lens(pop + tuning.magnifier.holdMs + tuning.magnifier.closeMs),null)
+})
+
 function trial(level=0, sound) {
   const game = new Cascade(tuning,sound)
   game.level=level
@@ -567,8 +600,8 @@ test('reload clears only the game save and starts with the first duck',()=>{
 function squeeze(g,i,t){
   const c=g.cells[i]
   g.down(t,c.x,c.y,1)
-  g.update(t+250)
-  g.up(t+260,1)
+  g.update(t+tuning.pressMs)
+  g.up(t+tuning.pressMs+10,1)
 }
 
 test('running out locks the sheet, even for simultaneous presses, and retry keeps the level',()=>{
@@ -579,7 +612,7 @@ test('running out locks the sheet, even for simultaneous presses, and retry keep
     const [a,b]=g.cells.filter(c=>!g.isFlat(c.i) && !g.cover.includes(c.i))
     g.down(500,a.x,a.y,10)
     g.down(500,b.x,b.y,11)
-    g.update(750)
+    g.update(500+tuning.pressMs)
     assert.equal(g.count,g.preFlat.size+1)
     assert.equal(g.remaining,0)
     assert.ok(g.exhausted && Number.isFinite(g.retryAt))
@@ -733,8 +766,8 @@ test('early release, rubbing and extra taps cost nothing after the ninth cover o
     const press=(i,t)=>{
       const a=g.cells[i]
       g.down(t,a.x,a.y,1)
-      g.update(t+250)
-      g.up(t+260,1)
+      g.update(t+tuning.pressMs)
+      g.up(t+tuning.pressMs+10,1)
     }
     press(g.center,900)
     press(g.center,1300)
@@ -835,9 +868,9 @@ test('last pocket takes one extra beat and refill cancels queued wave',()=>{
   const g=trial(), c=g.cells[6]
   for(let i=0;i<3;i++) g.pop(i,420,{silver:true})
   g.down(500,c.x,c.y,1)
-  g.update(800)
+  g.update(500+tuning.pressMs)
   assert.equal(g.pending.size,5)
-  g.sheet(825)
+  g.sheet(525+tuning.pressMs)
   assert.equal(g.streams.length,0)
   assert.ok(g.charge.every(n=>n===0))
   g.update(1400)
@@ -905,7 +938,7 @@ test('a charged neighbor relays a free wave on the last turn',()=>{
   g.charge[14]=3
   g.charge[15]=4
   squeeze(g,14,500)
-  g.update(830)
+  g.update(500+tuning.pressMs+80)
   assert.ok(Number.isFinite(g.relayAt))
   assert.equal(g.retryAt,Infinity)
   g.update(2000)
