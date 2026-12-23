@@ -34,6 +34,14 @@
   <button id="action" hidden>Chơi ngay</button>
   <button id="chest" aria-label="Thùng đồ chơi" hidden></button>
   <div id="caption" role="status" hidden></div>
+  <section id="outOfMoves" role="dialog" aria-modal="true" aria-labelledby="retryTitle" hidden>
+    <article>
+      <h1 id="retryTitle">Hết lượt!</h1>
+      <p id="retryScore"></p>
+      <p>Bóp 3 bóng quanh cùng một ô để tạo bóng vàng và mở thêm nhiều ô trong một lượt.</p>
+      <button id="retrySheet">Chơi lại</button>
+    </article>
+  </section>
   <section id="shelf" hidden>
     <article>
       <h1>Thùng đồ chơi</h1>
@@ -47,9 +55,9 @@
       <h1>Tạm dừng</h1>
       <div id="freeHelp" hidden>
         <p><b>Nhấn giữ</b> bóng bất kỳ đến khi nghe tiếng bụp. Thả sớm để bóng phồng lại.</p>
-        <p>Bóng vàng làm nổ thêm 2–3 bóng bên cạnh. Một bóng bí mật gần đó có thể làm nổ cả tấm trước khi còn 20%.</p>
-        <p>Mở 9 ô che quà với <b>ít lượt nhất</b>. Mỗi bóng tự bóp vỡ tính 1 lượt. Nổ lan miễn phí.</p>
-        <p>Bóp trúng vùng quà để thấy bóng đen mờ. Chạm lại ô ♪ để nghe gợi ý. Đủ 9 ô, đồ chơi hiện màu và phát tiếng riêng.</p>
+        <p>Dồn 3 phần hơi vào một ô bằng cách bóp bóng bên cạnh, kể cả góc chéo. Bóp bóng vàng vừa tạo để nổ lan tối đa 5 ô bên cạnh.</p>
+        <p>Mở đủ 9 ô trong <b id="limitText">12 lượt</b>. Mỗi bóng tự bóp vỡ tính 1 lượt. Nổ lan miễn phí. Hết lượt thì chơi lại tấm này.</p>
+        <p>Gần quà sẽ nghe tiếng khe khẽ. Bóp trúng sẽ thấy bóng mờ. Nếu ô đầu tiên mở trúng quà là bóng thường do bạn bóp, nó truyền 2 phần hơi. Chạm lại ô ♪ để nghe gợi ý. Đủ 9 ô, tấm xốp cuộn lại, hé lộ đồ chơi.</p>
         <p><b>Bơm lại</b> từ dưới lên để thử lại. Nếu đã nhận quà, bạn sẽ sang tấm mới.</p>
       </div>
       <div id="memoryHelp">

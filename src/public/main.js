@@ -54,6 +54,7 @@ async function boot() {
   }, storage, reload)
   const art = scene ? await toyArt() : []
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
+  const controls = ['pause', 'sound', 'help', 'action', 'chest', 'caption']
   let paused = false,
     frozen = 0,
     offset = 0,
@@ -65,6 +66,7 @@ async function boot() {
   }
   function newSheet(first) {
     game.sheet(clock(), first)
+    el('limitText').textContent=game.limit+' lượt'
     canvas.dataset.level = game.level
     canvas.setAttribute('aria-label', game.cells.length + ' bóng. Nhấn giữ để bóp.')
     el('chest').textContent = game.chestLabel(clock())
@@ -88,6 +90,7 @@ async function boot() {
     el('chest').hidden = false
     el('caption').hidden = false
     el('chest').onclick = () => {
+      if (Number.isFinite(game.claimAt) && clock()<game.arrival) return
       pause()
       el('overlay').hidden = true
       el('shelf').hidden = false
@@ -111,7 +114,7 @@ async function boot() {
     el('back').onclick = resume
   }
   function pause(help = false) {
-    if (paused) return
+    if (paused || !el('outOfMoves').hidden) return
     frozen = clock()
     game.cancelHolds(frozen)
     pulse(0)
@@ -132,6 +135,7 @@ async function boot() {
     sound.unlock()
   }
   function start() {
+    if (scene && game.exhausted && game.pending.size) return
     if (scene && Number.isFinite(game.claimAt) && clock()<game.arrival) return
     sound.unlock()
     if (scene) newSheet(false)
@@ -139,6 +143,11 @@ async function boot() {
     el('action').hidden = !cfg.freePlay
   }
   el('pause').onclick = () => pause()
+  el('retrySheet').onclick = () => {
+    el('outOfMoves').hidden=true
+    controls.forEach(id=>{el(id).inert=false})
+    start()
+  }
   el('help').onclick = () => pause(true)
   el('resume').onclick = resume
   el('reset').onclick = () => {
@@ -192,13 +201,20 @@ async function boot() {
   }
   let lastPaint = -Infinity
   function frame() {
-    if (!paused) {
+    if (!paused && el('outOfMoves').hidden) {
       const t = clock()
       game.update(t)
       if (scene) {
         const caption = sheetCaption(game,t)
         if (el('caption').textContent !== caption) el('caption').textContent = caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level)
+        el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
+        if(game.exhausted && t>=game.retryAt) {
+          el('retryScore').textContent='Bạn đã mở '+game.openedCover+'/9 ô trong '+game.limit+' lượt.'
+          controls.forEach(id=>{el(id).inert=true})
+          el('outOfMoves').hidden=false
+          el('retrySheet').focus()
+        }
         el('action').classList.toggle('next', t>=game.arrival)
         el('chest').classList.toggle('earned', t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
@@ -206,7 +222,7 @@ async function boot() {
       }
       if (
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
-        (scene && (game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || t-game.claimAt < 1500)) ||
+        (scene && (game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
         (game.mode === 'ready' && game.preview(t)) ||
         t - lastPaint > 48 ||
         game.mode !== canvas.dataset.mode

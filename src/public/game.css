@@ -110,7 +110,7 @@ svg {
   box-shadow: none;
 }
 #action,
-#resume {
+#resume, #retrySheet {
   background: linear-gradient(#ffaf26, #ff7f0a 48%, #f76408 52%, #ee4907);
   box-shadow:
     inset 0 0 0 0.65cqw #ffdc67,
@@ -253,7 +253,10 @@ body:has(#intro:not([hidden])) { background: radial-gradient(ellipse at 36% 38%,
   box-shadow:none; font-size:3.4cqw; align-items:end;
   text-shadow:1px 1px 2px #572306,-1px -1px 2px #572306;
 }
-#shelf {position:absolute;inset:0;background:#0c3d4caa;display:grid;place-items:center;text-align:center}
+#shelf, #outOfMoves {position:absolute;inset:0;background:#0c3d4caa;display:grid;place-items:center;text-align:center}
+#outOfMoves {z-index:5}
+#retryScore {font-weight:800;color:#9c440d}
+#caption.low {background:#73320f;color:#ffdc88;border-radius:4cqw;border:.3cqw solid #ffa130;padding:.55cqw;bottom:11.65%}
 #shelf article { width:93%; padding:4cqw; }
 #toys { display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw; }
 #toys button {margin:0;height:29cqw;border-radius:4cqw;flex-direction:column;background:#ffdf98;

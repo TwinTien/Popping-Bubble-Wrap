@@ -446,81 +446,153 @@ test('reload clears only the game save and starts with the first duck',()=>{
   assert.deepEqual(game.best,{})
 })
 
-test('amber moves after 3–4s but never during a hold',()=>{
-  const g=trial(), first=g.star
-  assert.ok(g.moveAt >=3410 && g.moveAt<=4410)
-  g.update(g.moveAt)
-  assert.notEqual(g.star,first)
-  const c=g.cells[g.star],due=g.moveAt
-  g.down(due-100,c.x,c.y,1)
-  g.update(due+10)
-  assert.equal(g.star,c.i)
-  g.up(due+11,1)
-  g.update(due+20)
-  assert.notEqual(g.star,c.i)
-})
+function squeeze(g,i,t){
+  const c=g.cells[i]
+  g.down(t,c.x,c.y,1)
+  g.update(t+250)
+  g.up(t+260,1)
+}
 
-test('wave pops 2–3 neighbors, skips secret and plays the sound spot',()=>{
-  const events=[]
-  const g=trial(0,e=>events.push(e))
-  const i=g.star, c=g.cells[i], secret=g.secret
-  g.down(500,c.x,c.y,1)
-  g.update(750)
-  assert.ok([2,3].includes(g.pending.size))
-  for(const j of g.pending.keys()) assert.ok(g.neighbors(i).includes(j))
-  assert.ok(!g.pending.has(secret))
-  g.spot=[...g.pending.keys()][0]
-  g.update(1150)
-  assert.ok(events.includes('toy'))
-  assert.equal(g.moves,1)
-  assert.ok(!g.isFlat(secret))
-  assert.ok([3,4].includes(g.count))
-})
-
-test('secret is removed at 6, 8 and 11 left, including on a wave',()=>{
-  for(const [level,left] of [6,8,11].entries()) {
+test('running out locks the sheet, even for simultaneous presses, and retry keeps the level',()=>{
+  for(const [level,limit] of [12,16,20].entries()){
     const g=trial(level)
-    for(const c of g.cells) {
-      if(g.cells.length-g.count===left) break
-      if(c.i!==g.secret && c.i!==g.star) g.pop(c.i,500)
-    }
-    assert.equal(g.secret,-1)
-    g.update(6000)
-    assert.equal(g.secret,-1)
+    assert.equal(g.remaining,limit)
+    g.moves=limit-1
+    const [a,b]=g.cells.filter(c=>!g.cover.includes(c.i))
+    g.down(500,a.x,a.y,10)
+    g.down(500,b.x,b.y,11)
+    g.update(750)
+    assert.equal(g.count,1)
+    assert.equal(g.remaining,0)
+    assert.ok(g.exhausted && Number.isFinite(g.retryAt))
+    squeeze(g,b.i,1200)
+    assert.equal(g.count,1)
+    const toy=g.toy
+    g.sheet(2000)
+    assert.deepEqual([g.level,g.toy,g.remaining,g.count],[level,toy,limit,0])
+    assert.equal(g.retryAt,Infinity)
   }
 })
 
-test('manual secret clears once, unlocks all seven toys, saves across sessions, cycles materials',()=>{
+test('gold on the last turn can still win before the retry screen',()=>{
+  const g=trial(), j=g.center-g.cols
+  g.moves=g.limit-4
+  for(const [k,i] of [j-1,j,j+1,g.center].entries()) squeeze(g,i,500+400*k)
+  assert.equal(g.remaining,0)
+  assert.equal(g.pending.size,5)
+  assert.equal(g.retryAt,Infinity)
+  g.update(2700)
+  assert.equal(g.openedCover,9)
+  assert.equal(g.exhausted,false)
+  assert.equal(g.retryAt,Infinity)
+  assert.equal(g.found.size,1)
+})
+
+function fixedSheet(events=[]){
+  const g=trial(0,e=>events.push(e))
+  g.center=17
+  g.cover=[17,...g.neighbors(17)]
+  g.spot=16
+  return g
+}
+
+test('nearby pops hint without showing the toy, first direct hit doubles air once',()=>{
+  const events=[], g=fixedSheet(events)
+  squeeze(g,0,500)
+  assert.equal(events.includes('toyNear'),false)
+  squeeze(g,9,900)
+  assert.ok(events.includes('toyNear'))
+  assert.equal(g.openedCover,0)
+  assert.equal(g.reactAt,-Infinity)
+  squeeze(g,11,1300)
+  assert.ok(events.includes('toyHit'))
+  assert.equal(g.openedCover,1)
+  assert.equal(g.charge[17],2)
+  assert.ok(Number.isFinite(g.reactAt))
+  squeeze(g,12,1700)
+  assert.equal(g.charge[13],2) // 9 and 12
+  assert.equal(g.charge[18],1)
+  assert.ok(g.isGold(17))
+  assert.ok(g.charge.every(n=>n<=3))
+})
+
+test('wave discovery reveals a shadow without transferring air or saving a bonus',()=>{
+  const events=[],g=fixedSheet(events)
+  g.pop(11,500)
+  assert.ok(events.includes('toyHit'))
+  assert.equal(g.openedCover,1)
+  assert.ok(g.charge.every(n=>n===0))
+  squeeze(g,12,950)
+  assert.equal(g.charge[17],1)
+  assert.equal(g.bonusAt,-Infinity)
+})
+
+test('three manual neighbors away from the gift create stationary gold',()=>{
+  const g=fixedSheet()
+  g.update(9000)
+  assert.ok(g.charge.every(n=>n===0))
+  for(let i=0;i<3;i++){
+    squeeze(g,i,9100+i*400)
+    assert.equal(g.charge[6],i+1)
+  }
+  assert.equal(g.isGold(6),true)
+  assert.equal(g.charge[29],0)
+  g.update(30000)
+  assert.equal(g.isGold(6),true)
+})
+
+test('a local wave is free, plays the note spot, and never fuels another wave',()=>{
+  const events=[]
+  const g=fixedSheet(events)
+  g.spot=12
+  for(const [k,i] of [0,1,2,6].entries()) squeeze(g,i,500+400*k)
+  assert.equal(g.pending.size,5)
+  const target=g.cells[12]
+  g.down(1980,target.x,target.y,9)
+  assert.ok(!g.presses.has(12))
+  g.update(2600)
+  assert.equal(g.count,9)
+  assert.equal(g.moves,4)
+  assert.equal(g.charge[18],0)
+  assert.equal(g.pending.size,0)
+  assert.ok(events.includes('toyHit') || events.includes('toy'))
+  assert.ok(Number.isFinite(g.noteAt))
+  assert.equal(events.filter(e=>e==='cascade').length,1)
+})
+
+test('spreading out costs one move per pocket, with no random full clear',()=>{
+  const g=fixedSheet()
+  for(const [k,i] of [0,4,25,29].entries()) squeeze(g,i,500+400*k)
+  g.update(10000)
+  assert.equal(g.count,4)
+  assert.ok(g.charge.every(n=>n<=1))
+  assert.equal(g.moves,4)
+})
+
+test('three pops above the center and one gold collect each toy in four moves',()=>{
   let data
   const store={getItem:()=>data,setItem:(_,s)=>{data=s}}
   const g=new Cascade(tuning,undefined,store)
   for(let k=0;k<7;k++){
     g.sheet(0)
-    g.update(900)
     assert.equal(g.cells.length,[30,42,56][k%3])
     assert.equal(g.material,Math.floor(k/3))
-    const c=g.cells[g.secret]
-    g.down(910,c.x,c.y,1)
-    g.update(1150)
-    g.update(2500)
-    assert.ok(g.complete)
-    assert.equal(g.moves,1)
-    assert.equal(g.best[g.cells.length],1)
-    assert.equal(g.count,g.cells.length)
+    const j=g.center-g.cols
+    for(const [m,i] of [j-1,j,j+1,g.center].entries()) squeeze(g,i,950+400*m)
+    g.update(3200)
+    assert.equal(g.moves,4)
+    assert.equal(g.count,9)
     assert.equal(g.found.size,k+1)
   }
   assert.equal(new Cascade(tuning,undefined,store).found.size,7)
-  assert.deepEqual(new Cascade(tuning,undefined,store).best,{30:1,42:1,56:1})
+  assert.deepEqual(new Cascade(tuning,undefined,store).best,{30:4,42:4,56:4})
 })
 
 test('early release, rubbing and extra taps cost nothing after the ninth cover opens',()=>{
   for(const level of [0,1,2]){
     const events=[]
     const g=trial(level,(e,n)=>{if(e==='prize') events.push(n)})
-    assert.ok(g.cover.includes(g.star))
     assert.equal(g.chestLabel(410),'')
-    g.star=g.secret=-1
-    g.moveAt=Infinity
     const c=g.cells[g.center]
     g.down(450,c.x,c.y,1)
     g.up(480,1)
@@ -535,7 +607,7 @@ test('early release, rubbing and extra taps cost nothing after the ninth cover o
     press(g.center,900)
     press(g.center,1300)
     assert.equal(g.moves,1)
-    g.cover.slice(1).forEach((i,k)=>press(i,1800+400*k))
+    g.cover.slice(1).forEach((i,k)=>{g.charge.fill(0);press(i,1800+400*k)})
     assert.equal(g.moves,9)
     assert.equal(g.best[g.cells.length],9)
     assert.equal(g.chestLabel(g.arrival-1),'')
@@ -553,7 +625,6 @@ test('early release, rubbing and extra taps cost nothing after the ninth cover o
 test('only a pop inside the gift reveals its shadow, and refill hides it again',()=>{
   for(const level of [0,1,2]){
     const g=trial(level)
-    g.star=g.secret=-1
     assert.equal(g.openedCover,0)
     const c=g.cells[g.center]
     g.down(500,c.x,c.y,2)
@@ -575,17 +646,21 @@ test('only a pop inside the gift reveals its shadow, and refill hides it again',
 test('the last cover plays only the prize sound when it is also the note spot',()=>{
   const events=[]
   const g=trial(0,event=>events.push(event))
-  g.star=g.secret=-1
   g.spot=g.cover[8]
   for(const i of g.cover.slice(0,8)) g.pop(i,500)
   assert.equal(g.claimAt,-Infinity)
   assert.ok(!events.includes('prize'))
+  events.length=0
   g.pop(g.spot,800)
   assert.equal(g.claimAt,800)
-  assert.deepEqual(events.filter(e=>e==='prize'||e==='toy'),['prize'])
+  g.update(g.revealAt-1)
+  assert.ok(!events.includes('prize'))
+  g.update(g.revealAt)
+  g.update(g.liftAt)
+  assert.deepEqual(events.filter(e=>e==='prize'||e==='toy'||e==='toyHit'),['prize'])
 })
 
-test('refill inflates whole rows from the bottom before gold appears',()=>{
+test('refill inflates whole rows from the bottom without spawning gold',()=>{
   for (const level of [0,1,2]){
     const g=trial(level)
     g.sheet(1000)
@@ -594,25 +669,71 @@ test('refill inflates whole rows from the bottom before gold appears',()=>{
       assert.equal(g.refillDelay(row-1)-g.refillDelay(row),80)
     const end=1000+g.refillDelay(0)+tuning.motion.inflateMs
     g.update(end-1)
-    assert.equal(g.star,-1)
+    assert.ok(g.charge.every(n=>n===0))
     g.update(end)
-    assert.ok(g.star>=0)
+    assert.ok(g.charge.every(n=>n===0))
     assert.equal(g.moves,0)
   }
 })
 
+test('the sheet rolls away before takeoff and cannot be pressed again until refill',()=>{
+  for(const level of [0,1,2]){
+    const g=trial(level)
+    for(const i of g.cover) g.pop(i,500)
+    assert.equal(g.rollProgress(g.claimAt),0)
+    assert.equal(g.rollProgress((g.rollAt+g.revealAt)/2),.5)
+    assert.equal(g.rollProgress(g.revealAt),1)
+    assert.ok(g.liftAt>g.revealAt)
+    assert.equal(g.rollProgress(g.liftAt-1),1)
+    assert.ok(g.arrival>g.liftAt)
+    const other=g.cells.find(c=>!g.isFlat(c.i))
+    squeeze(g,other.i,g.rollAt+20)
+    squeeze(g,other.i,g.arrival+10)
+    assert.equal(g.count,9)
+    g.sheet(g.arrival+500)
+    assert.equal(g.rollProgress(g.startAt+1000),0)
+    squeeze(g,0,g.startAt+1000)
+    assert.equal(g.count,1)
+  }
+})
+
 test('last pocket takes one extra beat and refill cancels queued wave',()=>{
-  const g=trial(), c=g.cells[g.star]
+  const g=trial(), c=g.cells[6]
+  for(let i=0;i<3;i++) g.pop(i,420,{silver:true})
   g.down(500,c.x,c.y,1)
   g.update(800)
+  assert.equal(g.pending.size,5)
   g.sheet(825)
+  assert.equal(g.streams.length,0)
+  assert.ok(g.charge.every(n=>n===0))
   g.update(1400)
   assert.equal(g.count,0)
-  for(let i=0;i<29;i++) g.pop(i,1450)
-  const last=g.cells[29]
+  const last=g.cells[g.center]
+  for(const cell of g.cells) if(cell!==last) g.pop(cell.i,1450)
   g.down(1500,last.x,last.y,2)
   g.update(1500+tuning.pressMs)
   assert.equal(g.count,29)
   g.update(1700+tuning.pressMs)
   assert.equal(g.count,30)
+})
+
+test('the roller pops only intact pockets once in row order, preserving score',()=>{
+  for(const level of [0,1,2]){
+    const pops=[]
+    const g=trial(level,(event,i,delay)=>{if(event==='rollPop') pops.push([i,delay])})
+    g.pop(g.cells.find(c=>!g.cover.includes(c.i)).i,450)
+    for(const i of g.cover) g.pop(i,500)
+    const intact=g.cells.filter(c=>!g.isFlat(c.i))
+    g.update(g.rollAt)
+    assert.equal(pops.length,0)
+    for(let t=g.rollAt;t<g.revealAt;t+=16) g.update(t)
+    g.update(g.arrival)
+    assert.deepEqual(pops.map(([i])=>i).sort((a,b)=>a-b),intact.map(c=>c.i))
+    assert.deepEqual(pops.map(([i])=>g.cells[i].row),intact.map(c=>c.row))
+    assert.ok([...g.crushedAt.values()].every(t=>t<g.revealAt))
+    assert.equal(g.count,10)
+    assert.equal(g.moves,0)
+    g.sheet(g.arrival+20)
+    assert.equal(g.crushedAt.size,0)
+  }
 })
