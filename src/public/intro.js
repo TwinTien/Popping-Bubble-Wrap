@@ -11,6 +11,13 @@ export const introImages = [
 ]
 export const introMusic = 'intro/lullaby.mp3'
 
+// Consume repeats too, so a held Space never clicks a focused button or scrolls.
+export function framePauseKey(e) {
+  if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return false
+  e.preventDefault()
+  return !e.repeat
+}
+
 async function loadScore(ctx, url) {
   if (!ctx) return null
   try {
@@ -98,14 +105,18 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
   listen(gear, 'click', () => showSettings(true))
   listen(toggle, 'click', mute)
   listen(root.querySelector('#closeSettings'), 'click', () => showSettings(false))
-  listen(document, 'keydown', e => {
-    if (e.key === 'Escape' && !settings.hidden) showSettings(false)
-  })
-  listen(document, 'visibilitychange', () => {
+  function syncPlayback() {
     last = performance.now()
-    if (document.hidden) ctx?.suspend().catch(() => {})
+    if (document.hidden || root.inert) ctx?.suspend().catch(() => {})
     else if (room || playing) sound.unlock()
+  }
+  listen(document, 'keydown', e => {
+    if (framePauseKey(e)) {
+      root.inert = !root.inert
+      syncPlayback()
+    } else if (!root.inert && e.key === 'Escape' && !settings.hidden) showSettings(false)
   })
+  listen(document, 'visibilitychange', syncPlayback)
 
   let animationId
   try {
@@ -120,7 +131,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
       function tick(now) {
         const dt = Math.max(0, now - last) / 1000
         last = now
-        if (!document.hidden) {
+        if (!document.hidden && !root.inert) {
           idle += dt
           if (playing) {
             elapsed += dt

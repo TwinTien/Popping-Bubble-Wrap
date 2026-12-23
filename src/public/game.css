@@ -267,5 +267,6 @@ body:has(#intro:not([hidden])) { background: radial-gradient(ellipse at 36% 38%,
 .boc #overlay article button {height:11cqw;margin-top:3cqw}
 @media(prefers-reduced-motion:no-preference){
   #chest.earned, .boc #action.next {animation:gleam .85s alternate infinite}
+  #stage[inert] #chest, #stage[inert] #action { animation-play-state: paused; }
   @keyframes gleam {to{box-shadow:0 0 4cqw #fffda1,inset 0 0 4cqw #fffd9c}}
 }

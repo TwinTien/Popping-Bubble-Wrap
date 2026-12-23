@@ -4,7 +4,7 @@ import { createRenderer } from './render.js'
 import { Cascade, toyNames } from './cascade.js'
 import { toyArt } from './toys.js'
 import { sheetCaption } from './rewards.js'
-import { playIntro } from './intro.js'
+import { playIntro, framePauseKey } from './intro.js'
 
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
@@ -110,7 +110,7 @@ async function boot() {
     }
     el('back').onclick = resume
   }
-  function pause(help = false) {
+  function pause(help = false, capture = false) {
     if (paused) return
     frozen = clock()
     game.cancelHolds(frozen)
@@ -118,6 +118,10 @@ async function boot() {
     if (game.drag) game.up(frozen, game.drag.id, true)
     paused = true
     sound.ctx?.suspend().catch(() => {})
+    if (capture) {
+      el('stage').inert = true
+      return
+    }
     el('overlay').hidden = false
     el('overlay').querySelector('h1').textContent = help ? 'Cách chơi' : 'Tạm dừng'
     el('resume').textContent = game.mode === 'ready' ? 'Đã hiểu' : 'Tiếp tục'
@@ -125,6 +129,7 @@ async function boot() {
     el('resume').focus()
   }
   function resume() {
+    el('stage').inert = false
     el('shelf').hidden = true
     offset = performance.now() - frozen
     paused = false
@@ -163,7 +168,9 @@ async function boot() {
     }
   })
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') paused ? resume() : pause()
+    if ((!paused || el('stage').inert) && framePauseKey(e)) {
+      paused ? resume() : pause(false, true)
+    } else if (e.key === 'Escape') paused ? resume() : pause()
   })
   document.addEventListener('contextmenu', (e) => e.preventDefault())
   function point(e) {

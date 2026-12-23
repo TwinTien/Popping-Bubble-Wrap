@@ -386,62 +386,94 @@ export function createIntroArt(master, board, images, cfg) {
       paint('M-50 24 Q-3 -5 69 -12', null, '#17141a', 2.6)
     })
   }
-  // Only the fingertips move. Each contact replaces its original silhouette
-  // down to the keycap, leaving both painted palms, wrists and sleeves intact.
-  const contacts = [
-    // fingertip, first knuckle, palm anchor, half-width
-    [429, 1007, 436, 1000, 453, 1009, 6],
-    [442, 990, 450, 983, 470, 995, 6.4],
-    [458, 976, 465, 973, 488, 990, 6],
-    [480, 972, 488, 973, 504, 986, 5.2],
-    [520, 977, 534, 958, 560, 961, 6.5],
-    [541, 949, 551, 946, 570, 951, 4.4],
+  // One continuous contour per hand. Only the distal joints follow the key;
+  // all fingers share fixed roots in the painted palm, even between strokes.
+  const keyBed = new Path2D(
+    'M421 1009 Q430 985 445 979 L454 972 Q461 962 473 968 Q485 963 493 971 L504 985 ' +
+    'L500 992 L455 1013 L446 1017 L437 1012 Q424 1017 421 1009Z ' +
+    'M513 981 Q520 958 532 949 L546 949 L561 955 L556 969 L544 970 L524 984Z M524 986 Q525 976 543 979 L551 980 L551 998 L534 996 Q521 993 524 986Z',
+  )
+  const keyCaps = [
+    [429, 1009], [442, 994], [459, 982], [480, 979], [519, 982], [537, 991],
   ]
+  // Feather the fixed end of each silhouette into the original wrist.
+  const palms = still(164, 85, () => {
+    g.translate(-415, -939)
+    pic(desk, 0, 0, 941, 1672)
+    g.globalCompositeOperation = 'destination-in'
+    save(() => {
+      g.clip(new Path2D('M415 939H514V1024H415Z'))
+      rect(415, 939, 99, 85, lin(464, 997, 469, 1010, '#0000', '#000'))
+    })
+    g.clip(new Path2D('M514 939H579V1024H514Z'))
+    rect(514, 939, 65, 85, lin(547, 0, 563, 0, '#0000', '#000'))
+  })
   function hands(r) {
-    const typing = 1 - go(0.02, 0.62)
-    if (!typing) return
-    // The far ring finger is behind the index. Enter uses the same hand.
-    const strikes = r.keys.slice(0, 6)
-    if (r.keys[6]) strikes[5] = r.keys[6]
-    if (r.keys[7]) strikes[4] = r.keys[7]
-    for (let i = contacts.length - 1; i >= 0; i--) {
-      const press = strikes[i] * typing
-      if (!press) continue
-      const [x,y,kx,ky,px,py,w] = contacts[i]
-      const travel = cfg.keyTravel * press
-      const tipX = x - 0.45 * travel, tipY = y + travel
-      const jointY = ky + travel * 0.72
-      const depth = max(0, travel) * 0.52
-      const far = i >= 4
-      const skin = far ? '#ab6c4d' : '#cf885b'
-      // Blend in just before key lift, and return to the exact illustration at rest.
-      alpha(smooth(abs(press) * 4), () => {
-        save(() => {
-          const mask = new Path2D()
-          mask.moveTo(x, y)
-          mask.quadraticCurveTo(kx - 1, ky - 5, min(kx + 8, px), ky)
-          const key = new Path2D()
-          key.ellipse(x, y, w + 3, w + 2, -0.28, 0, TAU)
-          if (i !== 5) {
-            paint(mask, null, '#101621', w * 2 + 2)
-            g.clip(key)
-            rect(x - 11, y - 9, 25, 22, '#0a101a')
-            line(x - 10, y + w + depth, x + 10, y + w - 4 + depth, far ? '#15314a' : '#3d3840', 6)
-          }
-        })
-        const bone = new Path2D()
-        bone.moveTo(px, py)
-        bone.bezierCurveTo(kx + 3, jointY + (far ? 1 : -2), kx, jointY - 5, tipX, tipY)
-        paint(bone, null, '#341f21', 2 * w + 2)
-        paint(bone, null, lin(x, jointY - w, x, tipY + w, '#e9b391', skin, '#875039'), 2 * w)
-        // Feather the joint into the palm instead of drawing a ring at the cut.
-        dot(px, py, w + 3, rad(px, py, w + 3, skin, skin + 'ea', skin + '00'))
-        const rim = new Path2D()
-        rim.moveTo(tipX - w * 0.52, tipY - w * 0.66)
-        rim.quadraticCurveTo(kx - 1, jointY - w - 4, kx + 7, jointY - w + 1)
-        paint(rim, null, far ? '#b2d9ff' : '#ffe0b3', 1.45)
+    const travel = cfg.keyTravel * (1 - go(0.02, 0.62))
+    const keys = r.keys
+    const press = (v) => travel * min(1, max(-0.36, v))
+    // The two inner fingertips are foreshortened behind the nearer fingers.
+    const depths = [
+      press(keys[0]), press(keys[1]) * 0.62, press(keys[2]) * 0.78, press(keys[3]),
+      press(keys[4] + keys[7]), press(keys[5] + keys[6]),
+    ]
+    const [p, a, m, i, f, b] = depths
+    // Cover the original contacts once, behind the whole silhouette. Moving
+    // the cap and fingertip together keeps the pad seated through the press.
+    save(() => {
+      g.clip(keyBed)
+      rect(420, 948, 143, 70, '#090f1b')
+      keyCaps.forEach(([x, y], k) => {
+        at(x, y + max(0, depths[k]), -0.22, 1, () =>
+          rect(-10, -2, 20, 10, k < 2 ? '#342f32' : '#192c42', '#080e19', 2, 2))
       })
-    }
+    })
+    // Draw the left silhouette from the little finger along the knuckles.
+    // The open ends lie inside the wrist. No stroke crosses the palm.
+    const left = new Path2D(`M446 1018
+      Q441 ${1013 + p * 0.5} 436 ${1010 + p}
+      Q420 ${1017 + p} 425 ${1005 + p}
+      C435 ${984 + p} 446 ${1003 + p * 0.55} 455 1002
+      Q454 ${998 + a * 0.4} 446 ${991 + a}
+      Q433 ${994 + a * 0.5} 439 ${986 + a}
+      C452 ${968 + a} 461 ${989 + a * 0.65} 471 990
+      Q460 ${977 + m * 0.55} 454 ${974 + m}
+      C461 ${964 + m} 468 ${966 + m} 475 ${972 + m * 0.65}
+      Q484 ${965 + i * 0.8 + m * 0.26} 493 ${973 + i}
+      C500 ${980 + i * 0.8} 506 982 511 993`)
+    paint(left, lin(435, 985, 507, 1009, '#ec9c62', '#c17d56', '#85554c'), '#211823', 1.8)
+    paint(`M475 ${972 + m * 0.65} Q482 ${980 + m * 0.4} 490 985 Q485 ${978 + m * 0.5} 475 ${972 + m * 0.65}`, '#472625', '#3d2020', 1.2)
+    save(() => {
+      g.clip(left)
+      // Soft shadows below the pads, fading into the palm.
+      for (const [x, y] of [[434, 1011 + p], [444, 993 + a], [456, 976 + m]]) {
+        dot(x, y, 11, rad(x, y, 11, '#59230dbb', '#83371466', '#87371500'))
+      }
+      const rim = new Path2D(`M426 ${1004 + p} Q434 ${989 + p} 447 ${1000 + p * 0.6}
+        M439 ${987 + a} Q449 ${973 + a} 460 ${985 + a * 0.55}
+        M456 ${974 + m} Q464 ${963 + m} 475 ${974 + m * 0.65}
+        M478 ${972 + m * 0.6 + i * 0.42} Q486 ${968 + i} 494 ${976 + i}`)
+      paint(rim, null, lin(431, 1005, 490, 964, '#ffcc90dd', '#ffdfc5ce', '#b9d8ffd0'), 1.55)
+    })
+    // The far hand is seen edge-on. Its index bends from a fixed knuckle
+    // while the thumb rocks independently over the space bar.
+    const right = new Path2D(`M566 954
+      C541 953 535 ${946 + f * 0.45} 529 ${955 + f * 0.5}
+      C522 ${965 + f} 509 ${983 + f} 519 ${982 + f}
+      Q524 ${982 + f} 534 ${966 + f * 0.55}
+      Q540 968 551 969 Q558 971 560 979
+      C548 ${984 + b * 0.6} 528 ${974 + b} 526 ${985 + b}
+      C523 ${998 + b} 548 ${993 + b * 0.5} 564 1000`)
+    paint(right, lin(535, 950, 543, 997, '#d79873', '#ac6949', '#8b503a'), '#281a20', 1.9)
+    save(() => {
+      g.clip(right)
+      paint(`M516 ${981 + f} Q531 ${963 + f * 0.55} 534 ${964 + f * 0.55} L552 969`,
+        null, '#713c2d91', 5)
+      paint(`M518 ${973 + f} Q530 ${950 + f * 0.5} 535 ${952 + f * 0.35} L565 955`,
+        null, '#c2dcffbf', 1.6)
+      oval(532, 987 + b, 5, 4.7, '#d4895e', '#8d4930', 1.3)
+    })
+    pic(palms, 415, 939, 164, 85)
   }
   function coffee() {
     // The plume rises in rolling curls and thins with age.
