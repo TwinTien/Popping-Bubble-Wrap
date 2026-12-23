@@ -4,7 +4,8 @@ import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { introImages, introMusic } from '../public/intro.js'
+import { introImages, introFoley } from '../public/intro.js'
+import { backgroundMusic } from '../public/audio.js'
 const lan = process.argv.includes('--lan')
 const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
@@ -28,7 +29,8 @@ const allow = new Set([
   'intro-art.js',
   'intro.js',
   ...introImages.map(name => 'assets/' + name),
-  'assets/' + introMusic,
+  'assets/' + introFoley,
+  'assets/' + backgroundMusic,
   'game.js',
   'cascade.js',
   'toys.js',

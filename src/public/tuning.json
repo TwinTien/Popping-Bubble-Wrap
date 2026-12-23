@@ -5,6 +5,8 @@
     "recordAtMs": 11500,
     "cutAtMs": 12460,
     "openAtMs": 12500,
+    "memoryReadyMs": 2250,
+    "nextParcelMs": 4300,
     "roomFadeMs": 300,
     "skyHaze": 0.32,
     "cityLights": 0.4,
@@ -75,5 +77,6 @@
   "swipeSlop": 0.015,
   "swipeCommit": 0.56,
   "rollSpeed": 0.00105,
+  "musicVolume": 0.28,
   "volume": 0.72
 }

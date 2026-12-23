@@ -3,10 +3,44 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Game, cells } from '../public/game.js'
 import { sampleHeight, surfacePose } from '../public/membrane.js'
-import { createHaptics } from '../public/audio.js'
+import { createHaptics, Sound } from '../public/audio.js'
 import { sheetMotion } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
 const cfg = { ...tuning, freePlay: false }
+
+test('music loops once through the master gain without restarting on mute or resume', () => {
+  const sound = new Sound(tuning)
+  const buffer = {}, sources = []
+  sound.out = {gain: {value: tuning.volume}}
+  sound.ctx = {
+    currentTime: 0,
+    resume: async () => {},
+    createGain: () => ({
+      gain: {
+        setValueAtTime() {},
+        linearRampToValueAtTime(v) { assert.ok(v > 0 && v <= 1) },
+      },
+      connect(target) { assert.equal(target, sound.out) },
+    }),
+    createBufferSource: () => ({
+      connect(target) { return target },
+      start(...args) {
+        assert.equal(args.length, 0)
+        sources.push(this)
+      },
+    }),
+  }
+  sound.startMusic(buffer)
+  sound.mute()
+  assert.equal(sound.out.gain.value, 0)
+  sound.unlock()
+  sound.mute()
+  sound.startMusic(buffer)
+  assert.equal(sound.out.gain.value, tuning.volume)
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].buffer, buffer)
+  assert.equal(sources[0].loop, true)
+})
 
 test('free play opens fully inflated, never runs the memory sequence and stays playable after 30 pops', () => {
   const events = []
@@ -425,6 +459,74 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
 })
 
 import { Cascade, filmArea, parcels } from '../public/cascade.js'
+import { ParcelSequence, bindTape } from '../public/intro.js'
+
+test('a memory waits for Next, then waits for a complete cut before the next board', () => {
+  const cfg = tuning.dream
+  const scene = new ParcelSequence(cfg, 9200)
+  const ready = 9200 + cfg.memoryReadyMs
+  assert.equal(scene.next(ready - 1), false)
+  assert.equal(scene.ready(ready), true)
+  const next = ready + 65000
+  assert.equal(scene.next(next), true)
+  assert.equal(scene.next(next + 10), false)
+  const cut = next + cfg.nextParcelMs
+  scene.slice(cut - 1, 1)
+  assert.equal(scene.cut, 0)
+  assert.equal(scene.canCut(cut), true)
+  scene.slice(cut, .42)
+  const opened = cut + 90000
+  assert.equal(scene.done(opened), false)
+  assert.equal(scene.cut, .42)
+  scene.slice(opened, 1)
+  assert.equal(scene.canCut(opened), false)
+  assert.equal(scene.done(opened + cfg.durationMs - cfg.openAtMs - 1), false)
+  assert.equal(scene.done(opened + cfg.durationMs - cfg.openAtMs), true)
+})
+
+test('a partial swipe survives pause, ignores other fingers and resets for another box', () => {
+  const blade = Object.assign(new EventTarget(), { ownerDocument: new EventTarget(), setPointerCapture() {} })
+  const view = { getBoundingClientRect: () => ({ left: 0, width: 566 }) }
+  let paused = false
+  const cuts = []
+  const tape = bindTape(blade, view, {}, () => paused, p => cuts.push(p))
+  function drag(type, x, id = 1) {
+    blade.dispatchEvent(Object.assign(new Event('pointer'+type), {button:0, pointerId:id, clientX:x}))
+  }
+  drag('down', 90)
+  drag('move', 476, 2)
+  drag('move', 283)
+  paused = true
+  tape.cancel()
+  drag('up', 476)
+  assert.deepEqual(cuts, [.5])
+  paused = false
+  drag('down', 283)
+  drag('up', 476)
+  assert.deepEqual(cuts, [.5, 1])
+  assert.equal(blade.hidden, true)
+  tape.reset()
+  blade.hidden = false
+  blade.ownerDocument.dispatchEvent(Object.assign(new Event('keydown'), {key:'ArrowRight'}))
+  assert.equal(cuts.at(-1), .125)
+})
+
+test('each new parcel is fully inflated and the eighth cycles back to the duck', () => {
+  const game = trial(0)
+  for (let k = 0; k < parcels.length; k++) {
+    assert.equal(game.level, k)
+    for (const p of game.prizes)
+      for (const i of p.cover) if (!game.isFlat(i)) game.pop(i, 1000)
+    assert.ok(Number.isFinite(game.arrival))
+    game.sheet(game.arrival + 5000)
+    assert.equal(game.waveAt, -Infinity)
+    assert.equal(game.moves, 0)
+    assert.equal(game.progressCount, 0)
+  }
+  assert.equal(game.level, 0)
+  assert.equal(game.toy, 0)
+  assert.equal(game.found.size, 7)
+})
 
 test('the centered film maps every displayed pocket to its touch center across all eight levels', () => {
   const { x, y, w, h } = filmArea

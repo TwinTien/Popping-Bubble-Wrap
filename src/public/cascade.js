@@ -38,7 +38,8 @@ export class Cascade extends Game {
     catch { /* Keep the collection in memory. */ }
   }
   sheet(t, first = false) {
-    if (!first && Number.isFinite(this.claimAt)) this.level=(this.level+1)%parcels.length
+    const advancing = !first && Number.isFinite(this.claimAt)
+    if (advancing) this.level=(this.level+1)%parcels.length
     this.difficulty=this.level<2?0:this.level<5?1:2
     this.moves=0
     this.lastPocket=null
@@ -70,7 +71,7 @@ export class Cascade extends Game {
     this.charge = new Uint8Array(n)
     this.chargedAt = new Float64Array(n).fill(-Infinity)
     this.startAt = t
-    this.waveAt = first ? -Infinity : t
+    this.waveAt = first || advancing ? -Infinity : t
     this.claimAt = this.noteAt = this.finishAt = -Infinity
     this.rings = []
     const hard=this.difficulty===2
@@ -111,7 +112,7 @@ export class Cascade extends Game {
     }
     for(const p of this.prizes) p.spot=choose(p.cover.filter(i=>!this.isFlat(i)))
     this.save()
-    if (!first) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
+    if (!first && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
   }
   get openedCover() {
     return this.opened(this)

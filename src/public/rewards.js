@@ -171,8 +171,7 @@ export function sheetCaption(game,t){
   const score=game.moves+' lượt'
   const best='Kỷ lục '+(game.best[game.scoreKey]??'–')
   if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ '+game.total+' ô!'
-  if(game.level===7 && t>=game.arrival) return score+' • Xong màn 8! Bơm lại từ màn 1'
-  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]:'Bơm lại để chơi tiếp')
+  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]
   if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.progressCount+'/'+game.total+' ô'
   if(game.difficulty){
     const left='Còn '+game.remaining+' lượt • '

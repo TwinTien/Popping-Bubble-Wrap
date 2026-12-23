@@ -4,7 +4,7 @@ import { createRenderer } from './render.js'
 import { Cascade, toyNames } from './cascade.js'
 import { toyArt } from './toys.js'
 import { sheetCaption } from './rewards.js'
-import { playIntro, framePauseKey } from './intro.js'
+import { playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
@@ -60,6 +60,52 @@ async function boot() {
     offset = 0,
     lastStatus = ''
   const clock = () => (paused ? frozen : performance.now() - offset)
+  const stage = el('stage'), next = el('nextParcel'), blade = el('nextTape')
+  let sequence, tape, autoPaused = false
+  function enterBoard() {
+    if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    stage.classList.add('entering')
+    el('action').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
+  }
+  function leavingBoard() {
+    return !!sequence || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
+  }
+  function beginMemory(now) {
+    sequence = new ParcelSequence(cfg.dream, now)
+    controls.forEach(id => { el(id).inert = true })
+    stage.classList.remove('entering')
+    stage.classList.add('between')
+    el('action').classList.remove('next')
+    el('chest').classList.remove('earned')
+    const names = game.prizes.map(p => toyNames[p.toy]).join(' và ')
+    canvas.setAttribute('aria-label', 'Ký ức vừa mở • ' + names)
+    el('status').textContent = 'Đã mở ký ức ' + names
+    // Render just the transparent carton, without the backdrop or phone.
+    const feed = render(now)
+    stream.remember(feed, game.prizes.map(p => p.toy), art, names, game.level + 1)
+  }
+  function betweenFrames(now) {
+    if (sequence.done(now)) {
+      sequence = null
+      canvas.setAttribute('aria-label', game.cells.length + ' bóng. Nhấn giữ để bóp.')
+      controls.forEach(id => { el(id).inert = false })
+      stage.classList.remove('between')
+      enterBoard()
+      lastPaint = -Infinity
+      return false
+    }
+    stream.interlude(now, sequence)
+    if (sequence.ready(now) && next.hidden) {
+      next.hidden = false
+      next.focus({preventScroll:true})
+      sound.play('turn')
+    }
+    if (sequence.canCut(now) && blade.hidden) {
+      blade.hidden = false
+      blade.focus({preventScroll:true})
+    }
+    return true
+  }
   function updateSoundButton() {
     el('sound').classList.toggle('muted', sound.muted)
     el('sound').setAttribute('aria-label', sound.muted ? 'Bật tiếng' : 'Tắt tiếng')
@@ -91,9 +137,29 @@ async function boot() {
     paused = false
     canvas.hidden = false
     updateSoundButton()
+    if (stream) {
+      tape = bindTape(blade, canvas, sound, () => paused || !sequence, progress => {
+        sequence.slice(clock(), progress)
+        if (progress === 1) sound.play('inflate', 900)
+      })
+      next.onclick = () => {
+        const now = clock()
+        if (paused || !sequence?.next(now)) return
+        next.hidden = true
+        tape.reset()
+        sound.unlock()
+        sound.play('turn')
+        newSheet(false)
+        // Reuse this exact board when the flaps open. Do not roll a second layout.
+        stream.prepareParcel(render(now))
+        canvas.setAttribute('aria-label', 'Hộp ký ức tiếp theo')
+        el('status').textContent = 'Màn ' + (game.level + 1) + ' • Kéo dao sang phải để mở hộp'
+        betweenFrames(now)
+      }
+    }
     el('parcelMode').hidden=false
     el('parcelMode').onclick=()=>{
-      if(paused || (Number.isFinite(game.claimAt) && clock()<game.arrival)) return
+      if(paused || leavingBoard()) return
       pause()
       el('overlay').hidden=true
       el('packages').hidden=false
@@ -113,7 +179,7 @@ async function boot() {
     el('chest').hidden = false
     el('caption').hidden = false
     el('chest').onclick = () => {
-      if (Number.isFinite(game.claimAt) && clock()<game.arrival) return
+      if (leavingBoard()) return
       pause()
       el('overlay').hidden = true
       el('shelf').hidden = false
@@ -138,13 +204,14 @@ async function boot() {
   }
   function pause(help = false, capture = false) {
     if (paused || !el('outOfMoves').hidden) return
+    tape?.cancel()
     frozen = clock()
     game.cancelHolds(frozen)
     pulse(0)
     if (game.drag) game.up(frozen, game.drag.id, true)
     paused = true
     sound.ctx?.suspend().catch(() => {})
-    if (capture) {
+    if (capture || sequence) {
       el('stage').inert = true
       return
     }
@@ -165,7 +232,7 @@ async function boot() {
   }
   function start() {
     if (scene && game.exhausted && game.pending.size) return
-    if (scene && Number.isFinite(game.claimAt) && clock()<game.arrival) return
+    if (leavingBoard()) return
     sound.unlock()
     if (scene) newSheet(false)
     else game.start(clock())
@@ -195,6 +262,16 @@ async function boot() {
     if (!sound.muted) sound.play('turn')
   }
   document.addEventListener('visibilitychange', () => {
+    if (sequence) {
+      if (document.hidden && !paused) {
+        autoPaused = true
+        pause(false, true)
+      } else if (!document.hidden && autoPaused) {
+        autoPaused = false
+        resume()
+      }
+      return
+    }
     if (document.hidden) {
       if (game.mode === 'ready') game.cancelHolds(clock())
       else if (game.mode !== 'won') pause()
@@ -213,31 +290,38 @@ async function boot() {
     return [((e.clientX - box.left) * 941) / box.width, ((e.clientY - box.top) * 1672) / box.height]
   }
   canvas.onpointerdown = (e) => {
-    if (paused || e.button !== 0) return
+    if (paused || sequence || e.button !== 0) return
     e.preventDefault()
     if (sound.ctx?.state === 'suspended') sound.unlock()
     canvas.setPointerCapture(e.pointerId)
     game.down(clock(), ...point(e), e.pointerId)
   }
   canvas.onpointermove = (e) => {
-    if (!paused) game.move(clock(), ...point(e), e.pointerId)
+    if (!paused && !sequence) game.move(clock(), ...point(e), e.pointerId)
   }
   canvas.onpointerup = (e) => {
-    if (paused) return
+    if (paused || sequence) return
     const t = clock()
     game.move(t, ...point(e), e.pointerId)
     game.up(t, e.pointerId)
   }
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
-    if (!paused) game.up(clock(), e.pointerId, true)
+    if (!paused && !sequence) game.up(clock(), e.pointerId, true)
   }
   let lastPaint = -Infinity
   function frame() {
     if (!paused && el('outOfMoves').hidden) {
       const t = clock()
-      game.update(t)
+      if (!sequence) {
+        game.update(t)
+        if (stream && t >= game.arrival + 180) beginMemory(t)
+      }
+      if (sequence && betweenFrames(t)) {
+        requestAnimationFrame(frame)
+        return
+      }
       if (scene) {
-        const caption = sheetCaption(game,t)
+        const caption = !stream && t >= game.arrival ? 'Bơm lại để chơi tiếp' : sheetCaption(game,t)
         if (el('caption').textContent !== caption) el('caption').textContent = caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level)
         el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
@@ -247,7 +331,7 @@ async function boot() {
           el('outOfMoves').hidden=false
           el('retrySheet').focus()
         }
-        el('action').classList.toggle('next', t>=game.arrival)
+        el('action').classList.toggle('next', !stream && t>=game.arrival)
         el('chest').classList.toggle('earned', t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
@@ -291,11 +375,7 @@ async function boot() {
   el('intro')?.remove()
   el('loading').hidden = true
   frame()
-  if (scene && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const stage = el('stage')
-    stage.classList.add('entering')
-    el('action').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
-  }
+  enterBoard()
 }
 boot().catch((err) => {
   console.error(err)

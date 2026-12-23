@@ -1,12 +1,13 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { introImages, introMusic } from '../public/intro.js'
+import { introImages, introFoley } from '../public/intro.js'
+import { backgroundMusic } from '../public/audio.js'
 const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
 const modeAssets = packed.config.freePlay
-  ? ['board.webp', ...introImages, introMusic]
+  ? ['board.webp', ...introImages, introFoley, backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
 for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
   const ext = name.split('.').pop()

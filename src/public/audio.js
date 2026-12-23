@@ -19,6 +19,8 @@ export function createHaptics(cfg, vibrate) {
   }
 }
 
+export const backgroundMusic = 'intro/lullaby-loop.mp3'
+
 export class Sound {
   constructor(cfg) {
     this.cfg = cfg
@@ -35,13 +37,33 @@ export class Sound {
     this.out.gain.value = this.cfg.volume
     this.out.connect(ctx.destination)
     this.prepareFilm()
-    if (this.cfg.freePlay) return
+    if (this.cfg.freePlay) {
+      const response = await fetch(asset(backgroundMusic))
+      if (!response.ok) throw new Error('Music HTTP ' + response.status)
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+      this.startMusic(buffer)
+      return
+    }
     await Promise.all(
       ['blue', 'red', 'red2'].map(async (name) => {
         const raw = await (await fetch(asset(name + '.wav'))).arrayBuffer()
         this.clips[name] = await ctx.decodeAudioData(raw)
       }),
     )
+  }
+  // One looping source for the session. The master gain handles mute, and
+  // suspending the shared audio context preserves the playhead on Space.
+  startMusic(buffer) {
+    if (this.music) return
+    const ctx = this.ctx
+    const track = ctx.createBufferSource(), level = ctx.createGain()
+    track.buffer = buffer
+    track.loop = true
+    level.gain.setValueAtTime(0, ctx.currentTime)
+    level.gain.linearRampToValueAtTime(this.cfg.musicVolume, ctx.currentTime + .25)
+    track.connect(level).connect(this.out)
+    track.start()
+    this.music = track
   }
   prepareFilm() {
     const ctx = this.ctx

@@ -29,6 +29,8 @@ body {
   width: min(100%, calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.5628));
   width: min(100%, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.5628));
   overflow: hidden;
+  /* Outgoing controls must never scroll the stage when Next receives focus. */
+  overflow: clip;
   box-shadow: 0 15px 85px #040618a6;
 }
 canvas {
@@ -238,15 +240,16 @@ body:has(#intro:not([hidden]))::before {
 #speaker { inset: 1.6% 2.6% 91.8% 85%; }
 #intro.playing canvas { cursor: default; }
 #intro #record { left: 65.3%; top: 12.5%; width: 16.67%; height: 9.375%; }
-#intro #cutTape {
+.blade {
   left: 4%; top: 50%; width: 92%; height: 25%;
   cursor: grab; touch-action: none; border-radius: 2cqw;
+  background: transparent; border: 0; box-shadow: none;
 }
-#intro #cutTape:hover, #intro #cutTape:active { box-shadow: none; background: transparent; transform: none; }
-#intro #cutTape:active { cursor: grabbing; }
+#intro .blade:hover, .blade:active { box-shadow: none; background: transparent; transform: none; }
+.blade:active { cursor: grabbing; }
 .boc { background: radial-gradient(circle at 50% 51%, #9be3b7, #7cd0b2 32%, #43abaf 63%, #2a8ca4 94%); }
 .boc:has(#intro:not([hidden])) { background:#071f30; }
-.boc #action, .boc #pause, .boc .small {
+.boc #action, .boc #nextParcel, .boc #pause, .boc .small {
   display:flex;
   color:#fff6d0;
   background:linear-gradient(#ffdc85, #efa745 48%, #dc822d 52%, #b75521);
@@ -259,6 +262,15 @@ body:has(#intro:not([hidden]))::before {
   paint-order:stroke fill;
 }
 .boc #action::before { display:none; }
+#nextParcel {
+  left:26%; width:48%; height:8.4%; bottom:8.4%;
+  font-size:7cqw; gap:3cqw;
+}
+#nextParcel svg {width:5.5cqw; height:5.5cqw; fill:none; stroke:#fff7cf; stroke-width:4; stroke-linecap:round; stroke-linejoin:round}
+.boc.between canvas { cursor: default; }
+.boc.between :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
+  pointer-events:none; opacity:0;
+}
 .boc #pause, .boc .small {
   width:12.9%;
   height:auto;
@@ -309,8 +321,15 @@ body:has(#intro:not([hidden]))::before {
   .boc.entering :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
     animation:enter-board .5s cubic-bezier(.18,.8,.25,1) backwards;
   }
-  .boc.entering :is(#pause,#chest) { --entry:-36cqw; }
-  .boc.entering #parcelMode { --entry:-54cqw; }
+  .boc :is(#pause,#chest) { --entry:-36cqw; }
+  .boc #parcelMode { --entry:-54cqw; }
+  .boc.between :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
+    animation:leave-board .42s ease-in both;
+  }
+  .boc.between #parcelMode { --entry:-8cqw; }
+  .boc #nextParcel { animation:enter-board .4s cubic-bezier(.18,.8,.25,1) backwards; }
+  .boc.between[inert] button, .boc.between[inert] #caption { animation-play-state:paused; }
+  @keyframes leave-board {from {translate:0 0;opacity:1}to {translate:0 var(--entry,42cqw);opacity:0}}
   .boc.entering :is(#action,#sound,#help) { animation-delay:.055s; }
   .boc.entering[inert] button, .boc.entering[inert] #caption {animation-play-state:paused;}
   @keyframes enter-board {from {translate:0 var(--entry,42cqw);}to {translate:0 0;}}

@@ -1,6 +1,6 @@
 // The animated stream and phone continue on the gameplay canvas.
 export function createIntroArt(master, board, images, cfg, firstFeed) {
-  let [desk, nod, sleeping, menu, mist, parcelArt] = images
+  let [desk, nod, sleeping, menu, mist, parcelArt, childhoodDuck] = images
   let idle = 0, muted = false
   const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
     TAU = PI * 2
@@ -980,8 +980,9 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     new Path2D('M79 295 H488 L477 364 H89 Z'),
     new Path2D('M90 785 L476 785 L505 864 L63 864 Z'),
   ]
+  let sheetImage = board
   function playingBox() {
-    pic(board, 0, 71, 566, 1006)
+    pic(sheetImage, 0, 71, 566, 1006)
   }
   function flap(i, amount) {
     const vertical = i < 2
@@ -1110,16 +1111,15 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     rect(-42, -76, 146, 146, null, '#88d6df', 2, 18)
   }
   // Keep the camera in the upper part of the scene as the package opens.
-  function phone(recorded, feed = firstFeed) {
-    const enter = go(phoneAt, recordAt), dock = go(12.95, 14.6)
-    const panes = feed ? go(14.04, 14.66) : 0
+  function phone(recorded, feed = firstFeed, docked = false, panes = feed ? go(14.04, 14.66) : 0) {
+    const enter = docked ? 1 : go(phoneAt, recordAt), dock = docked ? 1 : go(12.95, 14.6)
     if (panes < 1) {
       const k = master.width / 720
       preview.getContext('2d').drawImage(master, 0, (430 - 90 * dock) * k,
         master.width, 600 * k, 0, 0, preview.width, preview.height)
     }
     // Sweep above the lid and settle before the REC hit target is enabled.
-    const fly = 1 - enter, settle = bump(t, phoneAt + 0.46, recordAt - 0.24, recordAt - 0.24, recordAt)
+    const fly = 1 - enter, settle = docked ? 0 : bump(t, phoneAt + 0.46, recordAt - 0.24, recordAt - 0.24, recordAt)
     const x = 360 + fly * fly * 710 - settle * 5
     const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 75
     const angle = 0.41 * fly - 0.048 * sin(PI * enter) - settle * 0.016
@@ -1142,7 +1142,7 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       dot(-216, -45, 8, '#071c2b', '#46647b', 1.4)
       dot(-217, -47, 3, '#84bdcb')
       rect(-219, -29, 6, 55, '#526271', null, 0, 3)
-      const lock = bump(t, recordAt - 0.43, recordAt - 0.19, recordAt - 0.17, recordAt + 0.03)
+      const lock = docked ? 0 : bump(t, recordAt - 0.43, recordAt - 0.19, recordAt - 0.17, recordAt + 0.03)
       const bracket = lock > 0.5 ? '#ffda77' : '#fff9dc'
       if (panes < 0.5) for (const h of [-1, 1]) for (const v of [-1, 1]) {
         const X = -47 + h * (125 - 16 * lock), Y = -3 + v * (78 - 10 * lock)
@@ -1551,11 +1551,11 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       }
     })
   }
-  function dream(recorded, cut, view) {
+  function dream(recorded, cut, view, docked = false) {
     const d = parcelDistance(t), turn = go(turnAt, phoneAt)
     const settle = bump(t, arrival - 0.15, arrival + 0.13, arrival + 0.13, turnAt + 0.06)
     const attention = go(6.2, arrival)
-    for (let i = 3; i >= 1; i--) {
+    for (let i = docked ? 0 : 3; i >= 1; i--) {
       const behind = d - 422 * i
       const depth = sat((behind - 300) / 1220)
       alpha((0.63 - 0.32 * attention) * smooth(depth * 3) * (1 - turn), () => {
@@ -1593,10 +1593,10 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
         stickerLight(232, 606, bump(t, 7.87, arrival + 0.08, arrival + 0.14, turnAt))
       })
     }))
-    alpha(1 - focus, () => driftFog(true))
-    if (t < phoneAt) return
+    if (!docked) alpha(1 - focus, () => driftFog(true))
+    if (t < phoneAt && !docked) return
     if (recorded !== null) cutScene(cut)
-    phone(recorded)
+    phone(recorded, firstFeed, docked)
     if (recorded === null) alpha(go(recordAt - 0.29, recordAt), () => hint('Chạm REC để ghi lại ký ức'))
     else alpha(go(recordAt, cutAt) * (1 - go(openAt, openAt + 0.19)), () =>
       hint('Kéo dao sang phải để mở hộp'))
@@ -1721,6 +1721,130 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       stickerLight(165, 1222, bump(t, 1.54, 2.06, 2.12, 2.76))
     })
   }
+  // Paint a souvenir with the actual unlocked toy(s). The low-resolution
+  // print and the finished picture always have the same composition.
+  function makePrint(ids, art, title, level) {
+    const water = ids.includes(0), dusk = ids.includes(6) || ids.includes(4)
+    const photo = still(552, 570, () => {
+      rect(0, 0, 552, 570, lin(0, 0, 400, 570, '#fffef4', '#fff6de', '#f5dfb6'), '#78492d', 4, 13)
+      save(() => {
+        const crop = new Path2D()
+        crop.roundRect(20, 20, 512, 450, 6)
+        g.clip(crop)
+        if (level === 1 && childhoodDuck) {
+          const scale = max(512 / childhoodDuck.width, 450 / childhoodDuck.height)
+          const w = childhoodDuck.width * scale, h = childhoodDuck.height * scale
+          pic(childhoodDuck, 276 - w/2, 245 - h/2, w, h)
+          rect(21, 21, 510, 448, null, '#6e381d66', 4, 5)
+          return
+        }
+        const sky = dusk ? ['#423e86','#ae75a0','#ffbf8a'] : ['#4ba5da','#9be3e6','#fff1bc']
+        rect(20, 20, 512, 320, lin(0, 20, 0, 315, ...sky))
+        halo(411, 132, 147, '#ffe798', 0.85)
+        dot(411, 132, 54, '#fff4c6')
+        dot(405, 126, 50, '#fffbe2')
+        for (const [x,y,s] of [[66,118,1.2],[446,163,.84],[261,69,.49]]) {
+          at(x, y, 0, s, () => {
+            paint('M-90 16 Q-96 -7 -60 -4 C-61 -51 -6 -56 9 -24 C28 -46 60 -25 58 -7 Q91 -13 91 16 Z', '#fffce1ce')
+            line(-36, 24, 94, 24, '#fff9db99', 5)
+          })
+        }
+        if (dusk) for (let i = 0; i < 54; i++)
+          dot(28 + i * 137 % 492, 27 + i * 73 % 204, 1 + i % 3 * .65, '#fff6cb')
+        paint('M12 260Q80 176 163 225T327 234Q447 169 542 229V350H12Z', dusk ? '#90628a' : '#6db4ab')
+        paint('M11 239 Q120 202 222 275L350 264Q440 237 540 196V342H11Z', dusk ? '#644e82' : '#3b9688')
+        if (water) {
+          // Red-striped lighthouse on the far shore.
+          at(90, 245, .02, .85, () => {
+            paint('M-22 0L-12 -88H12L22 0Z', '#fff1c7', '#7f5742', 2)
+            paint('M-18 -24L-16 -43H16L18 -24ZM-15 -62L-13 -78H13L15 -62Z', '#e56944')
+            rect(-13, -110, 26, 22, '#ffe192', '#714644', 3)
+            paint('M-21 -109L0 -128L21 -109ZM-22 -89H22V-83H-22Z', '#c54937', '#784131', 2)
+            rect(-6, -15, 12, 15, '#6e5653', null, 0, 5)
+          })
+          paint('M0 252Q61 221 113 244T220 269H0Z', '#277b76')
+        }
+        const ground = water ? ['#69dcca','#2899b8','#235987'] :
+          dusk ? ['#91688e','#644f7f','#353c6f'] : ['#d2de77','#83b75b','#31836a']
+        rect(20, 265, 512, 211, lin(0, 265, 0, 472, ...ground))
+        for (let i = 0; i < 79; i++) {
+          const x = 23 + (i * 139) % 504, y = 269 + i * 31 % 198
+          if (water) line(x, y, x + 7 + i%6*5, y, i%3 ? '#b9fff184' : '#fff5bda6', 2+i%3)
+          else {
+            line(x, y, x+4, y-8, '#25494d38', 3)
+            if (i % 3 === 0) dot(x+4, y-8, 2+i%5, i%2 ? '#fffad5' : '#f8b756')
+          }
+        }
+        if (water) {
+          at(443, 298, -.11, .8, () => {
+            oval(0, 10, 62, 7, '#21558466')
+            paint('M-55 -12H55L34 10H-29Z', '#e96c3f', '#b95234', 3)
+            paint('M-41 -19L-6 -94V-19Z', '#fff1cf', '#e2a563', 2)
+            paint('M1 -76L42 -19H1Z', '#ffcc60', '#c47738', 2)
+            line(-3, -99, -3, -12, '#75482e', 3)
+            paint('M-3 -99L-32 -91L-3 -83Z','#ef5135')
+          })
+        }
+        for (let i = 0; i < ids.length; i++) {
+          const pair = ids.length === 2
+          const x = pair ? 160 + i*230 : 264, y = pair ? 280 - i*28 : 253
+          const size = pair ? 244 : 325
+          oval(x, y+size*.39, size*.43, 22, '#14305150')
+          at(x, y, i ? .07 : -.08, 1, () => pic(art[ids[i]], -size/2, -size/2, size, size))
+          if (water && ids[i] === 0) {
+            const base = y + size*.39
+            oval(x, base, size*.45, 21, null, '#e0fff8b5', 4)
+            paint('M'+(x-133)+' '+base+'q38 -25 73 -10t84 7t99 3q-70 27 -152 16Z', '#93edeb9e')
+          }
+        }
+        for (const [x,y,r] of [[75,362,22],[125,415,13],[466,394,30],[487,320,10],[163,102,13]]) {
+          dot(x,y,r,'#ebfff824','#f6fff9ac',2)
+          oval(x-r*.32,y-r*.5,r*.35,r*.14,'#fff',null,0,-.62)
+        }
+        // A string of paper flags crosses the upper corner.
+        paint('M10 40Q125 116 301 0',null,'#815738',3)
+        for (let i=0;i<6;i++) {
+          const x=41+41*i
+          at(x, 67 - (x-99)**2*.0022, (99-x)*.004, 1, () =>
+            paint('M-16 0H16L-1 40Z', ['#f66645','#ffcc4c','#32aca8'][i%3], '#fff0c9', 2))
+        }
+        rect(21, 21, 510, 448, null, '#6e381d66', 4, 5)
+      })
+      caption(title, 268, 515, ids.length > 1 ? 30 : 42, '#603921')
+      at(493, 516, .18, 1, () =>
+        paint('M0 17C-45 -14 -13 -31 0 -12C16 -31 44 -11 0 17Z', '#ef7150', '#9f412e', 2))
+      caption(String(level).padStart(2,'0'), 59, 516, 28, '#a77148')
+    }, 1.65)
+    const haze = still(552, 570, () => {
+      g.filter = 'blur(2px)'
+      pic(photo, 0, 0, 552, 570)
+    }, .17)
+    return { photo, haze }
+  }
+  function showPrint(print, reveal, away, stillFrame) {
+    if (reveal <= 0 || away >= 1) return
+    const drift = stillFrame ? 0 : 5*sin(idle*1.7)
+    const lift = stillFrame ? 0 : 64*(1-reveal) - 174*away
+    alpha(reveal*(1-away), () => {
+      halo(360, 620, 504, '#ffedab', .81)
+      at(360-(stillFrame ? 0 : 257*away), 638+lift+drift, -.056+.14*away,
+        stillFrame ? 1 : (.6+.4*reveal)*(1-.77*away), () => {
+          g.translate(-276,-285)
+          for (let i=1;i<=6;i++) rect(-i*2, 11-i, 552+i*4, 570+i*4, '#06445019', null, 0, 12+3*i)
+          alpha(1-reveal, () => pic(print.haze,0,0,552,570))
+          alpha(smooth((reveal-.25)/.75), () => pic(print.photo,0,0,552,570))
+          at(275, 1, -.047, 1, () => {
+            rect(-86,-22,172,48,'#ffdda4dd','#a8754666',2,3)
+            for(let i=-75;i<80;i+=22) line(i, -21, i+12, 25, '#fff8d05c', 7)
+          })
+        })
+      for (let i=0;i<12;i++) {
+        const a = i*2.4, h = stillFrame ? .5 : .5+.5*sin(idle*3+i)
+        at(360+cos(a)*320,638+sin(a)*371,0,h*(i%2 ? .56 : 1),() =>
+          paint('M0 -22Q3 -2 15 0Q3 2 0 22Q-3 2 -15 0Q-3 -2 0 -22','#fff8c8'))
+      }
+    })
+  }
   // One textured surface behind the road dissolve, the unboxing and the live board.
   const memoryBackdrop = still(720, 1280, () => {
     rect(0, 0, 720, 1280, rad(360, 650, 685, ...cfg.memoryColors))
@@ -1744,25 +1868,74 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     const backdrop = createCanvas(720, 1280)
     const bg = backdrop.getContext('2d')
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let lastBackground = -Infinity
+    let lastBackground = -Infinity, lastGlow = 0, print
+    function snapshot(feed) {
+      // The board is also our destination after the intro. Cache only the
+      // transparent carton to avoid sampling previously painted frames.
+      if (sheetImage === board) sheetImage = createCanvas(board.width, board.height)
+      const layer = sheetImage.getContext('2d')
+      layer.clearRect(0, 0, board.width, board.height)
+      layer.drawImage(board, 0, 0)
+      firstFeed = feed
+    }
+    function stage(fn) {
+      save(() => {
+        g.scale(board.width / 720, board.height / 1280)
+        g.lineCap = g.lineJoin = 'round'
+        fn()
+      })
+    }
+    function background(ms, glow = 0) {
+      t = cfg.durationMs / 1000
+      idle = start + ms / 1000
+      if (lastBackground === -Infinity || lastGlow !== glow || (!reduced.matches && ms - lastBackground >= 32)) {
+        const output = g
+        g = bg
+        pic(memoryBackdrop, 0, 0, 720, 1280)
+        streamLight(overhead)
+        alpha(glow * .76, () => {
+          g.globalCompositeOperation = 'lighter'
+          pic(lightLayer, 0, 0, 720, 1280)
+        })
+        g = output
+        lastGlow = glow
+        lastBackground = ms
+      }
+      pic(backdrop, 0, 0, board.width, board.height)
+    }
     return {
-      background(ms) {
-        idle = start + ms / 1000
-        if (lastBackground === -Infinity || (!reduced.matches && ms - lastBackground >= 32)) {
-          const output = g
-          g = bg
-          pic(memoryBackdrop, 0, 0, 720, 1280)
-          streamLight(overhead)
-          g = output
-          lastBackground = ms
-        }
-        pic(backdrop, 0, 0, board.width, board.height)
-      },
+      background,
       monitor(feed) {
-        save(() => {
-          g.scale(board.width / 720, board.height / 1280)
-          g.lineCap = g.lineJoin = 'round'
-          phone(idle - recordedAt, feed)
+        stage(() => phone(idle - recordedAt, feed))
+      },
+      remember(feed, ids, art, title, level) {
+        snapshot(feed)
+        print = makePrint(ids, art, title, level)
+      },
+      prepareParcel: snapshot,
+      interlude(ms, sequence) {
+        const age = sequence.age(ms), quiet = reduced.matches
+        const leaving = sequence.phase === 'memory', opening = sequence.phase === 'opening'
+        const away = leaving ? 0 : opening ? 1 : smooth(age/680)
+        const glow = leaving ? smooth((age-340)/1040) : 1-away
+        background(ms, glow)
+        stage(() => {
+          if (leaving) {
+            const slide = smooth((age-180)/1280)
+            showPrint(print, smooth((age-790)/(cfg.memoryReadyMs-790)), 0, quiet)
+            if (slide < 1) alpha(quiet ? 1-slide : 1, () => {
+              const swing = quiet ? 0 : sin(PI*slide)
+              at(360-85*swing,640+(quiet ? 0 : 1070*slide),-.13*swing,1-(quiet ? 0 : .23*slide),
+                () => pic(sheetImage,-360,-640,720,1280))
+            })
+            phone(idle-recordedAt, firstFeed, true, 1-smooth(age/450))
+            return
+          }
+          showPrint(print, 1, away, quiet)
+          if (away === 1) print = null
+          // Reuse the original bends, lid, blade and flaps without replaying Sleep or REC.
+          t = opening ? openAt+age/1000 : mix(4.84,cutAt,sat(age/cfg.nextParcelMs))
+          dream(idle-recordedAt, sequence.cut, overhead, true)
         })
       },
     }
