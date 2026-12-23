@@ -4,9 +4,10 @@ import { createRenderer } from './render.js'
 import { Cascade, toyNames } from './cascade.js'
 import { toyArt } from './toys.js'
 import { sheetCaption } from './rewards.js'
+import { playIntro } from './intro.js'
 
 const el = (id) => document.getElementById(id)
-const canvas = document.querySelector('canvas')
+const canvas = el('board')
 const asset = (name) => window.packed?.assets[name] || 'assets/' + name
 async function loadImage(name) {
   const img = new Image()
@@ -17,13 +18,14 @@ async function loadImage(name) {
 async function boot() {
   const cfg = window.packed?.config || (await (await fetch('tuning.json')).json())
   if (cfg.freePlay) {
-    document.title = 'Bóc Bóc! • Thùng đồ chơi'
     el('stage').classList.add('boc')
-    el('stage').setAttribute('aria-label', document.title)
-    canvas.setAttribute('aria-label', '30 bóng bạc. Nhấn giữ ô bất kỳ để bóp, miết ô đã vỡ để nghe tiếng nhựa.')
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
     el('reset').textContent = 'Bơm lại'
+  } else {
+    document.title = 'Bóc Bóc! • Mở hộp cùng Vịt'
+    el('stage').setAttribute('aria-label', document.title)
+    canvas.setAttribute('aria-label', 'Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ.')
   }
   const sound = new Sound(cfg)
   const [parcel, duck, domes, wrap, scene] = await Promise.all([
@@ -52,10 +54,15 @@ async function boot() {
   }, storage, reload)
   const art = scene ? await toyArt() : []
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
-  const movie = el('unbox')
-  const delivery = el('delivery')
-  const controls = ['pause', 'sound', 'help', 'action']
-  if (scene) controls.push('chest', 'caption')
+  let paused = false,
+    frozen = 0,
+    offset = 0,
+    lastStatus = ''
+  const clock = () => (paused ? frozen : performance.now() - offset)
+  function updateSoundButton() {
+    el('sound').classList.toggle('muted', sound.muted)
+    el('sound').setAttribute('aria-label', sound.muted ? 'Bật tiếng' : 'Tắt tiếng')
+  }
   function newSheet(first) {
     game.sheet(clock(), first)
     canvas.dataset.level = game.level
@@ -63,39 +70,23 @@ async function boot() {
     el('chest').textContent = game.chestLabel(clock())
     lastStatus = ''
   }
-  function showCover() {
-    movie.pause()
-    movie.currentTime = 0
-    delivery.hidden = false
-    el('skip').hidden = true
-    el('receive').hidden = false
-    controls.forEach(id => { el(id).hidden = true })
-  }
-  function playBoard() {
-    if (delivery.hidden) return
-    movie.pause()
-    newSheet(true)
-    render(clock())
-    delivery.hidden = true
-    controls.forEach(id => { el(id).hidden = false })
-  }
   if (scene) {
-    movie.poster = asset('cover.webp')
-    movie.src = asset('intro.mp4')
-    movie.onended = playBoard
-    movie.ontimeupdate = () => {
-      if (!delivery.hidden && el('receive').hidden) el('skip').hidden = movie.currentTime > 9.3
+    // Render one real sheet for the opening flaps. Start its clock and input only after the dream.
+    paused = true
+    newSheet(true)
+    render(frozen)
+    canvas.hidden = true
+    try {
+      await playIntro(canvas, sound, cfg.dream, loadImage, asset)
+    } catch (err) {
+      console.warn('Intro unavailable, continuing to the board', err)
     }
-    el('skip').onclick = playBoard
-    el('receive').onclick = () => {
-      sound.unlock()
-      el('receive').hidden = true
-      el('skip').hidden = false
-      movie.muted = sound.muted
-      movie.play().catch(playBoard)
-    }
-    el('replay').hidden = false
-    el('replay').onclick = () => { resume(); showCover() }
+    offset = performance.now()
+    paused = false
+    canvas.hidden = false
+    updateSoundButton()
+    el('chest').hidden = false
+    el('caption').hidden = false
     el('chest').onclick = () => {
       pause()
       el('overlay').hidden = true
@@ -119,13 +110,8 @@ async function boot() {
     }
     el('back').onclick = resume
   }
-  let paused = false,
-    frozen = 0,
-    offset = 0,
-    lastStatus = ''
-  const clock = () => (paused ? frozen : performance.now() - offset)
   function pause(help = false) {
-    if (paused || !delivery.hidden) return
+    if (paused) return
     frozen = clock()
     game.cancelHolds(frozen)
     pulse(0)
@@ -167,8 +153,7 @@ async function boot() {
     sound.unlock()
     sound.mute()
     if (sound.muted) pulse(0)
-    el('sound').classList.toggle('muted', sound.muted)
-    el('sound').setAttribute('aria-label', sound.muted ? 'Bật tiếng' : 'Tắt tiếng')
+    updateSoundButton()
     if (!sound.muted) sound.play('turn')
   }
   document.addEventListener('visibilitychange', () => {
@@ -207,7 +192,7 @@ async function boot() {
   }
   let lastPaint = -Infinity
   function frame() {
-    if (!paused && delivery.hidden) {
+    if (!paused) {
       const t = clock()
       game.update(t)
       if (scene) {
@@ -255,7 +240,7 @@ async function boot() {
     requestAnimationFrame(frame)
   }
   for (const id of ['pause', 'sound', 'help']) el(id).hidden = false
-  if (scene) showCover()
+  el('intro')?.remove()
   el('loading').hidden = true
   frame()
 }

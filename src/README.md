@@ -12,7 +12,9 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 ## Play and tune
 
-Free play is enabled by default. Select **Nhận hàng** to play the 12-second V8 unboxing or **Bỏ qua** to skip it. Use **Nhận hàng lại** in the pause menu to replay. The cover and board use the first and last frames of the video. Press the amber bubble to pop nearby pockets or search its neighbors for a hidden full-sheet trigger. Tap the hanging gift to browse the saved collection. **Bơm lại** advances a finished sheet through 30, 42 and 56 pockets or refills an unfinished sheet. See [design and playtest notes](../Docs/BOC-BOC-BONG-MAU.md).
+Free play starts at the V4 night desk. Tap the scene for room audio. **Sleep** plays the 15.6-second dream and opens the parcel onto the real board. The speaker setting carries into play. The animation draws the first frame of the current sheet. Its clock and input start when the dream ends. Missing intro art falls back to the board. Missing music leaves the animation playable. Timing lives in `public/tuning.json` under `dream`.
+
+Press the amber bubble to pop nearby pockets or search its neighbors for a hidden full-sheet trigger. Tap the hanging gift to browse the saved collection. **Bơm lại** advances a finished sheet through 30, 42 and 56 pockets or refills an unfinished sheet without replaying the dream. See [design and playtest notes](../Docs/BOC-BOC-BONG-MAU.md).
 
 To restore memory mode, set `freePlay` to `false` in `public/tuning.json` and rebuild the offline file. Press Play, watch five colored cells appear in sequence, then pop them in order. A wrong pop spills water and repeats the layout. Swipe up from the lower edge after five hits.
 
@@ -32,12 +34,14 @@ Each held cell has its own synthesized stretch sound. `stretchGain` controls the
 
 Successful pops within `combo.windowMs` (700 ms) of each other build a chain. Pitch and gain rise for the first six pops. The close-up shows the chain count on silver pops. Teal gets two expanding rings and a rising note. Pink gets radial sparks and a two-note accent. All chain effects are cosmetic. Neither neighbors nor the roller advance the memory sequence.
 
-`motion` tunes the short box kick, elastic recoil, neighboring displacement and diagonal inflation wave. The 806 ms wave runs during the existing intro on start, retry and review. Touching a silver pocket takes priority over the wave. Reduced motion skips the wave, box movement, elastic recoil and neighbor motion.
+`motion` tunes the short box kick, elastic recoil, neighboring displacement and diagonal inflation wave. In memory mode the 806 ms wave runs during the preview on start, retry and review. Touching a silver pocket takes priority over the wave. Reduced motion skips the wave, box movement, elastic recoil and neighbor motion.
 
 ## Asset provenance and use
 
 Internal concept test under the project's approved preview. Keep release clearance separate.
 
+- `public/assets/intro/` contains unchanged V4 assets from `baodevtoolbox/output/intro-debug/assets/`. Bao supplied `closed-ref.png` for project use. The remaining paintings are project ImageGen artwork subject to OpenAI terms. See [original sources](../baodevtoolbox/output/intro-debug/SOURCES.txt), [poses and references](../baodevtoolbox/output/intro-debug/SOURCES-v2.txt) and [night skyline](../baodevtoolbox/output/intro-debug/SOURCES-v3.txt). The procedural animation, room tone and score (`score.cjs` rendered to `lullaby.mp3`) originate in the project. The game runs independently of the debug folder.
+- `board.webp` is the final frame of the project's V8 unboxing video. The free-play build uses this still as its background.
 - `parcel.png` and `duck.png` are unchanged copies of the project's OpenAI ImageGen preview art from `baodevtoolbox/output/unboxing-gameplay-v1.png` and `unboxing-animatic/duck.png`, based on Bao's reference. OpenAI terms apply. Verify underlying reference rights before public release.
 - `blue.wav`, `red.wav`, `red2.wav` are local Windows Zira voice renders from the same project preview, under Windows terms for internal evaluation. Replace or clear voice usage before distribution. No voice engine or font is bundled.
 - `wrap.png` is the unchanged 992 × 1586 reference supplied by Bao for this demo. Use is limited to project evaluation pending release clearance. The cover omits one plain row to fit 5 × 6. Play uses the intact and flattened regions as sprites. The center of each cyan or rose target masks the sample digit, so the live number can disappear without losing the color. The sample HUD is not drawn.

@@ -1,5 +1,9 @@
 {
   "freePlay": true,
+  "dream": {
+    "durationMs": 15600,
+    "roomFadeMs": 300
+  },
   "colors": ["blue", "red", "blue", "red", "red"],
   "introMs": 1100,
   "previewMs": 1050,

@@ -1,17 +1,21 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { introImages, introMusic } from '../public/intro.js'
 const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
-for (const name of ['parcel.png', 'duck.png', 'domes.webp', 'wrap.png', 'blue.wav', 'red.wav', 'red2.wav', 'intro.mp4', 'cover.webp', 'board.webp']) {
+const modeAssets = packed.config.freePlay
+  ? ['board.webp', ...introImages, introMusic]
+  : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
+for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
   const ext = name.split('.').pop()
-  const mime = ext === 'mp4' ? 'video/mp4' : ext === 'wav' ? 'audio/wav' : 'image/' + ext
+  const mime = ext === 'mp3' ? 'audio/mpeg' : ext === 'wav' ? 'audio/wav' : 'image/' + ext
   packed.assets[name] =
     'data:' + mime + ';base64,' + readFileSync(new URL('assets/' + name, root)).toString('base64')
 }
 // Bundle relative ES modules in dependency order for file:// play.
-const js = ['game', 'cascade', 'toys', 'pockets', 'rewards', 'audio', 'membrane', 'render', 'main']
+const js = ['game', 'cascade', 'toys', 'pockets', 'rewards', 'audio', 'membrane', 'render', 'intro-art', 'intro', 'main']
   .map((name) =>
     read(name + '.js')
       .replace(/^import .* from ['"].*['"];?\s*$/gm, '')

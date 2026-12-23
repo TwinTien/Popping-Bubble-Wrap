@@ -38,6 +38,7 @@ canvas {
   cursor: pointer;
 }
 #loading,
+#settings,
 #overlay {
   position: absolute;
   inset: 0;
@@ -192,16 +193,25 @@ article button {
 }
 
 body:has(.boc) { background: radial-gradient(ellipse at center, #268e91, #093543); }
-#delivery, #unbox { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
-#delivery { background:#197e90; }
-#unbox { pointer-events:none; }
-.boc #action, .boc #pause, .boc .small, #receive {
+body:has(#intro:not([hidden])) { background: radial-gradient(ellipse at 36% 38%, #1c3553, #080f1b); }
+#intro { position: absolute; inset: 0; background: #0d1d30; }
+#intro > button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+#intro > button:hover { box-shadow: inset 0 0 3cqw #fff6, 0 0 3cqw #ffbe4d55; }
+#intro > button:active { background: #71390529; }
+#sleep { inset: 88.4% 21% 1.6%; }
+#gear { inset: 1.6% 85% 91.8% 2.6%; }
+#speaker { inset: 1.6% 2.6% 91.8% 85%; }
+#intro.playing canvas { cursor: default; }
+.boc #action, .boc #pause, .boc .small {
   background:transparent; border:0; box-shadow:none; text-shadow:none; color:transparent;
   border-radius:10cqw;
 }
 .boc #action::before, .boc #sound svg { display:none; }
-#receive { left:16%; top:82%; width:68%; height:12%; }
-#skip { bottom:2%; right:4%; font-size:3.7cqw; padding:2cqw 4cqw; background:#fff3cc; color:#652e0b; text-shadow:none; }
 .boc #pause { left:64.65%; top:1.8%; width:14.5%; height:8%; }
 .boc #sound, .boc #help { bottom:1.3%; width:14.5%; }
 .boc #sound { left:8.6%; }

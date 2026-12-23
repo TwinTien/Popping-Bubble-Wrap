@@ -4,14 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#105563">
-  <title>Bóc Bóc! • Mở hộp cùng Vịt</title>
+  <title>Bóc Bóc! • Thùng đồ chơi</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="game.css">
 </head>
 <body>
-<main id="stage" aria-label="Bóc Bóc! Mở hộp cùng Vịt">
-  <canvas width="941" height="1672" aria-label="Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ."></canvas>
-  <div id="loading" role="status">Đang mở hộp…</div>
+<main id="stage" aria-label="Bóc Bóc! • Thùng đồ chơi">
+  <canvas id="board" width="941" height="1672"></canvas>
+  <section id="intro" aria-label="Đêm thành phố" hidden>
+    <canvas width="900" height="1600" aria-label="Chạm vào cảnh để nghe tiếng đêm. Bấm Sleep để bắt đầu."></canvas>
+    <button id="sleep" aria-label="Sleep"></button>
+    <button id="gear" aria-label="Cài đặt"></button>
+    <button id="speaker" aria-label="Tắt tiếng"></button>
+    <div id="settings" hidden>
+      <article>
+        <h1>Cài đặt</h1>
+        <button id="toggleAudio">Tắt tiếng</button>
+        <button id="closeSettings">Quay lại</button>
+      </article>
+    </div>
+  </section>
+  <div id="loading" role="status">Đang tải…</div>
   <button id="pause" aria-label="Tạm dừng" hidden></button>
   <button id="sound" class="small" aria-label="Tắt tiếng" hidden>
     <svg viewBox="0 0 32 32"><path d="M3 12h6l8-7v22l-8-7H3Z" fill="currentColor" stroke="none"/><path id="waves" d="M21 10q6 6 0 12M25 6q10 10 0 20"/><path id="silent" d="m22 12 8 8m0-8-8 8"/></svg>
@@ -27,11 +40,6 @@
       <div id="toys"></div>
       <button id="back">Chơi tiếp</button>
     </article>
-  </section>
-  <section id="delivery" hidden>
-    <video id="unbox" playsinline preload="auto" aria-label="Quét mã và mở kiện hàng"></video>
-    <button id="receive" aria-label="Nhận hàng"></button>
-    <button id="skip" hidden>Bỏ qua ›</button>
   </section>
   <section id="overlay" hidden>
     <article>
@@ -51,7 +59,6 @@
       </div>
       <button id="resume">Tiếp tục</button>
       <button id="reset">Ván mới</button>
-      <button id="replay" hidden>Nhận hàng lại</button>
     </article>
   </section>
   <span id="status" role="status"></span>
