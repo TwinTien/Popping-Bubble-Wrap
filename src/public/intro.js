@@ -27,6 +27,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
   const root = document.getElementById('intro')
   const view = root.querySelector('canvas')
   const sleep = root.querySelector('#sleep')
+  const skip = root.querySelector('#skip')
   const gear = root.querySelector('#gear')
   const speaker = root.querySelector('#speaker')
   const settings = root.querySelector('#settings')
@@ -66,7 +67,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
   }
   function showSettings(show) {
     settings.hidden = !show
-    for (const button of [gear, speaker, sleep]) button.hidden = show
+    for (const button of [gear, speaker, sleep, skip]) button.hidden = show
     if (show) toggle.focus()
     else gear.focus()
   }
@@ -106,11 +107,16 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     else if (room || playing) sound.unlock()
   })
 
+  let animationId
   try {
     art.frame(0, 0, sound.muted)
     root.hidden = false
     document.getElementById('loading').hidden = true
     await new Promise((resolve, reject) => {
+      listen(skip, 'click', () => {
+        sound.unlock()
+        resolve()
+      })
       function tick(now) {
         const dt = Math.max(0, now - last) / 1000
         last = now
@@ -133,11 +139,12 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
             return reject(err)
           }
         }
-        requestAnimationFrame(tick)
+        animationId = requestAnimationFrame(tick)
       }
-      requestAnimationFrame(tick)
+      animationId = requestAnimationFrame(tick)
     })
   } finally {
+    cancelAnimationFrame(animationId)
     events.abort()
     room?.stop()
     music?.stop()

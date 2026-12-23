@@ -12,7 +12,7 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 ## Play and tune
 
-Free play starts at the V4 night desk. Tap the scene for room audio. **Sleep** plays the 15.6-second dream and opens the parcel onto the real board. The speaker setting carries into play. The animation draws the first frame of the current sheet. Its clock and input start when the dream ends. Missing intro art falls back to the board. Missing music leaves the animation playable. Timing lives in `public/tuning.json` under `dream`.
+Free play starts at the V4 night desk. Tap the scene for room audio. **Sleep** plays the 15.6-second dream and opens the parcel onto the real board. Press **Bỏ qua** at the desk or during the dream to stop the intro and play immediately. The speaker setting carries into play. The animation draws the first frame of the current sheet. Its clock and input start when the intro ends or is skipped. Missing intro art falls back to the board. Missing music leaves the animation playable. Timing lives in `public/tuning.json` under `dream`.
 
 Press the amber bubble to pop nearby pockets or search its neighbors for a hidden full-sheet trigger. Tap the hanging gift to browse the saved collection. **Bơm lại** advances a finished sheet through 30, 42 and 56 pockets or refills an unfinished sheet without replaying the dream. See [design and playtest notes](../Docs/BOC-BOC-BONG-MAU.md).
 
