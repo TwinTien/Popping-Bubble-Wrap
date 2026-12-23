@@ -1,0 +1,23 @@
+Intro Debug V3 | Night city
+
+Built-in OpenAI ImageGen, image edit mode. Inputs were the existing project illustrations. Generated outputs are subject to OpenAI terms. The game UI, animation and lighting are composited locally. No third-party city art is bundled.
+
+Visual research
+Canon, highway light trails, page 29. Separate warm red tail lights from oncoming headlights around the bends.
+https://www.academy.canon-me.com/en/guides/download/168#page=29
+Firewatch Audio Tour, atmospheric depth and color, page 65. Use haze to separate distant layers.
+https://www.firewatchgame.com/media/Firewatch%20Audio%20Tour%201.0.pdf#page=65
+
+Edit 1
+Input: assets/desk-v2.png
+Output: assets/skyline.png
+
+Edit the supplied illustration, a portrait mobile game title screen. REPLACE ONLY THE EXTERIOR THROUGH THE WINDOW, upper part y=0–43%. Keep the entire room and foreground identical pixel-for-pixel: black-haired programmer at right, detailed branded parcel with bubble wrap at lower left, tiny clock, computer with code, desk, lamp, left plant, curtains, window frame and all their positions. Do not shift the camera. Maintain exact detailed animation background quality. NO game logo, no UI, no new lettering.
+Make the VIEW THROUGH THE GLASS a breathtaking view worth pausing on. A feature animation movie-quality painted starry night above a living contemporary metropolis inspired by Ho Chi Minh City. The upper fifth is a luminous celestial panorama: a large exquisitely painted buttery pale gold CRESCENT MOON with delicate crater texture and lovely soft diffused glowing halo, place it around x=61%, y=10% in open sky, its outer diameter around 14% of frame width. Many delicate pinprick pearl stars of varied sizes, a few glinting tiny 4-point stars and a subtle misty diagonal band of the Milky Way across deep sapphire navy to brilliant cerulean and turquoise. Rolls of painterly moonlit clouds framing the sides with silver edges and cool shadows, unobstructed center moon. Aim for a deeply beautiful, nostalgic, atmospheric indigo blue hour with glowing soft amber at the horizon. No purple or pink. No excessive fantasy.
+The skyline should be striking and dimensional: a charismatic tall modern stepped glass tower on the right with refined cyan vertical accent lighting and spire, diverse architecture forming a compelling silhouette, varied heights, clusters of much smaller luminous honey-gold and icy blue lit windows, dark gaps, warm lower apartment blocks, a distant hazy line of hills. Strong atmospheric perspective and layers of depth, precious details like rooftop antennas and little red beacons. No signs. Keep the whole current S shaped elevated highway visible, same location, winding right left right between buildings to the horizon at exactly the same coordinates; dramatically improve the asphalt to dark blue-gray with subtle amber and copper streetlights reflected in its smooth damp surface and thin pale lane markings, glistening orange guardrails and small streetlights at regular intervals casting pools of light. Keep two continuous smooth graceful bends. Keep it EMPTY of vehicles and light trails, these will be animated later. Keep the existing illustration's rich consistent hand-painted 2D game look throughout. Beautiful expressive luminous contrast of starry cobalt sky and warm city lights, no lens flare or floating particles in the interior. Single edge-to-edge 9:16 portrait.
+
+Edit 2
+Inputs: assets/skyline.png, assets/sleep-v2.png
+Output: assets/skyline-asleep.png
+
+Produce a perfectly registered follow-up animation background edit to image 1. LOCK THE CAMERA. Preserve the entire exterior of image 1 pixel-for-pixel: exact same crescent moon sky, starry Milky Way, Landmark tower at right, buildings with honey yellow and blue windows, same amber winding road, same lighting. Change ONLY the man's body pose on lower right: he is now ASLEEP slumped forwards, forehead resting on folded arms over the keyboard in PRECISELY THE SAME POSITION as in image 2, his hair centered at 56% across 55% down. Use image 2 for the sleeping man ONLY. Fill the small city area that was behind his head naturally by continuing the night skyline with buildings, rooftops, trees and lit windows as in the first image. Keep same illustration style, every other detail of shot 1 fully intact, including cardboard box, desk, clock and monitor. No UI, no other changes. Same 9:16 portrait.
