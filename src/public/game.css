@@ -299,10 +299,11 @@ body:has(.boc) { background: radial-gradient(ellipse at 50% 43%, #183b4c, #07142
   background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%23653216' stroke-width='3.2' stroke-linejoin='round'%3E%3Cpath d='M50 32Q19 -12 13 15Q9 29 50 32Q90 32 86 15Q80 -12 50 32Z' fill='%23e84136'/%3E%3Cpath d='M20 16Q30 12 43 28M79 16Q70 12 57 28' fill='none' stroke='%23ffb491'/%3E%3Cpath d='M10 37L90 37V82L50 96L10 82Z' fill='%23ffcf67'/%3E%3Cpath d='M50 96V47L90 37V82Z' fill='%23de8238'/%3E%3Cpath d='M5 32L50 20L95 32V50L50 63L5 50Z' fill='%23ffdf83'/%3E%3Cpath d='M5 32L50 45L95 32M50 45V62' fill='none'/%3E%3Cpath d='M25 87V38L65 25L78 28L39 42V92Z' fill='%23ef4930'/%3E%3Cpath d='M74 87V38L35 25L22 28L60 42V92Z' fill='%23df3226'/%3E%3Ccircle cx='50' cy='25' r='8' fill='%23ff5041'/%3E%3C/g%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: no-preference) {
-  .boc.entering :is(#pause,#chest,#caption,#action,#sound,#help) {
+  .boc.entering :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
     animation:enter-board .5s cubic-bezier(.18,.8,.25,1) backwards;
   }
   .boc.entering :is(#pause,#chest) { --entry:-36cqw; }
+  .boc.entering #parcelMode { --entry:-54cqw; }
   .boc.entering :is(#action,#sound,#help) { animation-delay:.055s; }
   .boc.entering[inert] button, .boc.entering[inert] #caption {animation-play-state:paused;}
   @keyframes enter-board {from {translate:0 var(--entry,42cqw);}to {translate:0 0;}}
@@ -326,3 +327,19 @@ body:has(.boc) { background: radial-gradient(ellipse at 50% 43%, #183b4c, #07142
   #stage[inert] #chest, #stage[inert] #action { animation-play-state: paused; }
   @keyframes gleam {to{box-shadow:0 0 4cqw #fffda1,inset 0 0 4cqw #fffd9c}}
 }
+
+#parcelMode {
+  left:32%; top:23.45%; width:36%; height:5%; font-size:3.75cqw;
+  background:linear-gradient(#ffe9a3,#ffb749); color:#692e10; text-shadow:0 .25cqw #fff0b5;
+  box-shadow:inset 0 .5cqw #fff2bf,0 .55cqw #914411;
+}
+#packages{position:absolute;inset:0;z-index:12;background:#082d42aa;display:grid;place-items:center}
+#packages article{font-size:3.9cqw;padding:4cqw 5cqw;width:90%}
+#packages p{margin:1.6cqw 0}
+#packages button{height:12cqw;font-size:5cqw;margin-top:3cqw}
+#packages button[aria-current=true],#closePacks{background:linear-gradient(#279e96,#126260)}
+#packages small{display:block;text-align:center;margin-top:3cqw}
+
+#packages .levels{display:flex;gap:2cqw}
+#packages .levels button{margin:0 0 1cqw;flex:1}
+#packages .levels button[aria-current=true]{box-shadow:inset 0 0 0 .55cqw #ffe9a0,0 .8cqw #5a2608}

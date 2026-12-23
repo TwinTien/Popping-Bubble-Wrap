@@ -30,7 +30,7 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
   const growth=1+charge*.024+bounce*.045
   ctx.scale(growth,growth)
   dot(ctx,0,3,71,71,ink+'80')
-  dot(ctx,0,0,71,71,charge===3 ? "#bf641c" : ink)
+  dot(ctx,0,0,71,71,charge>=3 ? "#bf641c" : ink)
   if(flat){
     dot(ctx,0,0,69,69,spent)
     arcLine(ctx,65,.35,2.8,light+'b0',5)
@@ -55,10 +55,10 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
     if(charge){
       const warm=ctx.createRadialGradient(-18,-24,0,0,0,67)
       warm.addColorStop(0,'#fff8ad')
-      warm.addColorStop(.55,'#ffbe35')
-      warm.addColorStop(.95,'#ff8416')
+      warm.addColorStop(.55,charge===5?'#ff4832':charge===4?'#ff9022':'#ffbe35')
+      warm.addColorStop(.95,charge===5?'#c22917':charge===4?'#e5560e':'#ff8416')
       warm.addColorStop(1,'#ffe086')
-      ctx.globalAlpha=[0,.14,.43,1][charge]
+      ctx.globalAlpha=[0,.14,.43,1,1,1][charge]
       dot(ctx,0,0,67,67,warm)
       ctx.globalAlpha=1
     }
@@ -69,12 +69,15 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
       ctx.translate((pose.dx||0)*.26,(pose.dy||0)*.26)
       const r=42*d
       const dent=ctx.createLinearGradient(0,-r,0,r)
-      dent.addColorStop(0,charge===3?'#ae5111':ink)
-      dent.addColorStop(.5,charge===3?'#ffa21e':low)
+      dent.addColorStop(0,charge>=3?'#ae5111':ink)
+      dent.addColorStop(.5,charge>=3?'#ffa21e':low)
       dent.addColorStop(1,light)
       dot(ctx,0,0,r,.94*r,dent)
       arcLine(ctx,r,3.55,5.76,ink,3*d)
       ctx.restore()
+    }
+    if(charge>=4){
+      for(let i=0;i<charge-3;i++) arcLine(ctx,56-i*8,1.83,2.54,'#fff4ac',4)
     }
     dot(ctx,-29-9*d,-34+7*d,21-10*d,10,'#fffefa',-.71)
     dot(ctx,-47,-7,5.5,7.5,'#fffefa',.28)

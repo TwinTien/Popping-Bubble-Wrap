@@ -470,22 +470,22 @@ function squeeze(g,i,t){
 }
 
 test('running out locks the sheet, even for simultaneous presses, and retry keeps the level',()=>{
-  for(const [level,limit] of [12,16,20].entries()){
+  for(const [level,limit] of [12,12,11,11,11,16,16,16].entries()){
     const g=trial(level)
     assert.equal(g.remaining,limit)
     g.moves=limit-1
-    const [a,b]=g.cells.filter(c=>!g.cover.includes(c.i))
+    const [a,b]=g.cells.filter(c=>!g.isFlat(c.i) && !g.cover.includes(c.i))
     g.down(500,a.x,a.y,10)
     g.down(500,b.x,b.y,11)
     g.update(750)
-    assert.equal(g.count,1)
+    assert.equal(g.count,g.preFlat.size+1)
     assert.equal(g.remaining,0)
     assert.ok(g.exhausted && Number.isFinite(g.retryAt))
     squeeze(g,b.i,1200)
-    assert.equal(g.count,1)
+    assert.equal(g.count,g.preFlat.size+1)
     const toy=g.toy
     g.sheet(2000)
-    assert.deepEqual([g.level,g.toy,g.remaining,g.count],[level,toy,limit,0])
+    assert.deepEqual([g.level,g.toy,g.remaining,g.count],[level,toy,limit,g.preFlat.size])
     assert.equal(g.retryAt,Infinity)
   }
 })
@@ -585,23 +585,37 @@ test('spreading out costs one move per pocket, with no random full clear',()=>{
   assert.equal(g.moves,4)
 })
 
-test('three pops above the center and one gold collect each toy in four moves',()=>{
+test('eight sheets collect seven toys with separate best scores and cycle to Easy',()=>{
   let data
   const store={getItem:()=>data,setItem:(_,s)=>{data=s}}
   const g=new Cascade(tuning,undefined,store)
-  for(let k=0;k<7;k++){
+  const order=[[0],[1],[2],[3],[4],[5,0],[6,1],[5,6]]
+  for(let k=0;k<8;k++){
     g.sheet(0)
-    assert.equal(g.cells.length,[30,42,56][k%3])
-    assert.equal(g.material,Math.floor(k/3))
-    const j=g.center-g.cols
-    for(const [m,i] of [j-1,j,j+1,g.center].entries()) squeeze(g,i,950+400*m)
-    g.update(3200)
-    assert.equal(g.moves,4)
-    assert.equal(g.count,9)
-    assert.equal(g.found.size,k+1)
+    assert.equal(g.level,k)
+    assert.deepEqual(g.prizes.map(p=>p.toy),order[k])
+    assert.equal(g.cells.length,[30,30,42,42,42,56,56,56][k])
+    assert.equal(g.preFlat.size,[0,0,5,6,7,11,12,14][k])
+    assert.equal(g.progressCount,0)
+    let time=1000
+    for(const p of g.prizes){
+      assert.ok(!g.isFlat(p.spot))
+      assert.ok(p.cover.filter(i=>g.preFlat.has(i)).length<=2)
+      for(const i of p.cover){
+        if(!g.isFlat(i)) squeeze(g,i,time)
+        for(let j=0;j<8;j++) g.update(time+=600)
+      }
+    }
+    assert.equal(g.progressCount,g.total)
+    assert.ok(g.moves<=g.limit)
+    assert.equal(g.best[k],g.moves)
+    assert.equal(g.found.size,Math.min(k+1,7))
   }
-  assert.equal(new Cascade(tuning,undefined,store).found.size,7)
-  assert.deepEqual(new Cascade(tuning,undefined,store).best,{30:4,42:4,56:4})
+  const saved=new Cascade(tuning,undefined,store)
+  assert.equal(saved.found.size,7)
+  assert.deepEqual(saved.best,g.best)
+  g.sheet(0)
+  assert.equal(g.level,0)
 })
 
 test('early release, rubbing and extra taps cost nothing after the ninth cover opens',()=>{
@@ -623,14 +637,16 @@ test('early release, rubbing and extra taps cost nothing after the ninth cover o
     press(g.center,900)
     press(g.center,1300)
     assert.equal(g.moves,1)
+    for(const i of g.preFlat) g.popAt[i]=Infinity
+    g.preFlat.clear()
     g.cover.slice(1).forEach((i,k)=>{g.charge.fill(0);press(i,1800+400*k)})
     assert.equal(g.moves,9)
-    assert.equal(g.best[g.cells.length],9)
+    assert.equal(g.best[g.level],9)
     assert.equal(g.chestLabel(g.arrival-1),'')
     assert.equal(g.chestLabel(g.arrival),'1/7')
     press(g.cells.find(a=>!g.isFlat(a.i)).i,g.arrival+10)
     assert.equal(g.moves,9)
-    assert.deepEqual(events,[0])
+    assert.deepEqual(events,[level])
     assert.equal(g.complete,false)
     g.sheet(g.arrival+500)
     assert.equal(g.level,level+1)
@@ -652,7 +668,7 @@ test('only a pop inside the gift reveals its shadow, and refill hides it again',
     g.update(909)
     assert.equal(g.openedCover,0)
     g.update(910)
-    assert.equal(g.openedCover,1)
+    assert.equal(g.openedCover,1+g.cover.filter(i=>g.preFlat.has(i)).length)
     assert.equal(g.claimAt,-Infinity)
     g.sheet(1000)
     assert.equal(g.openedCover,0)
@@ -705,11 +721,11 @@ test('the sheet rolls away before takeoff and cannot be pressed again until refi
     const other=g.cells.find(c=>!g.isFlat(c.i))
     squeeze(g,other.i,g.rollAt+20)
     squeeze(g,other.i,g.arrival+10)
-    assert.equal(g.count,9)
+    assert.equal(g.progressCount,9)
     g.sheet(g.arrival+500)
     assert.equal(g.rollProgress(g.startAt+1000),0)
-    squeeze(g,0,g.startAt+1000)
-    assert.equal(g.count,1)
+    squeeze(g,g.center,g.startAt+1000)
+    assert.equal(g.count,g.preFlat.size+1)
   }
 })
 
@@ -737,7 +753,7 @@ test('the roller pops only intact pockets once in row order, preserving score',(
   for(const level of [0,1,2]){
     const pops=[]
     const g=trial(level,(event,i,delay)=>{if(event==='rollPop') pops.push([i,delay])})
-    g.pop(g.cells.find(c=>!g.cover.includes(c.i)).i,450)
+    g.pop(g.cells.find(c=>!g.cover.includes(c.i) && !g.isFlat(c.i)).i,450)
     for(const i of g.cover) g.pop(i,500)
     const intact=g.cells.filter(c=>!g.isFlat(c.i))
     g.update(g.rollAt)
@@ -747,9 +763,96 @@ test('the roller pops only intact pockets once in row order, preserving score',(
     assert.deepEqual(pops.map(([i])=>i).sort((a,b)=>a-b),intact.map(c=>c.i))
     assert.deepEqual(pops.map(([i])=>g.cells[i].row),intact.map(c=>c.row))
     assert.ok([...g.crushedAt.values()].every(t=>t<g.revealAt))
-    assert.equal(g.count,10)
+    assert.equal(g.count,g.cells.length-intact.length)
     assert.equal(g.moves,0)
     g.sheet(g.arrival+20)
     assert.equal(g.crushedAt.size,0)
+  }
+})
+
+function parcelGame(d,sound){
+  const g=new Cascade(tuning,sound)
+  g.level=[0,2,5][d]
+  g.sheet(0,true)
+  g.popAt.fill(Infinity); g.preFlat.clear()
+  return g
+}
+
+test('Normal caps air at five and expands into a second ring',()=>{
+  for(const [power,expected] of [[3,5],[4,7],[5,8]]){
+    const g=parcelGame(1)
+    assert.equal(g.limit,11)
+    assert.equal(g.cells.length,42)
+    const i=14
+    g.transfer(7,100,power===5 ? 7 : power)
+    assert.equal(g.charge[i],power)
+    g.charge.fill(0)
+    g.charge[i]=power
+    if(power>3) for(const j of [7,8,9,13]) g.popAt[j]=150
+    squeeze(g,i,500)
+    assert.equal(g.pending.size,expected)
+    g.update(1600)
+    assert.equal(g.moves,1)
+    assert.equal(g.pending.size,0)
+  }
+})
+
+test('a charged neighbor relays a free wave on the last turn',()=>{
+  const g=parcelGame(1)
+  g.moves=10
+  g.charge[14]=3
+  g.charge[15]=4
+  squeeze(g,14,500)
+  g.update(830)
+  assert.ok(Number.isFinite(g.relayAt))
+  assert.equal(g.retryAt,Infinity)
+  g.update(2000)
+  assert.equal(g.moves,11)
+  assert.equal(g.count,13)
+  assert.equal(g.pending.size,0)
+})
+
+test('Hard keeps both toys hidden through pre-flats and gives separate prize sounds',()=>{
+  const events=[]
+  const g=trial(7,(e,i)=>{if(e==='prize')events.push(i)})
+  assert.equal(new Set([...g.cover,...g.second.cover]).size,18)
+  const flat=g.cells[[...g.preFlat][0]]
+  squeeze(g,flat.i,500)
+  assert.equal(g.moves,0)
+  assert.equal(g.progressCount,0)
+  g.pop(g.center,900,{silver:true})
+  assert.equal(g.openedCover,3)
+  assert.ok(g.charge.some(v=>v===2))
+  assert.equal(g.opened(g.second),0)
+  for(const i of g.cover) g.pop(i,1200)
+  assert.equal(g.claimAt,-Infinity)
+  for(const i of g.second.cover) g.pop(i,1500)
+  assert.equal(g.progressCount,18)
+  g.update(g.revealAt)
+  assert.deepEqual(events,[5])
+  g.update(g.arrival)
+  assert.deepEqual(events,[5,6])
+})
+
+test('orange and red cannot jump a closed wall but can cross an intact bridge',()=>{
+  for(const power of [4,5]) for(const bridge of [false,true]){
+    const g=parcelGame(1)
+    for(const c of g.cells) if(c.col===3 && !(bridge && c.row===2)) g.popAt[c.i]=-200
+    g.charge[14]=power
+    g.charge[16]=3
+    squeeze(g,14,500)
+    assert.equal(g.pending.has(16),bridge)
+    if(!bridge) assert.ok([...g.pending.keys()].every(i=>g.cells[i].col<3))
+  }
+})
+
+test('each Hard layout starts with exactly one usable bridge',()=>{
+  for(const level of [5,6,7]) for(let n=0;n<30;n++){
+    const g=trial(level)
+    const path=g.cells.filter(c=>c.col===3 && !g.isFlat(c.i))
+    assert.equal(path.length,1)
+    assert.ok(!g.isFlat(path[0].i-1) && !g.isFlat(path[0].i+1))
+    assert.equal(g.progressCount,0)
+    assert.equal(g.preFlat.size,[11,12,14][level-5])
   }
 })

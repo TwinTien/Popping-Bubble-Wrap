@@ -838,7 +838,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     if (scene) {
       for(const c of cells){
         const level=game.charge[c.i]
-        if(!level || level===3 || game.presses.has(c.i)) continue
+        if(!level || level>=3 || game.presses.has(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(!reduced && age<120) continue
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : 0
@@ -851,7 +851,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         const age=t-game.chargedAt[c.i]
         if(!reduced && age<120) continue
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : .24*sin(age/85)
-        drawPocket(g,c,game.material,false,null,3,swell)
+        drawPocket(g,c,game.material,false,null,game.charge[c.i],swell)
       }
     }
     if(scene && t<game.revealAt){
@@ -930,11 +930,15 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
         output.fillRect(0,0,1530,2720)
       }
-      // Read the very same pixels that were drawn on the sheet this frame.
-      const sample = cells[preview?.cell ?? game.lastPocket ?? 0]
+      // Keep live touches in focus. Only auto-zoom a fully charged pocket while idle.
+      const full = game.highlights
+      const zoom = full && preview?.id == null && t - full.t > 120 &&
+        t - full.t < 1500 && game.charge[full.i] === 5
+      const sample = cells[zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
       const feed = {
         sheet: canvas, x: sample.x, y: sample.y + kick,
-        toy: art[game.toy], revealed: t >= game.revealAt,
+        toys: game.prizeSlots.map(prize => game.opened(prize) ? art[prize.toy] : null),
+        revealed: t >= game.revealAt,
       }
       output.restore()
       stream?.monitor(feed)

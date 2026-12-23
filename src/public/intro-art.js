@@ -1077,22 +1077,30 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
   }
   // Both panes stay visible together. Use alpha compositing for the locked
   // toy so browsers without canvas filters cannot reveal its paint early.
-  const silhouette = createCanvas(256, 256)
-  let silhouetteOf
-  function capturePanes(feed) {
-    if (silhouetteOf !== feed.toy) {
+  const silhouettes = new WeakMap()
+  function silhouetteOf(toy) {
+    if (!silhouettes.has(toy)) {
+      const silhouette = createCanvas(256, 256)
       const ctx = silhouette.getContext('2d')
-      ctx.clearRect(0, 0, 256, 256)
-      ctx.drawImage(feed.toy, 0, 0, 256, 256)
+      ctx.drawImage(toy, 0, 0, 256, 256)
       ctx.globalCompositeOperation = 'source-in'
       ctx.fillStyle = '#1d2331'
       ctx.fillRect(0, 0, 256, 256)
-      ctx.globalCompositeOperation = 'source-over'
-      silhouetteOf = feed.toy
+      silhouettes.set(toy, silhouette)
     }
+    return silhouettes.get(toy)
+  }
+  function capturePanes(feed) {
     rect(-197, -94, 306, 183, '#0c1e2f', null, 0, 20)
     rect(-190, -75, 133, 144, lin(0, -75, 0, 69, '#fff6ce', '#f9ce8b'), '#a56832', 2, 18)
-    pic(feed.revealed ? feed.toy : silhouette, -183, -63, 120, 120)
+    const slot = 128 / feed.toys.length
+    if (feed.toys.length > 1) line(-123, -58, -123, 52, '#ad693b66', 2)
+    feed.toys.forEach((toy, index) => {
+      const x = -187 + (index + 0.5) * slot
+      const size = slot - 6
+      if (!toy) caption('?', x, -4, slot * 0.8, '#95491c')
+      else pic(feed.revealed ? toy : silhouetteOf(toy), x - size / 2, -3 - size / 2, size, size)
+    })
     save(() => {
       const clip = new Path2D()
       clip.roundRect(-42, -76, 146, 146, 18)
