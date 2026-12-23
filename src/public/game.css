@@ -190,3 +190,49 @@ article button {
   border: 0;
   filter: none;
 }
+
+body:has(.boc) { background: radial-gradient(ellipse at center, #268e91, #093543); }
+#delivery, #unbox { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+#delivery { background:#197e90; }
+#unbox { pointer-events:none; }
+.boc #action, .boc #pause, .boc .small, #receive {
+  background:transparent; border:0; box-shadow:none; text-shadow:none; color:transparent;
+  border-radius:10cqw;
+}
+.boc #action::before, .boc #sound svg { display:none; }
+#receive { left:16%; top:82%; width:68%; height:12%; }
+#skip { bottom:2%; right:4%; font-size:3.7cqw; padding:2cqw 4cqw; background:#fff3cc; color:#652e0b; text-shadow:none; }
+.boc #pause { left:64.65%; top:1.8%; width:14.5%; height:8%; }
+.boc #sound, .boc #help { bottom:1.3%; width:14.5%; }
+.boc #sound { left:8.6%; }
+.boc #help { right:8.6%; }
+.boc #action { left:31%; bottom:1.3%; width:38%; height:8%; }
+.boc #sound.muted::after { content:''; width:79%; height:6%; border-radius:1em; background:#9d2716; transform:rotate(-45deg); box-shadow:0 0 0 .4cqw #fff0b8; }
+.boc button:active { background-color:#71390529; }
+#caption {
+  position:absolute; bottom:11.9%; left:4%; width:92%; text-align:center;
+  font:bold 3.45cqw/1.35 system-ui; color:#fff9d9; text-shadow:0 1px 3px #054550;
+  pointer-events:none;
+}
+#caption.tip { background:#105461ed; border: .3cqw solid #ffe59e; border-radius:4cqw; padding:.6cqw; bottom:11.65%; }
+#chest {
+  top:4.3%; right:2%; width:16%; height:10.7%; background:transparent; border:0;
+  box-shadow:none; font-size:3.4cqw; align-items:end;
+  text-shadow:1px 1px 2px #572306,-1px -1px 2px #572306;
+}
+#shelf {position:absolute;inset:0;background:#0c3d4caa;display:grid;place-items:center;text-align:center}
+#shelf article { width:93%; padding:4cqw; }
+#toys { display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw; }
+#toys button {margin:0;height:29cqw;border-radius:4cqw;flex-direction:column;background:#ffdf98;
+ color:#603414;text-shadow:none;font-size:3.15cqw;gap:.9cqw}
+#toys img {width:74%;height:70%;object-fit:contain}
+#toys button:disabled {background:#f2dbaf;color:#866543}
+#toys button:disabled {font-size:9cqw}
+#toys button:nth-child(7){grid-column:2}
+.boc #overlay article {font-size:4cqw; padding:4cqw 5cqw}
+.boc #overlay p {margin:2cqw 0}
+.boc #overlay article button {height:11cqw;margin-top:3cqw}
+@media(prefers-reduced-motion:no-preference){
+  #chest.earned, .boc #action.next {animation:gleam .85s alternate infinite}
+  @keyframes gleam {to{box-shadow:0 0 4cqw #fffda1,inset 0 0 4cqw #fffd9c}}
+}

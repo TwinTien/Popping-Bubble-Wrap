@@ -8,6 +8,7 @@ export const cells = Array.from({ length: 30 }, (_, i) => ({
 // All times are milliseconds on the same pausable clock.
 export class Game {
   constructor(config, sound = () => {}) {
+    this.cells = cells
     this.cfg = config
     this.seq = config.freePlay ? [] : config.colors.map((color, i) => ({ color, cell: [6, 3, 17, 14, 24][i] }))
     this.sound = sound
@@ -19,7 +20,7 @@ export class Game {
     this.next = 0
     this.guide = -1
     this.wrong = null
-    this.popAt = cells.map(() => Infinity)
+    this.popAt = this.cells.map(() => Infinity)
     this.waveAt = -Infinity
     this.waveSkipped = new Set()
     this.lastSnap = -Infinity
@@ -84,7 +85,7 @@ export class Game {
     return (0.55 + 0.45 * touch + 0.2 * Math.sin(Math.PI * touch)) * (1 - lift) ** 2
   }
   pressure(press, t) {
-    return clamp(((press.released ?? t) - press.start) / this.cfg.pressMs)
+    return clamp(((press.released ?? t) - press.start) / (press.duration ?? this.cfg.pressMs))
   }
   // A re-grip inherits the recovering shape, never the previous hold timer.
   deformation(press, t) {
@@ -154,7 +155,7 @@ export class Game {
     for (const [cell, press] of this.presses) {
       if (press.released != null && t - press.released >= this.cfg.recoverMs) this.presses.delete(cell)
       if (press.id == null) continue
-      if (t - press.start < this.cfg.pressMs) {
+      if (t - press.start < (press.duration ?? this.cfg.pressMs)) {
         this.sound('stretch', cell, this.pressure(press, t))
         continue
       }
@@ -219,7 +220,7 @@ export class Game {
       if (y >= Math.min(this.cfg.swipeStartY, this.edge - 130)) this.drag = { id, y, base: this.destination }
       if (this.destination > 0) return
     }
-    const c = cells.find((c) => Math.hypot(x - c.x, y - c.y) <= 78)
+    const c = this.cells.find((c) => Math.hypot(x - c.x, y - c.y) <= 78)
     if (!c || this.presses.get(c.i)?.id != null || this.rubs.get(c.i)?.id != null) return
     // Keep the original rupture time, position and score independent of later touches.
     if (this.isFlat(c.i)) {
@@ -249,7 +250,7 @@ export class Game {
     for (const contacts of [this.presses, this.rubs]) {
       const press = Array.from(contacts.values()).find(contact => contact.id === id)
       if (!press) continue
-      const c = cells[press.cell]
+      const c = this.cells[press.cell]
       if (Math.hypot(x - c.x, y - c.y) > 78) this.cancelHolds(t, id, true)
       else {
         press.dx = x - c.x

@@ -35,7 +35,8 @@
     "gainStep": 0.018
   },
   "motion": {
-    "waveStepMs": 54,
+    "waveStepMs": 40,
+    "refillRowMs": 80,
     "inflateMs": 320,
     "kickMs": 145,
     "kickPx": 3,

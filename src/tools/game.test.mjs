@@ -423,3 +423,196 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
   assert.equal(g.next, 1)
   assert.equal(g.count, 1)
 })
+
+import { Cascade } from '../public/cascade.js'
+
+function trial(level=0, sound) {
+  const game = new Cascade(tuning,sound)
+  game.level=level
+  game.sheet(0,true)
+  game.update(410)
+  return game
+}
+
+test('reload clears only the game save and starts with the first duck',()=>{
+  const key='boc-boc.collection.v1'
+  const data=new Map([[key,JSON.stringify({level:5,found:[0,1],best:{30:2}})],['other','keep']])
+  const store={getItem:k=>data.get(k),removeItem:k=>data.delete(k),setItem:(k,v)=>data.set(k,v)}
+  const game=new Cascade(tuning,undefined,store,true)
+  assert.equal(data.has(key),false)
+  assert.equal(data.get('other'),'keep')
+  game.sheet(0,true)
+  assert.deepEqual([game.level,game.toy,game.moves,game.found.size,game.cells.length],[0,0,0,0,30])
+  assert.deepEqual(game.best,{})
+})
+
+test('amber moves after 3–4s but never during a hold',()=>{
+  const g=trial(), first=g.star
+  assert.ok(g.moveAt >=3410 && g.moveAt<=4410)
+  g.update(g.moveAt)
+  assert.notEqual(g.star,first)
+  const c=g.cells[g.star],due=g.moveAt
+  g.down(due-100,c.x,c.y,1)
+  g.update(due+10)
+  assert.equal(g.star,c.i)
+  g.up(due+11,1)
+  g.update(due+20)
+  assert.notEqual(g.star,c.i)
+})
+
+test('wave pops 2–3 neighbors, skips secret and plays the sound spot',()=>{
+  const events=[]
+  const g=trial(0,e=>events.push(e))
+  const i=g.star, c=g.cells[i], secret=g.secret
+  g.down(500,c.x,c.y,1)
+  g.update(750)
+  assert.ok([2,3].includes(g.pending.size))
+  for(const j of g.pending.keys()) assert.ok(g.neighbors(i).includes(j))
+  assert.ok(!g.pending.has(secret))
+  g.spot=[...g.pending.keys()][0]
+  g.update(1150)
+  assert.ok(events.includes('toy'))
+  assert.equal(g.moves,1)
+  assert.ok(!g.isFlat(secret))
+  assert.ok([3,4].includes(g.count))
+})
+
+test('secret is removed at 6, 8 and 11 left, including on a wave',()=>{
+  for(const [level,left] of [6,8,11].entries()) {
+    const g=trial(level)
+    for(const c of g.cells) {
+      if(g.cells.length-g.count===left) break
+      if(c.i!==g.secret && c.i!==g.star) g.pop(c.i,500)
+    }
+    assert.equal(g.secret,-1)
+    g.update(6000)
+    assert.equal(g.secret,-1)
+  }
+})
+
+test('manual secret clears once, unlocks all seven toys, saves across sessions, cycles materials',()=>{
+  let data
+  const store={getItem:()=>data,setItem:(_,s)=>{data=s}}
+  const g=new Cascade(tuning,undefined,store)
+  for(let k=0;k<7;k++){
+    g.sheet(0)
+    g.update(900)
+    assert.equal(g.cells.length,[30,42,56][k%3])
+    assert.equal(g.material,Math.floor(k/3))
+    const c=g.cells[g.secret]
+    g.down(910,c.x,c.y,1)
+    g.update(1150)
+    g.update(2500)
+    assert.ok(g.complete)
+    assert.equal(g.moves,1)
+    assert.equal(g.best[g.cells.length],1)
+    assert.equal(g.count,g.cells.length)
+    assert.equal(g.found.size,k+1)
+  }
+  assert.equal(new Cascade(tuning,undefined,store).found.size,7)
+  assert.deepEqual(new Cascade(tuning,undefined,store).best,{30:1,42:1,56:1})
+})
+
+test('early release, rubbing and extra taps cost nothing after the ninth cover opens',()=>{
+  for(const level of [0,1,2]){
+    const events=[]
+    const g=trial(level,(e,n)=>{if(e==='prize') events.push(n)})
+    assert.ok(g.cover.includes(g.star))
+    assert.equal(g.chestLabel(410),'')
+    g.star=g.secret=-1
+    g.moveAt=Infinity
+    const c=g.cells[g.center]
+    g.down(450,c.x,c.y,1)
+    g.up(480,1)
+    g.update(800)
+    assert.equal(g.moves,0)
+    const press=(i,t)=>{
+      const a=g.cells[i]
+      g.down(t,a.x,a.y,1)
+      g.update(t+250)
+      g.up(t+260,1)
+    }
+    press(g.center,900)
+    press(g.center,1300)
+    assert.equal(g.moves,1)
+    g.cover.slice(1).forEach((i,k)=>press(i,1800+400*k))
+    assert.equal(g.moves,9)
+    assert.equal(g.best[g.cells.length],9)
+    assert.equal(g.chestLabel(g.arrival-1),'')
+    assert.equal(g.chestLabel(g.arrival),'1/7')
+    press(g.cells.find(a=>!g.isFlat(a.i)).i,g.arrival+10)
+    assert.equal(g.moves,9)
+    assert.deepEqual(events,[0])
+    assert.equal(g.complete,false)
+    g.sheet(g.arrival+500)
+    assert.equal(g.level,level+1)
+    assert.equal(g.moves,0)
+  }
+})
+
+test('only a pop inside the gift reveals its shadow, and refill hides it again',()=>{
+  for(const level of [0,1,2]){
+    const g=trial(level)
+    g.star=g.secret=-1
+    assert.equal(g.openedCover,0)
+    const c=g.cells[g.center]
+    g.down(500,c.x,c.y,2)
+    g.up(530,2)
+    g.update(800)
+    g.pop(g.cells.find(cell=>!g.cover.includes(cell.i)).i,850)
+    assert.equal(g.openedCover,0)
+    g.pending.set(g.center,910)
+    g.update(909)
+    assert.equal(g.openedCover,0)
+    g.update(910)
+    assert.equal(g.openedCover,1)
+    assert.equal(g.claimAt,-Infinity)
+    g.sheet(1000)
+    assert.equal(g.openedCover,0)
+  }
+})
+
+test('the last cover plays only the prize sound when it is also the note spot',()=>{
+  const events=[]
+  const g=trial(0,event=>events.push(event))
+  g.star=g.secret=-1
+  g.spot=g.cover[8]
+  for(const i of g.cover.slice(0,8)) g.pop(i,500)
+  assert.equal(g.claimAt,-Infinity)
+  assert.ok(!events.includes('prize'))
+  g.pop(g.spot,800)
+  assert.equal(g.claimAt,800)
+  assert.deepEqual(events.filter(e=>e==='prize'||e==='toy'),['prize'])
+})
+
+test('refill inflates whole rows from the bottom before gold appears',()=>{
+  for (const level of [0,1,2]){
+    const g=trial(level)
+    g.sheet(1000)
+    assert.equal(g.refillDelay(g.rows-1),0)
+    for(let row=1;row<g.rows;row++)
+      assert.equal(g.refillDelay(row-1)-g.refillDelay(row),80)
+    const end=1000+g.refillDelay(0)+tuning.motion.inflateMs
+    g.update(end-1)
+    assert.equal(g.star,-1)
+    g.update(end)
+    assert.ok(g.star>=0)
+    assert.equal(g.moves,0)
+  }
+})
+
+test('last pocket takes one extra beat and refill cancels queued wave',()=>{
+  const g=trial(), c=g.cells[g.star]
+  g.down(500,c.x,c.y,1)
+  g.update(800)
+  g.sheet(825)
+  g.update(1400)
+  assert.equal(g.count,0)
+  for(let i=0;i<29;i++) g.pop(i,1450)
+  const last=g.cells[29]
+  g.down(1500,last.x,last.y,2)
+  g.update(1500+tuning.pressMs)
+  assert.equal(g.count,29)
+  g.update(1700+tuning.pressMs)
+  assert.equal(g.count,30)
+})

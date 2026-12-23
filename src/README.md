@@ -1,4 +1,4 @@
-# Bụp Bụp! — UNBOXING-WEB v2 · Free play
+# Bóc Bóc! — UNBOXING-WEB · Free play
 
 Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game itself uses browser APIs and the files in `public/`. No runtime packages or remote services are required.
 
@@ -12,7 +12,7 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 ## Play and tune
 
-Free play is enabled by default for squeeze testing. The game opens directly on 30 inflated silver pockets. Pop them in any order and keep rubbing the film even after all 30 are flat. Use **Bơm lại** at any time to refill the sheet. There is no sequence, automatic restart or win/loss condition.
+Free play is enabled by default. Select **Nhận hàng** to play the 12-second V8 unboxing or **Bỏ qua** to skip it. Use **Nhận hàng lại** in the pause menu to replay. The cover and board use the first and last frames of the video. Press the amber bubble to pop nearby pockets or search its neighbors for a hidden full-sheet trigger. Tap the hanging gift to browse the saved collection. **Bơm lại** advances a finished sheet through 30, 42 and 56 pockets or refills an unfinished sheet. See [design and playtest notes](../Docs/BOC-BOC-BONG-MAU.md).
 
 To restore memory mode, set `freePlay` to `false` in `public/tuning.json` and rebuild the offline file. Press Play, watch five colored cells appear in sequence, then pop them in order. A wrong pop spills water and repeats the layout. Swipe up from the lower edge after five hits.
 

@@ -18,17 +18,25 @@ const types = {
   png: 'image/png',
   webp: 'image/webp',
   wav: 'audio/wav',
+  mp4: 'video/mp4',
 }
 const allow = new Set([
   'index.html',
   'game.css',
   'main.js',
   'game.js',
+  'cascade.js',
+  'toys.js',
+  'rewards.js',
+  'pockets.js',
   'render.js',
   'audio.js',
   'membrane.js',
   'tuning.json',
   'assets/parcel.png',
+  'assets/intro.mp4',
+  'assets/cover.webp',
+  'assets/board.webp',
   'assets/duck.png',
   'assets/domes.webp',
   'assets/wrap.png',
@@ -57,6 +65,19 @@ const server = createServer((req, res) => {
   readFile(file, (err, data) => {
     if (err) return reject()
     const mime = types[lan ? 'html' : name.split('.').pop()]
+    if (mime === 'video/mp4' && req.headers.range) {
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
+      const start = range ? Number(range[1]) : data.length
+      const end = Math.min(Number(range?.[2] || data.length - 1), data.length - 1)
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + data.length })
+        return res.end()
+      }
+      res.writeHead(206, { 'Content-Type': mime, 'Accept-Ranges': 'bytes',
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + data.length,
+        'Content-Length': end - start + 1 })
+      return res.end(data.subarray(start, end + 1))
+    }
     res.writeHead(200, {
       'Content-Type': mime,
       'Cache-Control': 'no-store',

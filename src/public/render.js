@@ -1,6 +1,9 @@
+import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
+import { fillSheet, drawPocket, sheetRim } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
 
+const defaultCells = cells
 const tau = 2 * Math.PI,
   brown = '#522609',
   blue = '#0665ba',
@@ -11,6 +14,7 @@ const { sin, cos, sqrt, abs, min, max } = Math
 // Derive motion from the pausable clock. A neighbor impulse never changes hit
 // testing or pops another cell. Multiple nearby impacts share one displacement cap.
 export function sheetMotion(game, t, reduced = false) {
+  const cells = game.cells || defaultCells, cols = game.cols || 5
   const cfg = game.cfg.motion
   const offsets = new Map()
   const kickAge = (t - game.lastSnap) / cfg.kickMs
@@ -21,12 +25,12 @@ export function sheetMotion(game, t, reduced = false) {
     const age = t - game.popAt[c.i]
     if (age < 0 || age > cfg.neighborMs + 2 * cfg.neighborDelayMs) continue
     const press = game.presses.get(c.i)
-    if (!press) continue
-    const strength = press.silver ? 0.82 : 1
+    if (!press && !game.cols) continue
+    const strength = press?.silver ? 0.82 : 1
     for (const n of cells) {
       if (game.presses.has(n.i)) continue
-      const dx = (c.i % 5) - (n.i % 5)
-      const dy = Math.floor(c.i / 5) - Math.floor(n.i / 5)
+      const dx = (c.i % cols) - (n.i % cols)
+      const dy = Math.floor(c.i / cols) - Math.floor(n.i / cols)
       if (abs(dx) > 1 || abs(dy) > 1) continue
       const diagonal = dx && dy
       const u = (age - cfg.neighborDelayMs * (diagonal ? 2 : 1)) / cfg.neighborMs
@@ -48,7 +52,17 @@ export function sheetMotion(game, t, reduced = false) {
   return { offsets, kick }
 }
 
-export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
+// V8 end-frame coordinates in the original 1530 × 2720 artwork.
+export function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }) {
+  let cells = defaultCells
+  const canvas = scene ? document.createElement('canvas') : display
+  if (scene) {
+    canvas.width = 1300
+    canvas.height = 1860
+    display.width = 1080
+    display.height = 1920
+  }
+  const output = display.getContext('2d', { alpha: false })
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
@@ -170,8 +184,11 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       // Use both actual ruptured pockets from the first column, including the crumpled flange.
       const sy = c.i % 2 ? 361 : 171
       const d = pitch + 0.5
-      g.drawImage(wrap, 19, sy, 191, 190, x - d / 2, y - d / 2, d, d)
-      if (frame < 14)
+      scope(() => {
+        if (scene) return drawPocket(g,c,game.material,true)
+        g.drawImage(wrap, 19, sy, 191, 190, x - d / 2, y - d / 2, d, d)
+      })
+      if (!scene && frame < 14)
         scope(() => {
           g.globalAlpha = (14 - frame) * 0.31
           rupture(c, type, frame)
@@ -274,6 +291,10 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       g.translate(split.x, split.y)
       g.rotate(split.angle)
       g.scale(1, 1 + snap * 0.9 + amount * 0.6)
+      if (scene) {
+        path('M-29 1 Q-12 -10 1 -4 Q15 -9 30 0 Q10 8 0 4 Q-14 10 -29 1Z','#496175','#fff9e6',3)
+        return
+      }
       path(split.slit, '#334059', '#fcfeff', 3.5)
       path(split.slit, gradient(-9, 18, ['#152138', '#394861', '#8595aa']))
       path(split.fold, null, '#526078', 1.6)
@@ -290,12 +311,8 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     g.scale(1 - squash * amount * 0.36, 1 - squash * amount)
     g.translate(-x, -y)
   }
-  function pressureRing(press, t) {
+  function touchPoint(press) {
     const c = cells[press.cell]
-    circle(c.x, c.y, 76, null, '#46234499', 7)
-    const arc = new Path2D()
-    arc.arc(c.x, c.y, 76, -tau / 4, tau * (game.pressure(press, t) - 0.25))
-    path(arc, null, '#ffec94', 5)
     circle(c.x + press.dx, c.y + press.dy, 5, '#fff', '#462344aa', 2)
   }
   function profile(x, y, r, type, frame, press) {
@@ -354,16 +371,16 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   }
   // Cache the film and the intact board. Redraw only moving membranes.
   const board = document.createElement('canvas')
-  board.width = 941
-  board.height = 1672
+  board.width = canvas.width
+  board.height = canvas.height
   const screen = g
   g = board.getContext('2d')
-  g.drawImage(parcel, 0, 0, 941, 1672)
+  if (!scene) g.drawImage(parcel, 0, 0, 941, 1672)
   const plate = new Path2D()
-  plate.roundRect(58, 452, 825, 988, 23)
+  plate.roundRect(58, 452, scene ? 1140 : 825, scene ? 1300 : 988, 23)
   scope(() => {
     g.clip(plate)
-    filmBase()
+    if (!scene) filmBase()
   })
   g = screen
   g.lineJoin = g.lineCap = 'round'
@@ -548,14 +565,14 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
   const mascot = new Path2D('M96 151 Q169 124 199 135 L239 164 L239 235 L211 256 L211 280 Q180 300 101 283 Z')
   function closeUp(type, frame, age, press, t) {
     scope(() => {
-      path(windowBox, night, '#a85b22', 6)
-      g.clip(windowBox)
-      const light = g.createRadialGradient(636, 296, 10, 636, 296, 233)
-      light.addColorStop(0, '#6faaff90')
-      light.addColorStop(1, '#3873e000')
-      g.fillStyle = light
-      g.fillRect(428, 119, 418, 277)
       const { x, y, r } = magnifier
+      g.clip(windowBox)
+      path(windowBox, night, '#a85b22', 6)
+      const light = g.createRadialGradient(636,296,10,636,296,233)
+      light.addColorStop(0,'#6faaff90')
+      light.addColorStop(1,'#3873e000')
+      g.fillStyle=light
+      g.fillRect(428,119,418,277)
       scope(() => {
         if (age >= 0) squash(x, y, age)
         if (press?.flat) pressFilm(press.cell, x, y, r, t)
@@ -735,6 +752,11 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     }
   }
   return function render(t) {
+    const cols = game.cols || 5
+    if (scene && game.cells !== cells) {
+      cells = game.cells
+      fillSheet(board.getContext("2d"), game)
+    }
     const frames = cells.map((c) => game.frame(c.i, t))
     const { mode, guide, scroll, edge } = game
     const reduced = reducedMotion.matches
@@ -742,8 +764,9 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
     const drawCell = (c, type) => {
       const press = game.presses.get(c.i)
       const age = t - game.popAt[c.i]
-      const wave = (t - game.waveAt - (c.i % 5 + Math.floor(c.i / 5)) * motion.waveStepMs) / motion.inflateMs
-      if (!reduced && (mode === 'guide' || mode === 'free') && !type && wave < 1 && !game.waveSkipped.has(c.i)) {
+      const delay = scene ? game.refillDelay(c.row) : (c.i % cols + Math.floor(c.i / cols)) * motion.waveStepMs
+      const wave = (t - game.waveAt - delay) / motion.inflateMs
+      if (!reduced && (mode === 'guide' || mode === 'free') && !type && wave < 1 && !game.waveSkipped.has(c.i) && !game.isFlat(c.i)) {
         inflate(c, clamp(wave))
       } else if (frames[c.i] >= 12) {
         const moving = !reduced && (game.rubs.has(c.i) || (press && age < motion.squashMs))
@@ -798,29 +821,35 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
         return
       }
       g.beginPath()
-      g.rect(0, 440, 941, max(0, edge - 440))
+      g.rect(0, 440, canvas.width, scene ? 1420 : max(0, edge - 440))
       g.clip()
       for (const c of cells) {
         const i = seq.findIndex((s) => s.cell === c.i)
         const visible = i >= 0 && (mode !== 'guide' || i <= guide)
-        if (edge > c.y - 83) drawCell(c, visible ? types[i] : 0)
+        if (scene || edge > c.y - 83) drawCell(c, visible ? types[i] : 0)
       }
     })
     if (mode === 'guide' && guide >= 0) {
       const c = cells[seq[guide].cell]
       focus(c, types[guide])
     }
+    if (scene) drawRewards(g, game, art, t, reduced)
     const preview = game.preview(t)
     for (const press of game.presses.values()) {
       const c = cells[press.cell]
       if (frames[c.i] >= 12) continue
+      if (scene) {
+        if(c.i!==game.star) drawPocket(g,c,game.material,false,game.deformation(press,t))
+        if (press.id != null) touchPoint(press)
+        continue
+      }
       const pose = surfacePose(game.deformation(press, t), elastic, t)
       surface.solve(pose, press.silver ? 0 : types[press.rank], press === preview)
       scope(() => {
         g.globalAlpha = min(1, pose.depth * 4)
         surface.board(g, c.x, c.y, 73)
       })
-      if (press.id != null) pressureRing(press, t)
+      if (press.id != null) touchPoint(press)
     }
     // Draw after all cells, outside the per-pocket clip, so air can cross the seam.
     if (!reduced && scroll === 0) {
@@ -850,6 +879,53 @@ export function createRenderer(canvas, game, { parcel, duck, domes, wrap }) {
       }
     }
     g.restore()
+    if (scene) {
+      output.drawImage(scene, 0, 0, display.width, display.height)
+      output.save()
+      output.scale(display.width / 1530, display.height / 2720)
+      sheetRim(output,game.material)
+      output.drawImage(canvas, 78.725, 475.725, pitch * cols, pitch * game.rows,
+        339, 1158, 850, 948)
+      if (!reduced && t-game.finishAt < 440) {
+        output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
+        output.fillRect(0,0,1530,2720)
+      }
+      // Keep the same mystery silhouette on the phone until the ninth pop.
+      {
+        output.save()
+        const paper = output.createLinearGradient(600, 0, 740, 0)
+        paper.addColorStop(0, '#fff7d6')
+        paper.addColorStop(1, '#fff1c9')
+        output.fillStyle = paper
+        output.beginPath()
+        output.roundRect(604, 837, 132, 125, 22)
+        output.fill()
+        if (!game.openedCover) {
+          output.fillStyle='#aa6329'
+          output.font='900 108px system-ui'
+          output.textAlign='center'
+          output.fillText('?',670,938)
+        } else {
+          if (!Number.isFinite(game.claimAt)) output.filter = 'brightness(0) blur(1.5px)'
+          output.drawImage(art[game.toy], 608, 837, 124, 124)
+        }
+        output.restore()
+      }
+      {
+        // Sample the finished board so the phone shows the very same animation frame.
+        const sample=cells[preview?.cell ?? game.lastPocket ?? 0]
+        output.save()
+        output.beginPath()
+        output.roundRect(786, 846, 173, 172, 32)
+        output.clip()
+        output.drawImage(canvas,sample.x-78,sample.y+kick-78,156,156,786,846,173,172)
+        output.restore()
+      }
+      prizeConfetti(output,game,t,reduced)
+      drawFlight(output,game,art,t,reduced)
+      output.restore()
+      return
+    }
     monitor(t, frames)
     if (mode === 'won') confetti(t)
     for (const x of [121, 237, 338, 452, 578, 659, 820]) {

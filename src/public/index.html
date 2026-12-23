@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta name="theme-color" content="#141d3d">
-  <title>Bụp Bụp! • Mở hộp cùng Vịt</title>
+  <meta name="theme-color" content="#105563">
+  <title>Bóc Bóc! • Mở hộp cùng Vịt</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="game.css">
 </head>
 <body>
-<main id="stage" aria-label="Bụp Bụp! Mở hộp cùng Vịt">
+<main id="stage" aria-label="Bóc Bóc! Mở hộp cùng Vịt">
   <canvas width="941" height="1672" aria-label="Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ."></canvas>
   <div id="loading" role="status">Đang mở hộp…</div>
   <button id="pause" aria-label="Tạm dừng" hidden></button>
@@ -18,13 +18,30 @@
   </button>
   <button id="help" class="small" aria-label="Cách chơi" hidden>?</button>
   <button id="action" hidden>Chơi ngay</button>
+  <button id="chest" aria-label="Thùng đồ chơi" hidden></button>
+  <div id="caption" role="status" hidden></div>
+  <section id="shelf" hidden>
+    <article>
+      <h1>Thùng đồ chơi</h1>
+      <p>Mỗi món đồ chơi có tiếng riêng. Chạm món đã tìm thấy để nghe lại.</p>
+      <div id="toys"></div>
+      <button id="back">Chơi tiếp</button>
+    </article>
+  </section>
+  <section id="delivery" hidden>
+    <video id="unbox" playsinline preload="auto" aria-label="Quét mã và mở kiện hàng"></video>
+    <button id="receive" aria-label="Nhận hàng"></button>
+    <button id="skip" hidden>Bỏ qua ›</button>
+  </section>
   <section id="overlay" hidden>
     <article>
       <h1>Tạm dừng</h1>
       <div id="freeHelp" hidden>
         <p><b>Nhấn giữ</b> bóng bất kỳ đến khi nghe tiếng bụp. Thả sớm để bóng phồng lại.</p>
-        <p>Miết nhẹ ô đã vỡ để nghe tiếng nhựa sột soạt.</p>
-        <p>Bấm <b>Bơm lại</b> bất cứ lúc nào để làm phồng cả tấm.</p>
+        <p>Bóng vàng làm nổ thêm 2–3 bóng bên cạnh. Một bóng bí mật gần đó có thể làm nổ cả tấm trước khi còn 20%.</p>
+        <p>Mở 9 ô che quà với <b>ít lượt nhất</b>. Mỗi bóng tự bóp vỡ tính 1 lượt. Nổ lan miễn phí.</p>
+        <p>Bóp trúng vùng quà để thấy bóng đen mờ. Chạm lại ô ♪ để nghe gợi ý. Đủ 9 ô, đồ chơi hiện màu và phát tiếng riêng.</p>
+        <p><b>Bơm lại</b> từ dưới lên để thử lại. Nếu đã nhận quà, bạn sẽ sang tấm mới.</p>
       </div>
       <div id="memoryHelp">
         <p>Nhớ thứ tự <b>5 ô màu</b> Vịt chỉ. Khi số biến mất, <b>nhấn giữ</b> từng ô theo thứ tự đó đến khi vỡ.</p>
@@ -34,6 +51,7 @@
       </div>
       <button id="resume">Tiếp tục</button>
       <button id="reset">Ván mới</button>
+      <button id="replay" hidden>Nhận hàng lại</button>
     </article>
   </section>
   <span id="status" role="status"></span>

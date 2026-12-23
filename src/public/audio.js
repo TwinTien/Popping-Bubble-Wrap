@@ -108,6 +108,29 @@ export class Sound {
       this.sample(this.buffers[5], 0.22 * rebound, 1.75, 0.055)
     }
   }
+  quack() {
+    const ctx=this.ctx, start=ctx.currentTime+.07
+    const reed=ctx.createOscillator(), voice=ctx.createGain()
+    reed.type='sawtooth'
+    reed.frequency.setValueAtTime(175,start)
+    reed.frequency.linearRampToValueAtTime(316,start+.052)
+    reed.frequency.exponentialRampToValueAtTime(142,start+.32)
+    voice.gain.setValueAtTime(0,start)
+    voice.gain.linearRampToValueAtTime(.58,start+.035)
+    voice.gain.linearRampToValueAtTime(.42,start+.235)
+    voice.gain.exponentialRampToValueAtTime(.001,start+.34)
+    for(const hz of [780,1450,2530]){
+      const band=ctx.createBiquadFilter()
+      band.type='bandpass'
+      band.Q.value=4
+      band.frequency.setValueAtTime(hz,start)
+      band.frequency.linearRampToValueAtTime(hz*.77,start+.31)
+      reed.connect(band).connect(voice)
+    }
+    voice.connect(this.out)
+    reed.start(start)
+    reed.stop(start+.35)
+  }
   splash() {
     const ctx = this.ctx, t = ctx.currentTime
     const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
@@ -161,6 +184,21 @@ export class Sound {
     if (!this.ctx || this.muted) return
     const melody = (notes, delay) => notes.forEach((h, i) => this.chime(h, 0.16, 0.65, i * delay))
     switch (event) {
+      case 'inflate':
+        this.chime(155, 0.09, n ? n/1000 : .52, 0, 575)
+        break
+      case 'prize':
+      case 'listen':
+      case 'toy': {
+        if(event!=='toy' && n===0) return this.quack()
+        const motifs = [[330,230],[530,790,480],[190,275],[1318,1976],[659,784,988,1318],[990,1480],[320,680,1320]]
+        const notes = event==='toy' ? motifs[n].slice(0,1) : motifs[n]
+        const hint=event==='toy'
+        notes.forEach((hz,i) => this.chime(hz,hint ? .09 : .16,hint ? .14 : n===3 ? .65 : .23,
+          (event === 'prize' ? .42 : .08) + i*.115, n===0 ? hz*.68 : hz))
+        if(event==='prize' && strong) motifs.slice(n-2,n+1).flat().forEach((hz,i)=>this.chime(hz,.12,.25,1.46+i*.115))
+        break
+      }
       case 'start':
         melody([523, 659, 784], 0.09)
         break
@@ -225,6 +263,7 @@ export class Sound {
         melody([659, 784, 1046], 0.1)
         break
       case 'win':
+        this.sample(this.buffers[2], 0.48, 0.8)
         melody([392, 523, 659, 784, 1046, 1318, 1568], 0.082)
         this.chime(620, 0.28, 0.24, 0.62, 1400)
         this.chime(1220, 0.22, 0.3, 0.73, 580)
