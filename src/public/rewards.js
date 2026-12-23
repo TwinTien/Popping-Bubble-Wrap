@@ -36,6 +36,13 @@ function underFilm(game,image) {
 }
 
 export function drawRewards(ctx,game,art,t,reduced) {
+  for(const prize of game.prizes) drawShadow(ctx,game,prize,art,t,reduced)
+  if(reduced)return
+  drawStreams(ctx,game,t)
+}
+
+function drawShadow(ctx,board,prize,art,t,reduced){
+  const game=prize===board ? board : Object.assign(Object.create(board),prize)
   const at=game.cells[game.center]
   const note=t-game.noteAt
   ctx.save()
@@ -61,7 +68,8 @@ export function drawRewards(ctx,game,art,t,reduced) {
     ctx.fillText('♪',c.x-20,y)
     ctx.restore()
   }
-  if(reduced)return
+}
+function drawStreams(ctx,game,t){
   for(const stream of game.streams){
     const a=game.cells[stream.from], b=game.cells[stream.to]
     if(game.isFlat(b.i)) continue
@@ -137,10 +145,13 @@ export function prizeConfetti(ctx,game,t,reduced){
 
 export function drawFlight(ctx,game,art,t,reduced){
   if(!Number.isFinite(game.claimAt) || t>=game.arrival) return
-  const age=t-game.revealAt
-  const c=game.cells[game.center], w=filmArea.w/game.cols,h=filmArea.h/game.rows
+  game.prizes.forEach((prize,k)=>drawOneToy(ctx,game,prize,art,t,reduced,k*650))
+}
+function drawOneToy(ctx,game,prize,art,t,reduced,delay){
+  const age=t-game.revealAt-delay
+  const c=game.cells[prize.center], w=filmArea.w/game.cols,h=filmArea.h/game.rows
   const x=filmArea.x+(c.col+.5)*w, y=filmArea.y+(c.row+.5)*h
-  const u=clamp((t-game.liftAt)/(game.arrival-game.liftAt))
+  const u=clamp((t-game.liftAt-delay)/1000)
   const p=reduced?0:u*u*(3-2*u)
   const bounce=reduced?0:Math.sin(Math.PI*clamp(age/460))
   const scale=1+.13*bounce-.84*p
@@ -152,16 +163,26 @@ export function drawFlight(ctx,game,art,t,reduced){
   ctx.shadowColor='rgba(82,43,12,.4)'
   ctx.shadowBlur=15
   ctx.shadowOffsetY=12
-  ctx.drawImage(art[game.toy],-1.34,-1.34,2.68,2.68)
+  ctx.drawImage(art[prize.toy],-1.34,-1.34,2.68,2.68)
   ctx.restore()
 }
 
 export function sheetCaption(game,t){
   const score=game.moves+' lượt'
-  const best='Kỷ lục '+(game.best[game.cells.length]??'–')
-  if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ 9 ô!'
-  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.toy]:'Bơm lại để chơi tiếp')
-  if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.openedCover+'/9 ô'
+  const best='Kỷ lục '+(game.best[game.scoreKey]??'–')
+  if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ '+game.total+' ô!'
+  if(game.level===7 && t>=game.arrival) return score+' • Xong màn 8! Bơm lại từ màn 1'
+  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]:'Bơm lại để chơi tiếp')
+  if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.progressCount+'/'+game.total+' ô'
+  if(game.difficulty){
+    const left='Còn '+game.remaining+' lượt • '
+    if(!game.moves) return left+(game.second?'Tìm 2 món • Giữ đường truyền hơi':'Ô xẹp chặn đường truyền hơi')
+    if(t-game.relayAt<850) return left+'Nổ cộng hưởng!'
+    if(t-game.bonusAt<950) return left+'Trúng rồi! +2 hơi'
+    if(!game.progressCount && t-game.nearAt<1200) return left+'Có tiếng gì gần đây…'
+    if(game.second) return left+game.prizes.map(p=>game.opened(p)+'/9').join('   •   ')
+    return left+(game.progressCount?'Đã mở '+game.progressCount+'/9 ô':'Bóp quanh một ô để dồn hơi')
+  }
   if(!game.moves && !game.level && !game.found.size) return game.limit+' lượt • Bóp 3 bóng quanh một ô để tích khí'
   const opened=game.openedCover
   const left='Còn '+game.remaining+' lượt   •   '

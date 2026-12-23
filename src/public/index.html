@@ -26,6 +26,21 @@
     </div>
   </section>
   <div id="loading" role="status">Đang tải…</div>
+  <button id="parcelMode" hidden aria-label="Chọn độ khó">Easy 1/8 ▾</button>
+  <section id="packages" hidden>
+    <article>
+      <h1>Chọn kiện hàng</h1>
+      <p>Easy · 12 lượt · 1 món</p>
+      <div class="levels"><button data-pack="0">1</button><button data-pack="1">2</button></div>
+      <p>Normal · 11 lượt · 1 món</p>
+      <div class="levels"><button data-pack="2">3</button><button data-pack="3">4</button><button data-pack="4">5</button></div>
+      <p>Hard · 16 lượt · 2 món</p>
+      <div class="levels"><button data-pack="5">6</button><button data-pack="6">7</button><button data-pack="7">8</button></div>
+      <p>Ô xẹp chặn hơi. Giữ lại bóng nối hai cụm để tạo chuỗi nổ.</p>
+      <small>Đổi kiện sẽ bắt đầu ván mới và giữ đồ chơi đã nhận.</small>
+      <button id="closePacks">Quay lại</button>
+    </article>
+  </section>
   <button id="pause" aria-label="Tạm dừng" hidden></button>
   <button id="sound" class="small" aria-label="Tắt tiếng" hidden>
     <svg viewBox="0 0 32 32"><path d="M3 12h6l8-7v22l-8-7H3Z" fill="currentColor" stroke="none"/><path id="waves" d="M21 10q6 6 0 12M25 6q10 10 0 20"/><path id="silent" d="m22 12 8 8m0-8-8 8"/></svg>
@@ -55,9 +70,9 @@
       <h1>Tạm dừng</h1>
       <div id="freeHelp" hidden>
         <p><b>Nhấn giữ</b> bóng bất kỳ đến khi nghe tiếng bụp. Thả sớm để bóng phồng lại.</p>
-        <p>Dồn 3 phần hơi vào một ô bằng cách bóp bóng bên cạnh, kể cả góc chéo. Bóp bóng vàng vừa tạo để nổ lan tối đa 5 ô bên cạnh.</p>
-        <p>Mở đủ 9 ô trong <b id="limitText">12 lượt</b>. Mỗi bóng tự bóp vỡ tính 1 lượt. Nổ lan miễn phí. Hết lượt thì chơi lại tấm này.</p>
-        <p>Gần quà sẽ nghe tiếng khe khẽ. Bóp trúng sẽ thấy bóng mờ. Nếu ô đầu tiên mở trúng quà là bóng thường do bạn bóp, nó truyền 2 phần hơi. Chạm lại ô ♪ để nghe gợi ý. Đủ 9 ô, tấm xốp cuộn lại, hé lộ đồ chơi.</p>
+        <p id="airHelp">Dồn 3 phần hơi vào một ô bằng cách bóp bóng bên cạnh, kể cả góc chéo. Bóp bóng vàng vừa tạo để nổ lan tối đa 5 ô bên cạnh.</p>
+        <p>Mở đủ <span id="goalText">9 ô</span> trong <b id="limitText">12 lượt</b>. Mỗi bóng tự bóp vỡ tính 1 lượt. Nổ lan miễn phí. Hết lượt thì chơi lại tấm này.</p>
+        <p>Gần quà sẽ nghe tiếng khe khẽ. Bóp trúng sẽ thấy bóng mờ. Nếu ô đầu tiên mở trúng quà là bóng thường do bạn bóp, nó truyền 2 phần hơi. Chạm lại ô ♪ để nghe gợi ý. Mở đủ các vùng quà để cuộn tấm xốp.</p>
         <p><b>Bơm lại</b> từ dưới lên để thử lại. Nếu đã nhận quà, bạn sẽ sang tấm mới.</p>
       </div>
       <div id="memoryHelp">

@@ -273,3 +273,16 @@ body:has(#intro:not([hidden])) { background: radial-gradient(ellipse at 36% 38%,
   #stage[inert] #chest, #stage[inert] #action { animation-play-state: paused; }
   @keyframes gleam {to{box-shadow:0 0 4cqw #fffda1,inset 0 0 4cqw #fffd9c}}
 }
+
+#parcelMode{left:4%;top:3%;height:5.4%;width:28%;font-size:4cqw;background:linear-gradient(#ffe38a,#ffa52d);color:#692e10;text-shadow:0 .25cqw #fff0b5}
+#packages{position:absolute;inset:0;z-index:12;background:#082d42aa;display:grid;place-items:center}
+#packages article{font-size:3.9cqw;padding:4cqw 5cqw;width:90%}
+#packages p{margin:1.6cqw 0}
+#packages button{height:12cqw;font-size:5cqw;margin-top:3cqw}
+#packages button[aria-current=true],#closePacks{background:linear-gradient(#279e96,#126260)}
+#packages small{display:block;text-align:center;margin-top:3cqw}
+
+#packages .levels{display:flex;gap:2cqw}
+#packages .levels button{margin:0 0 1cqw;flex:1}
+#packages .levels button[aria-current=true]{box-shadow:inset 0 0 0 .55cqw #ffe9a0,0 .8cqw #5a2608}
+#parcelMode{font-size:3.55cqw}

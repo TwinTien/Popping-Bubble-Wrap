@@ -54,7 +54,7 @@ async function boot() {
   }, storage, reload)
   const art = scene ? await toyArt() : []
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
-  const controls = ['pause', 'sound', 'help', 'action', 'chest', 'caption']
+  const controls = ['parcelMode','pause', 'sound', 'help', 'action', 'chest', 'caption']
   let paused = false,
     frozen = 0,
     offset = 0,
@@ -64,8 +64,12 @@ async function boot() {
     el('sound').classList.toggle('muted', sound.muted)
     el('sound').setAttribute('aria-label', sound.muted ? 'Bật tiếng' : 'Tắt tiếng')
   }
+  const basicHelp=el('airHelp').textContent
   function newSheet(first) {
     game.sheet(clock(), first)
+    el('parcelMode').textContent=['Easy','Normal','Hard'][game.difficulty]+' '+(game.level+1)+'/8 ▾'
+    el('goalText').textContent=game.second?'18 ô của hai món':'9 ô'
+    el('airHelp').textContent=game.difficulty?'Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.':basicHelp
     el('limitText').textContent=game.limit+' lượt'
     canvas.dataset.level = game.level
     canvas.setAttribute('aria-label', game.cells.length + ' bóng. Nhấn giữ để bóp.')
@@ -87,6 +91,25 @@ async function boot() {
     paused = false
     canvas.hidden = false
     updateSoundButton()
+    el('parcelMode').hidden=false
+    el('parcelMode').onclick=()=>{
+      if(paused || (Number.isFinite(game.claimAt) && clock()<game.arrival)) return
+      pause()
+      el('overlay').hidden=true
+      el('packages').hidden=false
+      for(const button of document.querySelectorAll('[data-pack]')){
+        const d=Number(button.dataset.pack)
+        button.setAttribute('aria-current',String(d===game.level))
+        button.onclick=()=>{
+          resume()
+          if(d===game.level) return
+          game.level=d
+          newSheet(true)
+        }
+      }
+      el('closePacks').focus()
+    }
+    el('closePacks').onclick=resume
     el('chest').hidden = false
     el('caption').hidden = false
     el('chest').onclick = () => {
@@ -97,7 +120,7 @@ async function boot() {
       const list = el('toys')
       list.replaceChildren()
       toyNames.forEach((name,i) => {
-        if (i === 6 && game.found.size < 6) return
+        if (i === 6 && game.found.size < 6 && !game.found.has(i)) return
         const button = document.createElement('button')
         button.disabled = !game.found.has(i)
         if (button.disabled) button.textContent='?'
@@ -133,6 +156,7 @@ async function boot() {
   }
   function resume() {
     el('stage').inert = false
+    el('packages').hidden=true
     el('shelf').hidden = true
     offset = performance.now() - frozen
     paused = false
@@ -218,7 +242,7 @@ async function boot() {
         el('caption').classList.toggle('tip', game.moves===0 && !game.level)
         el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
         if(game.exhausted && t>=game.retryAt) {
-          el('retryScore').textContent='Bạn đã mở '+game.openedCover+'/9 ô trong '+game.limit+' lượt.'
+          el('retryScore').textContent='Bạn đã mở '+game.progressCount+'/'+game.total+' ô trong '+game.limit+' lượt.'
           controls.forEach(id=>{el(id).inert=true})
           el('outOfMoves').hidden=false
           el('retrySheet').focus()

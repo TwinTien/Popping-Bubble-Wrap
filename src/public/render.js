@@ -837,7 +837,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     if (scene) {
       for(const c of cells){
         const level=game.charge[c.i]
-        if(!level || level===3 || game.presses.has(c.i)) continue
+        if(!level || level>=3 || game.presses.has(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(!reduced && age<120) continue
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : 0
@@ -850,7 +850,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         const age=t-game.chargedAt[c.i]
         if(!reduced && age<120) continue
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : .24*sin(age/85)
-        drawPocket(g,c,game.material,false,null,3,swell)
+        drawPocket(g,c,game.material,false,null,game.charge[c.i],swell)
       }
     }
     if(scene && t<game.revealAt){
@@ -936,20 +936,27 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.beginPath()
         output.roundRect(604, 837, 132, 125, 22)
         output.fill()
-        if (!game.openedCover) {
-          output.fillStyle='#aa6329'
-          output.font='900 108px system-ui'
-          output.textAlign='center'
-          output.fillText('?',670,938)
-        } else {
-          if (t<game.revealAt) output.filter = 'brightness(0) blur(1.5px)'
-          output.drawImage(art[game.toy], 608, 837, 124, 124)
+        for(const [k,p] of game.prizes.entries()){
+          const w=game.second?64:124, x=game.second?606+64*k:608
+          output.save()
+          if(!game.opened(p)){
+            output.fillStyle='#aa6329'
+            output.font='900 '+(game.second?64:108)+'px system-ui'
+            output.textAlign='center'
+            output.fillText('?',x+w/2,900+w*.3)
+          }else{
+            if(t<game.revealAt) output.filter='brightness(0) blur(1.5px)'
+            output.drawImage(art[p.toy],x,900-w/2,w,w)
+          }
+          output.restore()
         }
         output.restore()
       }
       {
         // Sample the finished board so the phone shows the very same animation frame.
-        const sample=cells[preview?.cell ?? game.lastPocket ?? 0]
+        const full=game.highlights
+        const zoom=full && preview?.id==null && t-full.t>120 && t-full.t<1500 && game.charge[full.i]===5
+        const sample=cells[zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
         output.save()
         output.beginPath()
         output.roundRect(786, 846, 173, 172, 32)
