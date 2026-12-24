@@ -24,8 +24,7 @@ export function deskWrapPose(seconds, cfg) {
 
 // The animated stream continues on the gameplay canvas.
 export function createIntroArt(master, board, images, cfg) {
-  let [skyline, desk, nod, rest, menu, mist, parcelArt, childhoodDuck] = images
-  let family = images[8]
+  let [skyline, desk, nod, rest, menu, mist, parcelArt, family] = images
   let idle = 0, muted = false
   const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
     TAU = PI * 2
@@ -1784,13 +1783,6 @@ export function createIntroArt(master, board, images, cfg) {
         const crop = new Path2D()
         crop.roundRect(20, 20, 512, 450, 6)
         g.clip(crop)
-        if (level === 1 && childhoodDuck) {
-          const scale = max(512 / childhoodDuck.width, 450 / childhoodDuck.height)
-          const w = childhoodDuck.width * scale, h = childhoodDuck.height * scale
-          pic(childhoodDuck, 276 - w/2, 245 - h/2, w, h)
-          rect(21, 21, 510, 448, null, '#6e381d66', 4, 5)
-          return
-        }
         const sky = dusk ? ['#423e86','#ae75a0','#ffbf8a'] : ['#4ba5da','#9be3e6','#fff1bc']
         rect(20, 20, 512, 320, lin(0, 20, 0, 315, ...sky))
         halo(411, 132, 147, '#ffe798', 0.85)

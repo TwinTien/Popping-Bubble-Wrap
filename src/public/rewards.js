@@ -15,11 +15,11 @@ function underFilm(game,image) {
   layer.width=layer.height=480
   const g=layer.getContext('2d')
   const extent=spacing*2.68, inset=(480-extent)/2
-  g.filter='blur('+(19-opened)+'px)'
+  g.filter='blur('+(11-opened*.75)+'px)'
   g.drawImage(image,inset,inset,extent,extent)
   g.filter='none'
   g.globalCompositeOperation='source-in'
-  g.fillStyle='rgba(8,6,5,'+(.23+.034*opened)+')'
+  g.fillStyle='rgba(8,6,5,'+(.29+.034*opened)+')'
   g.fillRect(0,0,480,480)
   // Keep the reflections on intact domes in front of the shadow.
   g.globalCompositeOperation='destination-out'
@@ -58,7 +58,7 @@ function drawShadow(ctx,board,prize,art,t,reduced){
   }
   ctx.restore()
   if(note<650){
-    const c=game.cells[game.spot]
+    const c=game.cells[game.noteCell]
     ctx.save()
     ctx.font='bold 82px Arial'
     ctx.lineWidth=9

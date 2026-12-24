@@ -2,14 +2,14 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { introImages, introFoley } from '../public/intro.js'
-import { backgroundMusic } from '../public/audio.js'
+import { backgroundMusic, duckSound, rattleSound } from '../public/audio.js'
 const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
 const preview = process.argv.includes('--sunlit')
 const modeAssets = packed.config.freePlay
-  ? ['board.webp', ...(packed.config.gameplayOnly ? [] : [...introImages, introFoley]), backgroundMusic]
+  ? ['board.webp', 'memory-toys.png', duckSound, rattleSound, ...(packed.config.gameplayOnly ? [] : [...introImages, introFoley]), backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
 if (packed.config.freePlay && !packed.config.gameplayOnly) modeAssets.push(...(packed.config.dream.family ?? []))
 for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
@@ -19,13 +19,14 @@ for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
     'data:' + mime + ';base64,' + readFileSync(new URL('assets/' + name, root)).toString('base64')
 }
 // Bundle relative ES modules in dependency order for file:// play.
-const js = ['game', 'cascade', 'toys', 'pockets', 'rewards', 'audio', 'membrane', 'render', 'intro-art', 'intro', 'main']
+const bundle = names => names
   .map((name) =>
     read(name + '.js')
       .replace(/^import .* from ['"].*['"];?\s*$/gm, '')
       .replace(/^export /gm, ''),
   )
   .join('\n')
+const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'toy-audio', 'audio', 'membrane', 'render', 'intro-art', 'intro', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css') + '</style>')
 const version = JSON.parse(read('../package.json')).version
@@ -40,3 +41,15 @@ mkdirSync(output, { recursive: true })
 const file = new URL(preview ? 'Sunlit.html' : 'Bup-Bup.html', output)
 writeFileSync(file, html)
 console.log(fileURLToPath(file))
+
+if (!preview && packed.config.freePlay) {
+  const page = read('../tools/toy-sounds.html')
+    .replace('/* GAME */', () => bundle(['game', 'cascade', 'toys', 'toy-audio', 'audio']))
+    .replace('/* CONFIG */', () => JSON.stringify(packed.config))
+    .replace('RATTLE_URL', () => packed.assets[rattleSound])
+    .replace('DUCK_URL', () => packed.assets[duckSound])
+    .replace('ATLAS_URL', () => packed.assets['memory-toys.png'])
+  const demo = new URL('Toy-Sounds.html', output)
+  writeFileSync(demo, page)
+  console.log(fileURLToPath(demo))
+}

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Game, cells } from '../public/game.js'
 import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
-import { createHaptics, Sound } from '../public/audio.js'
+import { makeToyBuffers } from '../public/toy-audio.js'
+import { createHaptics, duckCue, Sound } from '../public/audio.js'
 import { sheetMotion, magnifierPose } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
 const cfg = { ...tuning, freePlay: false }
@@ -18,7 +19,7 @@ test('music loops once through the master gain without restarting on mute or res
     createGain: () => ({
       gain: {
         setValueAtTime() {},
-        linearRampToValueAtTime(v) { assert.ok(v > 0 && v <= 1) },
+        linearRampToValueAtTime(v) { assert.equal(v, tuning.musicVolume) },
       },
       connect(target) { assert.equal(target, sound.out) },
     }),
@@ -45,6 +46,91 @@ test('music loops once through the master gain without restarting on mute or res
   assert.equal(sources.length, 1)
   assert.equal(sources[0].buffer, buffer)
   assert.equal(sources[0].loop, true)
+})
+
+test('duck recording skips silence before short hints and preserves both channels', () => {
+  const data = [new Float32Array(500), new Float32Array(500)]
+  data[0][300] = .5
+  data[1][301] = -.25
+  const cue = duckCue({createBuffer(ch, n) {
+    const channels = Array.from({length:ch}, () => new Float32Array(n))
+    return {getChannelData:i=>channels[i]}
+  }}, {numberOfChannels:2, length:500, sampleRate:1000, getChannelData:i=>data[i]})
+  assert.equal(cue.getChannelData(0)[5], .5)
+  assert.equal(cue.getChannelData(1)[6], -.25)
+})
+
+test('seven toy effects have audible attacks, bounded peaks and clean ends', () => {
+  const toys = makeToyBuffers({ createBuffer(channels, length, rate) {
+    const pcm = new Float32Array(length)
+    return {duration:length/rate, getChannelData:()=>pcm}
+  }})
+  assert.equal(toys.length,7)
+  assert.ok(toys[1].duration <= .6, 'a single phone ring')
+  assert.ok(toys[4].duration <= .35, 'mechanical shutter without film feed')
+  for(const toy of toys){
+    const data = toy.getChannelData(0)
+    assert.ok(toy.duration < 1.4)
+    assert.ok(data.slice(0,1200).some(x => Math.abs(x) > .05))
+    assert.ok(data.every(x => Math.abs(x) < .79))
+    assert.ok(data[0] === 0 && data.at(-1) === 0)
+  }
+})
+
+test('one shadow tap plays a full cue for each toy, even after a nearby hint', () => {
+  const sound = new Sound(tuning), lengths = []
+  sound.toys = makeToyBuffers({createBuffer(c,n,rate){
+    const pcm=new Float32Array(n)
+    return {duration:n/rate,getChannelData:()=>pcm}
+  }})
+  sound.ctx = {
+    currentTime:0,
+    createGain:()=>({gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}},connect(){}}),
+    createBufferSource:()=>({connect(node){return node},stop(){},start(t,at,len){lengths.push(len)}})
+  }
+  sound.toys.forEach((buf,i)=>{
+    sound.play('toyNear',i)
+    sound.play('toy',i)
+    sound.play('toyHit',i)
+    assert.deepEqual(lengths.splice(0),[.16,buf.duration])
+  })
+})
+
+test('SFX boost stays linear for a soft hit and leaves room for music on stacked pops', () => {
+  const sound = new Sound(tuning)
+  sound.out = {}
+  const peak = {connect(target) { assert.equal(target, sound.out) }}
+  sound.ctx = {
+    createWaveShaper: () => peak,
+    createGain: () => ({gain:{}, connect(target) { assert.equal(target, peak); return target }}),
+  }
+  sound.connectEffects()
+  const curve = peak.curve
+  const slope = curve[(curve.length-1)*9/16] * 8 * sound.sfx.gain.value
+  assert.ok(Math.abs(slope - tuning.sfxVolume) < .001)
+  assert.ok(slope > 1 && tuning.musicVolume < .28)
+  assert.ok(curve.every(x => (Math.abs(x)+tuning.musicVolume)*tuning.volume < 1))
+})
+
+test('scene and UI cues use prepared film samples and respect mute', () => {
+  const sound = new Sound(tuning)
+  sound.ctx = {}
+  sound.buffers = {0: {}, 1: {}, 5: {}}
+  const played = []
+  sound.sample = (buffer, gain) => {
+    assert.ok(buffer && gain > 0 && gain <= 1)
+    played.push(buffer)
+  }
+  for (const cue of ['frameSlide', 'shelfOpen', 'postcard', 'parcelLand', 'emptySheet']) {
+    played.length = 0
+    sound.play(cue)
+    assert.ok(played.length > 0, cue)
+    const count = played.length
+    sound.mute()
+    sound.play(cue)
+    assert.equal(played.length, count)
+    sound.mute()
+  }
 })
 
 test('free play opens fully inflated, never runs the memory sequence and stays playable after 30 pops', () => {
@@ -743,6 +829,46 @@ function fixedSheet(events=[]){
   g.spot=16
   return g
 }
+
+test('tapping popped cover cells replays the toy without another move or pop',()=>{
+  const events=[], g=fixedSheet(events)
+  squeeze(g,g.center,500)
+  g.pop(0,1000)
+  events.length=0
+  const before=[g.moves,g.count,g.progressCount,g.chain]
+  for(const [t,i] of [[1200,g.center],[1400,g.center],[1600,0]]){
+    const {x,y}=g.cells[i]
+    g.down(t,x,y,1)
+    g.up(t+20,1)
+  }
+  assert.deepEqual(events.filter(e=>e==='toy'),['toy','toy'])
+  assert.equal(g.noteCell,g.center)
+  assert.equal(g.noteAt,1400)
+  assert.deepEqual([g.moves,g.count,g.progressCount,g.chain],before)
+})
+
+test('Hard replays only the revealed toy under each finger, including visible pre-flats',()=>{
+  const heard=[]
+  const g=trial(7,(event,id)=>{if(event==='toy') heard.push(id)})
+  const tap=(p,t)=>{
+    const {x,y}=g.cells[p.cover.find(i=>g.preFlat.has(i))]
+    g.down(t,x,y,1)
+    g.up(t+10,1)
+  }
+  tap(g,500)
+  assert.deepEqual(heard,[])
+  g.pop(g.center,700)
+  heard.length=0
+  tap(g.second,800)
+  tap(g,900)
+  assert.deepEqual(heard,[5])
+  g.pop(g.second.center,1100)
+  heard.length=0
+  tap(g.second,1200)
+  tap(g,1300)
+  assert.deepEqual(heard,[6,5])
+  assert.equal(g.moves,0)
+})
 
 test('nearby pops hint without showing the toy, first direct hit doubles air once',()=>{
   const events=[], g=fixedSheet(events)

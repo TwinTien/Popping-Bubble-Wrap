@@ -16,6 +16,7 @@
     "durationMs": 15600,
     "overheadAtMs": 10330,
     "filmExit": { "zoom": 1.85, "fadeMs": 1050, "approachMs": 1000 },
+    "deskFoleyInMs": 1350,
     "cutAtMs": 11290,
     "openAtMs": 12500,
     "memoryReadyMs": 2250,
@@ -107,6 +108,7 @@
   "swipeSlop": 0.015,
   "swipeCommit": 0.56,
   "rollSpeed": 0.00105,
-  "musicVolume": 0.28,
+  "musicVolume": 0.12,
+  "sfxVolume": 1.35,
   "volume": 0.72
 }

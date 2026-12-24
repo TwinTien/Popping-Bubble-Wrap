@@ -1,6 +1,5 @@
 import { createIntroArt } from './intro-art.js'
 
-const duckMemory = 'intro/duck-memory.png'
 export const introImages = [
   'intro/midnight.png',
   'intro/midnight-wrap.png',
@@ -9,7 +8,6 @@ export const introImages = [
   'intro/menu.png',
   'intro/memory-mist.png',
   'intro/closed-ref.png',
-  duckMemory,
 ]
 export const introFoley = 'intro/dream-foley.mp3'
 
@@ -168,7 +166,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
   const toggle = root.querySelector('#toggleAudio')
   const ctx = sound.ctx
   const [images, foley, family] = await Promise.all([
-    Promise.all(introImages.map(name => name === duckMemory ? loadImage(name).catch(() => null) : loadImage(name))),
+    Promise.all(introImages.map(name => loadImage(name))),
     loadEffects(ctx, asset(introFoley)),
     cfg.family && Promise.all(cfg.family.map(name => loadImage(name))),
   ])
@@ -217,15 +215,17 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
     effectsLevel?.disconnect()
     const now = ctx.currentTime, end = now + until - from
     effectsLevel = ctx.createGain()
-    effectsLevel.gain.setValueAtTime(0, now)
-    effectsLevel.gain.linearRampToValueAtTime(0.62, now + 0.1)
+    // Skip the baked keyboard taps without shifting the desk pop or later cuts.
+    const delay = from === 0 ? cfg.deskFoleyInMs / 1000 : 0
+    effectsLevel.gain.setValueAtTime(0, now + delay)
+    effectsLevel.gain.linearRampToValueAtTime(0.62, now + delay + 0.1)
     effectsLevel.gain.setValueAtTime(0.62, end - 0.6)
     effectsLevel.gain.linearRampToValueAtTime(0, end)
-    effectsLevel.connect(sound.out)
+    effectsLevel.connect(sound.sfx)
     effects = ctx.createBufferSource()
     effects.buffer = foley
     effects.connect(effectsLevel)
-    effects.start(now, from, until - from)
+    effects.start(now + delay, from + delay, until - from - delay)
   }
   const tape = bindTape(cut, view, sound, () => root.inert, value => {
     progress = value
@@ -281,7 +281,9 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
             if (reel && !reel.done && elapsed + step >= insertAt) {
               const before = Math.max(0, insertAt - elapsed)
               const waiting = reel.time < reel.parcelAt
+              const previous = reel.time
               advance = before + reel.advance(step - before)
+              if (reel.stops.some(stop => previous < stop && reel.time >= stop)) sound.play('frameSlide')
               if (waiting && reel.time >= reel.parcelAt) {
                 playEffects(reel.parcelStart, cutAt)
               }

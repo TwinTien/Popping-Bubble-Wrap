@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bụp Bụp • Nghe thử đồ chơi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 20%,#48b5b4,#146078 85%);color:#fff5d9;text-align:center;font:600 16px system-ui,sans-serif}
+main{width:min(94vw,820px);padding:24px 0}
+h1{margin:0;color:#ffe69c;font-size:clamp(27px,5vw,42px);letter-spacing:-1px;text-shadow:0 3px #823e1a}
+p{margin:9px 0 18px}
+button,select{font:inherit;cursor:pointer;color:#613619;background:#ffefce;border:2px solid #824721;border-radius:20px;box-shadow:0 4px #703b22;padding:10px 15px;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:4px solid white;outline-offset:4px}
+nav{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+#all{background:linear-gradient(#ffdf79,#ffad48);min-width:130px;font-weight:800}
+#list{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 2%;margin:26px 0 18px}
+#list button{width:23%;display:grid;justify-items:center;gap:6px;font-weight:800;background:linear-gradient(#fff9df,#ffd796);padding:12px 2px}
+canvas{width:82%;height:auto;filter:drop-shadow(0 4px 2px #86421640)}
+#list button.active,button:active{transform:translateY(3px);box-shadow:0 1px #703b22,0 0 0 4px #fff8ae;background:#ffcc67}
+.blind canvas{filter:brightness(0) opacity(.83) blur(.6px)}
+#reveal{margin-top:10px;font-size:14px}
+output{display:block;min-height:1.6em}
+@media(max-width:600px){#list button{width:31.5%;font-size:14px}nav{font-size:14px}button,select{padding:10px}#all{min-width:112px}p{font-size:14px}}
+</style>
+<main>
+<h1>Âm thanh đồ chơi</h1>
+<p>Chạm một bóng, đoán món đồ rồi mở đáp án.</p>
+<nav><select id="mode" aria-label="Tình huống phát âm thanh">
+<option value="blind">Đoán qua bóng</option>
+<option value="listen">Trong tủ đồ chơi</option>
+<option value="toy">Chạm bóng đen</option>
+<option value="toyNear">Nổ gần đồ chơi</option>
+</select><button id="all" disabled>▶ Nghe tất cả</button></nav>
+<div id="list"></div>
+<output id="status">Đang tải hình…</output>
+<button id="reveal" hidden>Xem đáp án</button>
+</main>
+<script type="module">
+/* GAME */
+const sound = new Sound(/* CONFIG */)
+const all = document.querySelector('#all'), mode = document.querySelector('#mode')
+const list = document.querySelector('#list'), status = document.querySelector('#status')
+const atlas = new Image()
+atlas.src = 'ATLAS_URL'
+const reveal = document.querySelector('#reveal')
+let timer, serial = 0, ready, playingAll = false, order = [], selected
+const blind = () => mode.value === 'blind'
+function label(i){
+  return blind() ? 'Bóng số ' + (i+1) : toyNames[order[i]]
+}
+function stop(){
+  serial++
+  playingAll = false
+  clearTimeout(timer)
+  all.textContent = '▶ Nghe tất cả'
+  list.querySelector('.active')?.classList.remove('active')
+  status.textContent = selected == null ? '' : label(selected)
+  if(sound.sfx){
+    sound.toyVoices.clear()
+    sound.sfx.disconnect()
+    sound.sfx = null
+  }
+}
+async function play(index, sequence){
+  stop()
+  reveal.hidden = true
+  const run = serial
+  try {
+    ready ??= sound.prepare(file => file === rattleSound ? 'RATTLE_URL' : 'DUCK_URL', { effectsOnly:true })
+    await Promise.all([ready, sound.ctx.resume()])
+    if(run !== serial) return
+    if(!sound.sfx) sound.connectEffects()
+    playingAll = sequence
+    if(sequence) all.textContent = '■ Dừng'
+    function next(i){
+      if(run !== serial) return
+      list.querySelector('.active')?.classList.remove('active')
+      list.children[i].classList.add('active')
+      selected = i
+      status.textContent = label(i)
+      reveal.hidden = !blind()
+      sound.play(blind() ? 'toy' : mode.value, order[i])
+      timer = setTimeout(sequence && i+1 < toyNames.length ? () => next(i+1) : stop,
+        mode.value === 'toyNear' ? 750 : sound.toys[order[i]].duration * 1000 + 350)
+    }
+    next(index)
+  } catch { status.textContent = 'Không mở được âm thanh. Hãy thử lại trong trình duyệt.' }
+}
+mode.onchange = renderList
+reveal.onclick = () => {
+  stop()
+  const tile = list.children[selected]
+  tile.classList.remove('blind')
+  tile.lastChild.textContent = toyNames[order[selected]]
+  status.textContent = label(selected) + ' · ' + toyNames[order[selected]]
+  reveal.hidden = true
+}
+all.onclick = () => playingAll ? stop() : play(0,true)
+document.onvisibilitychange = () => { if(document.hidden) stop() }
+await atlas.decode()
+const sprites = toyArt(atlas)
+function renderList(){
+  selected = null
+  stop()
+  reveal.hidden = true
+  list.replaceChildren()
+  document.querySelector('p').textContent = blind()
+    ? 'Chạm một bóng, đoán món đồ rồi mở đáp án.'
+    : 'Chạm từng món để nghe riêng, không có nhạc nền.'
+  order = sprites.map((_,i)=>i)
+  if(blind()) for(let i=order.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1))
+    ;[order[i],order[j]] = [order[j],order[i]]
+  }
+  order.forEach((id,i)=>{
+    const button = document.createElement('button')
+    button.classList.toggle('blind',blind())
+    button.append(sprites[id],label(i))
+    button.onclick = () => play(i,false)
+    list.append(button)
+  })
+  all.disabled = false
+}
+renderList()
+</script>
+</html>

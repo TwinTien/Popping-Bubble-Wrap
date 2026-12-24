@@ -1,6 +1,6 @@
 import { Game } from './game.js'
 
-export const toyNames = ['Vịt phi công','Mèo mun','Cún đốm','Chuông vàng','Hộp nhạc','Tàu hỏa','Tên lửa']
+export const toyNames = ['Vịt cao su','Điện thoại','Kèn bóp','Đàn piano','Máy ảnh','Búp bê','Xúc xắc vịt']
 export const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
 export const parcelScale = 1.22
@@ -168,9 +168,16 @@ export class Cascade extends Game {
       return
     }
     for (const press of this.presses.values()) if (press.id===id && this.count===this.cells.length-1) press.duration=this.cfg.pressMs+200
-    for(const p of this.prizes) if (this.rubs.get(p.spot)?.id===id) this.note(t,p)
+    // Pre-flattened pockets must not give away an unrevealed prize.
+    for(const rub of this.rubs.values()){
+      if(rub.id!==id) continue
+      const prize=this.prizes.find(p=>p.cover.includes(rub.cell))
+      if(prize && this.opened(prize)) this.note(t,prize,rub.cell)
+      break
+    }
   }
-  note(t,p=this) {
+  note(t,p=this,cell=p.spot) {
+    p.noteCell=cell
     p.noteAt=t
     this.sound('toy',p.toy)
   }
@@ -272,7 +279,10 @@ export class Cascade extends Game {
       }
       if(near) this.nearAt=t
       // Rapid free pops share one audible response. Keep the replayable note.
-      if(i===prize.spot) prize.noteAt=t
+      if(i===prize.spot){
+        prize.noteCell=i
+        prize.noteAt=t
+      }
       if(press || t-this.hintAt>=230){
         this.hintAt=t
         if(i===prize.spot) this.note(t,prize)

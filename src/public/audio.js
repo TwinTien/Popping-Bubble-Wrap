@@ -1,3 +1,5 @@
+import { makeToyBuffers } from './toy-audio.js'
+
 // Hold pulses follow actual progress, so cancelling a press cannot leave a queued ramp.
 export function createHaptics(cfg, vibrate) {
   const levels = new Map()
@@ -19,6 +21,22 @@ export function createHaptics(cfg, vibrate) {
   }
 }
 
+export const duckSound = 'toy-duck.mp3'
+export const rattleSound = 'rattle.wav'
+
+// Keep the source MP3 intact. Remove encoder padding and lead-in for short hints.
+export function duckCue(ctx, decoded) {
+  const samples = decoded.getChannelData(0), rate = decoded.sampleRate
+  const onset = samples.findIndex(x => Math.abs(x) > .02)
+  if (onset < 0) throw new Error('Silent duck recording')
+  const start = Math.max(0, onset - Math.round(rate * .005))
+  const cue = ctx.createBuffer(decoded.numberOfChannels, decoded.length - start, rate)
+  for (let i = 0; i < decoded.numberOfChannels; i++) {
+    cue.getChannelData(i).set(decoded.getChannelData(i).subarray(start))
+  }
+  return cue
+}
+
 export const backgroundMusic = 'intro/lullaby-loop.mp3'
 
 export class Sound {
@@ -28,15 +46,31 @@ export class Sound {
     this.clips = {}
     this.buffers = {}
     this.holds = new Map()
+    this.toyVoices = new Map()
   }
-  async prepare(asset) {
+  async prepare(asset, { effectsOnly = false } = {}) {
     const Context = window.AudioContext || window.webkitAudioContext
     if (!Context) return
     const ctx = (this.ctx = new Context({ latencyHint: 'interactive' }))
     this.out = ctx.createGain()
     this.out.gain.value = this.cfg.volume
     this.out.connect(ctx.destination)
+    this.connectEffects()
     this.prepareFilm()
+    if (this.cfg.freePlay || effectsOnly) {
+      this.toys = makeToyBuffers(ctx)
+      await Promise.all([[0, duckSound], [6, rattleSound]].map(async ([id, file]) => {
+        try {
+          const response = await fetch(asset(file))
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const decoded = await ctx.decodeAudioData(await response.arrayBuffer())
+          this.toys[id] = id === 0 ? duckCue(ctx, decoded) : decoded
+        } catch (err) {
+          console.warn('Using synthesized fallback for ' + file, err)
+        }
+      }))
+    }
+    if (effectsOnly) return
     if (this.cfg.freePlay) {
       const response = await fetch(asset(backgroundMusic))
       if (!response.ok) throw new Error('Music HTTP ' + response.status)
@@ -64,6 +98,20 @@ export class Sound {
     track.connect(level).connect(this.out)
     track.start()
     this.music = track
+  }
+  connectEffects() {
+    const ctx = this.ctx
+    // Leave normal hits linear. Round only loud overlaps before mixing in music.
+    const peak = ctx.createWaveShaper()
+    const range = 4, knee = .85, headroom = .3
+    peak.curve = Float32Array.from({length: 4097}, (_, i) => {
+      const x = (i / 2048 - 1) * range
+      if (Math.abs(x) <= knee) return x
+      return Math.sign(x) * (knee + headroom * Math.tanh((Math.abs(x) - knee) / headroom))
+    })
+    this.sfx = ctx.createGain()
+    this.sfx.gain.value = this.cfg.sfxVolume / range
+    this.sfx.connect(peak).connect(this.out)
   }
   prepareFilm() {
     const ctx = this.ctx
@@ -111,7 +159,7 @@ export class Sound {
     filter.frequency.value = 480
     filter.Q.value = 2.2
     gain.gain.value = 0
-    source.connect(filter).connect(gain).connect(this.out)
+    source.connect(filter).connect(gain).connect(this.sfx)
     source.start(0, Math.random())
     source.stop(ctx.currentTime + (this.cfg.pressMs + 200) / 1000 + 0.1)
     this.holds.set(cell, { source, filter, gain })
@@ -130,34 +178,33 @@ export class Sound {
       this.sample(this.buffers[5], 0.22 * rebound, 1.75, 0.055)
     }
   }
-  quack(hint=0) {
-    const ctx=this.ctx, start=ctx.currentTime+.07
-    const reed=ctx.createOscillator(), voice=ctx.createGain()
-    reed.type='sawtooth'
-    reed.frequency.setValueAtTime(175,start)
-    reed.frequency.linearRampToValueAtTime(316,start+.052)
-    reed.frequency.exponentialRampToValueAtTime(142,start+.32)
-    voice.gain.setValueAtTime(0,start)
-    voice.gain.linearRampToValueAtTime(.58,start+.035)
-    voice.gain.linearRampToValueAtTime(.42,start+.235)
-    voice.gain.exponentialRampToValueAtTime(.001,start+.34)
-    for(const hz of [780,1450,2530]){
-      const band=ctx.createBiquadFilter()
-      band.type='bandpass'
-      band.Q.value=4
-      band.frequency.setValueAtTime(hz,start)
-      band.frequency.linearRampToValueAtTime(hz*.77,start+.31)
-      reed.connect(band).connect(voice)
+  playToy(event, id) {
+    const buffer = this.toys[id]
+    if (!buffer) return
+    const ctx = this.ctx, now = ctx.currentTime
+    const near = event === 'toyNear', hit = event === 'toyHit'
+    const full = event === 'listen' || event === 'prize' || event === 'toy'
+    const length = full ? buffer.duration : Math.min(buffer.duration, near ? .16 : .24)
+    const volume = near ? .24 : hit ? .61 : 1
+    const previous = this.toyVoices.get(id)
+    if (previous) {
+      if ((near || hit) && now < previous.until) return
+      previous.gain.cancelScheduledValues(now)
+      previous.gain.setTargetAtTime(0, now, .004)
+      previous.source.stop(now + .022)
     }
-    if(hint){
-      const gate=ctx.createGain()
-      gate.gain.setValueAtTime(hint,start)
-      gate.gain.setValueAtTime(hint,start+.081)
-      gate.gain.exponentialRampToValueAtTime(.0001,start+.127)
-      voice.connect(gate).connect(this.out)
-    } else voice.connect(this.out)
-    reed.start(start)
-    reed.stop(start+.35)
+    const source = ctx.createBufferSource(), level = ctx.createGain()
+    source.buffer = buffer
+    const start = now + (near || hit ? .045 : 0)
+    level.gain.value = volume
+    level.gain.setValueAtTime(volume, start + length - .052)
+    level.gain.linearRampToValueAtTime(0, start + length)
+    source.connect(level).connect(this.sfx)
+    this.toyVoices.set(id, {source, gain:level.gain, until:start+length})
+    source.onended = () => {
+      if (this.toyVoices.get(id)?.source === source) this.toyVoices.delete(id)
+    }
+    source.start(start, 0, length)
   }
   splash() {
     const ctx = this.ctx, t = ctx.currentTime
@@ -169,7 +216,7 @@ export class Sound {
     gain.gain.setValueAtTime(0, t)
     gain.gain.linearRampToValueAtTime(0.88, t + 0.019)
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.39)
-    noise.connect(filter).connect(gain).connect(this.out)
+    noise.connect(filter).connect(gain).connect(this.sfx)
     noise.start(t)
     noise.stop(t + 0.4)
   }
@@ -188,7 +235,7 @@ export class Sound {
     s.buffer = buf
     s.playbackRate.value = rate
     v.gain.value = gain
-    s.connect(v).connect(this.out)
+    s.connect(v).connect(this.sfx)
     s.start(this.ctx.currentTime + delay, offset)
   }
   chime(hz, gain = 0.15, duration = 0.35, delay = 0, end = hz) {
@@ -201,7 +248,7 @@ export class Sound {
     v.gain.setValueAtTime(0, t)
     v.gain.linearRampToValueAtTime(gain, t + 0.006)
     v.gain.exponentialRampToValueAtTime(0.0001, t + duration)
-    s.connect(v).connect(this.out)
+    s.connect(v).connect(this.sfx)
     s.start(t)
     s.stop(t + duration)
   }
@@ -213,6 +260,24 @@ export class Sound {
     if (!this.ctx || this.muted) return
     const melody = (notes, delay) => notes.forEach((h, i) => this.chime(h, 0.16, 0.65, i * delay))
     switch (event) {
+      case 'frameSlide':
+        this.sample(this.buffers[5], .14, 1.35, .032)
+        break
+      case 'postcard':
+        this.sample(this.buffers[5], .28, .68)
+        break
+      case 'shelfOpen':
+        this.sample(this.buffers[5], .24, .95)
+        this.sample(this.buffers[1], .32, .86, 0, .09)
+        break
+      case 'parcelLand':
+        this.sample(this.buffers[0], .52, .58)
+        this.sample(this.buffers[5], .26, .82)
+        break
+      case 'emptySheet':
+        this.sample(this.buffers[5], .38, .58)
+        this.sample(this.buffers[0], .28, .52, 0, .15)
+        break
       case 'airTransfer':
         this.chime(265+65*n,.054,.16,.065,385+118*n)
         if(n===3) this.chime(785,.075,.21,.2,1046)
@@ -225,35 +290,11 @@ export class Sound {
         break
       case 'toyNear':
       case 'toyHit':
-      case 'toy': {
-        const volume=event==='toyNear' ? .28 : 1
-        if(n===0) return this.quack(volume*.48)
-        const [from,to,harmonic]=[null,[530,790,2],[275,140,2],[1318,1318,1.5],[659,659,2],[990,1040,1.5],[320,890,2]][n]
-        this.chime(from,.14*volume,.21,.085,to)
-        this.chime(from*harmonic,.055*volume,.15,.085,to*harmonic)
-        break
-      }
+      case 'toy':
       case 'prize':
-      case 'listen': {
-        if(n===0) return this.quack()
-        // Delay in seconds, pitch contour, duration and peak gain.
-        const voices=[
-          [],
-          [[.12,460,830,.23,.14],[.29,820,410,.44,.13]],
-          [[.05,345,152,.17,.19],[.36,390,206,.15,.15]],
-          [[.08,1318,1318,.72,.14],[.26,1976,1976,.76,.11]],
-          [659,784,988,1318].map((hz,i)=>[.17+i*.155,hz,hz,.42,.12]),
-          [[.06,740,784,.17,.14],[.28,950,1046,.39,.14],[.28,1425,1569,.35,.055]],
-          [[.02,172,130,.10,.12],[.17,224,182,.1,.12],[.33,260,1420,.59,.15]]
-        ]
-        for(const [delay,hz,end,duration,level] of voices[n]){
-          this.chime(hz,level,duration,delay,end)
-          if(n===1 || n===2) this.chime(hz*2,level*.43,duration*.86,delay,end*2)
-        }
-        const motifs = [[330,230],[530,790,480],[190,275],[1318,1976],[659,784,988,1318],[990,1480],[320,680,1320]]
-        if(event==='prize' && strong) motifs.slice(n-2,n+1).flat().forEach((hz,i)=>this.chime(hz,.12,.25,chain/1000+i*.115))
+      case 'listen':
+        this.playToy(event, n)
         break
-      }
       case 'start':
         melody([523, 659, 784], 0.09)
         break

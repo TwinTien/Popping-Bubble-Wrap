@@ -81,12 +81,13 @@ async function boot() {
     canvas.setAttribute('aria-label', 'Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ.')
   }
   const sound = new Sound(cfg)
-  const [parcel, duck, domes, wrap, scene] = await Promise.all([
+  const [parcel, duck, domes, wrap, scene, toys] = await Promise.all([
     cfg.freePlay ? null : loadImage('parcel.png'),
     cfg.freePlay ? null : loadImage('duck.png'),
     loadImage('domes.webp'),
     loadImage('wrap.png'),
     cfg.freePlay ? loadImage('board.webp') : null,
+    cfg.freePlay ? loadImage('memory-toys.png') : null,
     sound.prepare(asset).catch((err) => console.warn('Audio unavailable', err)),
   ])
   const pulse = (pattern) => {
@@ -105,7 +106,7 @@ async function boot() {
     sound.play(event, ...args)
     haptics(event, ...args)
   }, storage, reload)
-  const art = scene ? await toyArt() : []
+  const art = scene ? toyArt(toys) : []
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
   const controls = ['parcelMode', 'pause', 'sound', 'help', 'action', 'chest', 'caption']
   let stream, paused = false,
@@ -135,6 +136,7 @@ async function boot() {
     el('status').textContent = 'Đã mở ký ức ' + names
     // Render just the transparent carton, without the backdrop.
     render(now)
+    sound.play('postcard')
     stream.remember(game.prizes.map(p => p.toy), art, names, game.level + 1)
   }
   function betweenFrames(now) {
@@ -153,6 +155,7 @@ async function boot() {
       sound.play('turn')
     }
     if (sequence.canCut(now) && blade.hidden) {
+      sound.play('parcelLand')
       blade.hidden = false
       blade.focus({preventScroll:true})
     }
@@ -247,6 +250,7 @@ async function boot() {
       el('roomCount').textContent=game.found.size+'/7  •  '+(complete?'Đủ bộ rồi!':'Chạm đồ chơi để nghe tiếng')
       el('shelf').classList.toggle('full',complete)
       sound.unlock()
+      sound.play('shelfOpen')
 
       toyNames.forEach((name,i) => {
         if (i === 6 && game.found.size < 6 && !game.found.has(i)) return
@@ -430,6 +434,7 @@ async function boot() {
         if(game.exhausted && t>=game.retryAt) {
           el('retryScore').textContent='Bạn đã mở '+game.progressCount+'/'+game.total+' ô trong '+game.limit+' lượt.'
           controls.forEach(id=>{el(id).inert=true})
+          sound.play('emptySheet')
           el('outOfMoves').hidden=false
           el('retrySheet').focus()
         }
