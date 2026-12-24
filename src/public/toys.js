@@ -110,12 +110,140 @@ const stickers = [
     </g>
   `)
 ]
-export async function toyArt() {
-  return Promise.all(stickers.map(async body=>{
+async function decodeSticker(body){
     const img=new Image()
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="-3 -3 106 106"><g stroke="#562d19" fill="#382218" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+body+'</g></svg>'
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
     await img.decode()
     return img
+}
+
+export async function toyArt(){
+  return Promise.all(stickers.map(async (body,i)=>{
+    const img=await decodeSticker(body)
+    // Animate the moving pieces independently of the painted body.
+    if(i<6){
+      img.poses=await Promise.all(Array.from({length:9},(_,k)=>{
+        const u=k/8
+        let pose=body
+        if(i===0) pose=body.replace('<path stroke="#822f21"','<path transform="translate(54 0) scale('+(1-1.95*u)+' 1) translate(-54 0)" stroke="#822f21"').replace('M34 8H40','')
+        if(i===1) pose=body.replace('L18 8Q18 1 26 6','L'+(18-7*u)+' '+(8+10*u)+'Q'+(18-5*u)+' '+(1+10*u)+' 26 '+(6+7*u)).replace('M24 12L34 19L25 25','M'+(24-6*u)+' '+(12+9*u)+'L34 19L25 25')
+        if(i===2) pose=body.replace('<path d="M68 75','<path transform="rotate('+(-48*u)+' 74 80)" d="M68 75')
+        if(i===4) pose=body.replace('<rect fill="url(#mint)" x="14"', '<g transform="translate(0 60) scale(1 '+(.1+.9*u)+') translate(0 -60)"><rect fill="url(#mint)" x="14"').replace('<path fill="url(#mint)" d="M9 58','</g><path fill="url(#mint)" d="M9 58')
+        if(i===0) pose=pose.replace('d="M50 73','transform="rotate('+(28*u)+' 50 73)" d="M50 73')
+        if(i===1) pose=pose.replace(eyes,'<g transform="translate(0 40) scale(1 '+(1-.88*u)+') translate(0 -40)">'+eyes+'</g>')
+        if(i===2) pose=pose.replace('d="M44 50','transform="translate(0 50) scale(1 '+(1+.54*u)+') translate(0 -50)" d="M44 50')
+        if(i===3) pose=pose.replace('cx="50" cy="83"', 'cx="50" cy="'+(83-6*u)+'"')
+        if(i===5) pose=pose.replaceAll('M25 82L70 77','M'+(25+5*u)+' '+(82-5*u)+'L'+(70+5*u)+' '+(77-5*u))
+        return decodeSticker(pose)
+      }))
+    }
+    return img
   }))
+}
+
+// Shelf captions stay hidden until the toy has actually been collected.
+export const toyLines=[
+  'Đội mũ rồi. Quác! Cất cánh thôi!',
+  'Tớ ngủ rồi… trừ cái tai bên trái.',
+  'Gọi tớ à? Gọi nữa đi!',
+  'Tớ cúi chào là ngân vang!',
+  'Tớ cất một khúc hát trong tim.',
+  'Mời lên tàu! Trạm tới là nhà.',
+  'Ba, hai, một… đuổi theo sao!'
+]
+
+export function drawToy(ctx,img,id,age,reduced){
+  if(reduced || age<0 || age>=1150){
+    ctx.drawImage(img,-50,-50,100,100)
+    return
+  }
+  const u=age/1150, pulse=Math.sin(Math.PI*u)
+  const ramp=(start,end)=>Math.min(1,Math.max(0,(age-start)/(end-start)))
+  const arc=(a,b)=>Math.sin(Math.PI*ramp(a,b))
+  const cycle=(n)=>.5-.5*Math.cos(n*2*Math.PI*u)
+  let phase=0
+  ctx.save()
+  if(id===0){
+    // Lean into a single quack, then bank and glide.
+    const lift=arc(190,1030)
+    phase=cycle(9)
+    ctx.translate(6*lift,-12*lift)
+    ctx.rotate(.12*arc(0,170)-.20*lift)
+  }
+  if(id===1){
+    const stretch=arc(140,1040)
+    phase=Math.max(arc(10,260),arc(540,960))
+    ctx.translate(0,-6*stretch)
+    ctx.scale(1-.10*stretch,1+.13*stretch)
+    ctx.rotate(-.13*stretch)
+  }
+  if(id===2){
+    const hop=16*arc(45,355)+10*arc(355,650)
+    phase=cycle(5)
+    ctx.translate(0,-hop)
+    ctx.rotate(.16*arc(640,1120))
+    const land=arc(315,415)+arc(615,715)
+    ctx.translate(0,4*land)
+    ctx.scale(1+.08*land,1-.09*land)
+  }
+  if(id===3){
+    const swing=Math.sin(Math.PI*6*u)*(1-u)
+    phase=Math.abs(swing)
+    ctx.translate(0,-32)
+    ctx.rotate(.51*swing)
+    ctx.translate(0,32)
+  }
+  if(id===4){
+    phase=1-arc(0,350)*.83
+    ctx.scale(1+.04*cycle(5)*pulse,1)
+  }
+  if(id===5){
+    const run=ramp(100,890)
+    phase=cycle(4)
+    ctx.translate(5*arc(0,200)-14*arc(160,1150),-3*phase*pulse)
+    ctx.rotate(-.09*arc(700,1020))
+    for(let n=0;n<3;n++){
+      const p=ramp(60+n*218,450+n*218)
+      ctx.fillStyle='rgba(255,249,219,'+(.95*Math.sin(Math.PI*p))+')'
+      ctx.beginPath()
+      ctx.arc(-21+(24+18*run)*p,-32-24*p,3+7*p,0,Math.PI*2)
+      ctx.fill()
+    }
+  }
+  if(id===6){
+    const launch=arc(330,1150), rumble=arc(0,400)
+    ctx.translate(13*launch+2*rumble*Math.sin(age*.084),5*rumble-17*launch)
+    ctx.rotate(-.19*launch)
+    ctx.save()
+    ctx.rotate(.628)
+    const flare=launch*(16+5*Math.sin(age*.048))
+    for(const [width,len,color] of [[10,flare,'#ff651b'],[6,flare*.69,'#fff39a']]){
+      ctx.fillStyle=color
+      ctx.beginPath()
+      ctx.moveTo(-width,27)
+      ctx.quadraticCurveTo(-width,40,0,42+len)
+      ctx.quadraticCurveTo(width,40,width,27)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+  ctx.drawImage(img.poses?.[Math.round(phase*8)]||img,-50,-50,100,100)
+  if(id===4){
+    ctx.shadowColor='transparent'
+    ctx.font='bold 19px system-ui'
+    for(let n=0;n<4;n++){
+      const p=ramp(170+n*155,640+n*155)
+      ctx.save()
+      ctx.globalAlpha*=Math.sin(Math.PI*p)
+      ctx.fillStyle=['#ef5350','#239aa9','#b158b0','#df8515'][n]
+      ctx.strokeStyle='#fff6cc'
+      ctx.lineWidth=3
+      const x=-35+n*20+6*Math.sin(6*p)
+      ctx.strokeText('♪',x,-21-p*32)
+      ctx.fillText('♪',x,-21-p*32)
+      ctx.restore()
+    }
+  }
+  ctx.restore()
 }

@@ -1,8 +1,8 @@
-import { filmArea } from './cascade.js'
+import { filmArea, parcelScale } from './cascade.js'
 import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
-import { fillSheet, drawPocket, drawSlackFilm, sheetRim, drawRoll, emptyBox } from './pockets.js'
+import { fillSheet, drawPocket, filmPose, sheetRim, drawRoll, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
-import { createMembrane, surfacePose, pocketPose } from './membrane.js'
+import { createMembrane, surfacePose } from './membrane.js'
 
 const defaultCells = cells
 const tau = 2 * Math.PI,
@@ -42,6 +42,21 @@ export function sheetMotion(game, t, reduced = false) {
       m.y += dy * pull * cfg.pullPx
       m.squeeze += pull
       offsets.set(n.i, m)
+    }
+  }
+  // The film draws adjacent pockets inward while the finger is still down.
+  if(game.cols) for(const press of game.presses.values()){
+    if(game.isFlat(press.cell)) continue
+    const c=cells[press.cell], depth=game.deformation(press,t).depth
+    for(const i of game.neighbors(press.cell)){
+      if(game.isFlat(i) || game.presses.has(i))continue
+      const dx=c.col-cells[i].col, dy=c.row-cells[i].row
+      const force=depth*(dx && dy ? .24 : .63)
+      const m=offsets.get(i)??{x:0,y:0,squeeze:0}
+      m.x+=dx*force*cfg.pullPx
+      m.y+=dy*force*cfg.pullPx
+      m.squeeze+=force*.47
+      offsets.set(i,m)
     }
   }
   for (const m of offsets.values()) {
@@ -304,13 +319,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   function splitFor(cell) {
     const key = game.presses.get(cell) ?? cells[cell]
     if (tears.has(key)) return tears.get(key)
-    const angle = (Math.random() - 0.5) * Math.PI
-    if (scene) {
-      const split = { angle, x:(key.dx ?? 0)*.25, y:(key.dy ?? 0)*.25 }
-      tears.set(key,split)
-      return split
-    }
     const half = 19 + Math.random() * 35
+    const angle = (Math.random() - 0.5) * Math.PI
     const bend = (Math.random() - 0.5) * 16
     const width = 3 + Math.random() * 3.5
     const segments = Math.round(half / 6) + 1
@@ -365,17 +375,13 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         circle(X, Y, 31, dent)
         g.globalAlpha = 1
       }
-      if (scene) {
-        const u = reducedMotion.matches ? 1 : clamp(age/game.cfg.crumple.collapseMs)
-        const flex = reducedMotion.matches ? 0 : amount
-        const dx = split.x + ((rub?.dx ?? 0)*.25-split.x)*flex
-        const dy = split.y + ((rub?.dy ?? 0)*.25-split.y)*flex
-        drawSlackFilm(g,cell,1-(1-u)**2,dx,dy,flex)
-        return
-      }
       g.translate(split.x, split.y)
       g.rotate(split.angle)
-        g.scale(1, 1 + snap * 0.9 + amount * 0.6)
+      g.scale(1, 1 + snap * 0.9 + amount * 0.6)
+      if (scene) {
+        path('M-23 6 Q-8 -4 4 1 Q17 4 29 -5',null,'#fdfcec99',2)
+        return
+      }
       path(split.slit, '#334059', '#fcfeff', 3.5)
       path(split.slit, gradient(-9, 18, ['#152138', '#394861', '#8595aa']))
       path(split.fold, null, '#526078', 1.6)
@@ -535,9 +541,10 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     x += split.x * radius / 73
     y += split.y * radius / 73 * aspect
     const u = age / motion.airMs
+    if(scene && u>.54)return
     const wave = 1 - (1 - u) ** 2
     const reach = radius * (0.42 + (oblique ? 1.26 : 1.96) * wave)
-    const strength = (1 - u * u) ** 2
+    const strength = scene ? .44*(1-u/.54)**2 : (1 - u * u) ** 2
     const zoom = u < 0.06 ? -0.16 : 0.35 * (1 - u) ** 1.5
     const sample = reach / (1 + zoom)
     const kick = g.getTransform().f
@@ -850,8 +857,18 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if (!reduced && (mode === 'guide' || mode === 'free') && !type && wave < 1 && !game.waveSkipped.has(c.i) && !game.isFlat(c.i)) {
         inflate(c, clamp(wave))
       } else if (frames[c.i] >= 12) {
-        const moving = !reduced && (game.rubs.has(c.i) || (press && age < motion.squashMs))
-        if (scene || !moving) {
+        if(scene && !reduced && age<135 && !game.rubs.has(c.i)){
+          const pose=filmPose(game,c.i,t,false)
+          filmCell(c,type,17)
+          tear(c.i,c.x,c.y,73,t,false)
+          scope(()=>{
+            g.globalAlpha=1-pose.collapse**2
+            drawPocket(g,c,game.material,false,pose,pose.charge)
+          })
+          return
+        }
+        const moving = !reduced && (game.rubs.has(c.i) || (!scene && press && age < motion.squashMs))
+        if (!moving) {
           filmCell(c, type, frames[c.i])
           tear(c.i, c.x, c.y, 73, t, false)
           return
@@ -941,10 +958,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const c = cells[press.cell]
       if (frames[c.i] >= 12) continue
       if (scene) {
-        const pose = pocketPose(game.deformation(press,t), elastic, game.cfg.squeeze, t)
-        drawPocket(g,c,game.material,false,pose,game.charge[c.i])
-        surface.solve(pose,0,false)
-        surface.board(g,c.x,c.y,66*(1+game.charge[c.i]*.024))
+        drawPocket(g,c,game.material,false,filmPose(game,c.i,t,reduced),game.charge[c.i])
         continue
       }
       const pose = surfacePose(game.deformation(press, t), elastic, t)
@@ -984,28 +998,31 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     }
     g.restore()
     if (scene) {
-      const rolled=game.rollProgress(t)
+      const incoming=1-game.spreadProgress(t)
+      const rolled=incoming || game.rollProgress(t)
       if (stream) stream.background(t)
       else output.clearRect(0, 0, display.width, display.height)
-      output.drawImage(empty, 0, 0, display.width, display.height)
+      const pad=(1-parcelScale)/2
+      output.drawImage(empty, display.width*pad, display.height*pad,
+        display.width*parcelScale, display.height*parcelScale)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.
-        if(rolled>0) drawFlight(output,game,art,t,reduced)
+        if(!incoming && rolled>0) drawFlight(output,game,art,t,reduced)
         output.save()
         const edge=game.rollEdge(rolled)
         if(reduced) output.globalAlpha=1-rolled
         else {
           output.beginPath()
-          output.rect(290,edge,950,Math.max(0,filmArea.y+filmArea.h+34-edge))
+          output.rect(0,edge,1530,Math.max(0,filmArea.y+filmArea.h+40-edge))
           output.clip()
         }
-        sheetRim(output,game.material)
+        sheetRim(output,game.material,game.cols)
         output.drawImage(canvas,78.725,475.725,pitch*cols,pitch*game.rows,
           filmArea.x,filmArea.y,filmArea.w,filmArea.h)
         output.restore()
-        if(!reduced && rolled>0) drawRoll(output,game,edge,rolled)
+        if(!reduced && rolled>0) drawRoll(output,game,edge,rolled,!!incoming)
       }
       if (!reduced && t-game.finishAt < 440) {
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
@@ -1016,17 +1033,27 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const zoom = full && preview?.id == null && t - full.t > 120 &&
         t - full.t < 1500 && game.charge[full.i] === 5
       const sample = cells[zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
+      const profile=filmPose(game,sample.i,t,reduced)
+      if(!reduced && !game.isFlat(sample.i) && !game.waveSkipped.has(sample.i)){
+        const wave=clamp((t-game.waveAt-game.refillDelay(sample.row))/motion.inflateMs)
+        if(wave<1) profile.collapse=(1-wave)**3
+      }
       const feed = {
+        profile, material:game.material,
         sheet: canvas, x: sample.x, y: sample.y + kick,
         toys: game.prizeSlots.map(prize => game.opened(prize) ? art[prize.toy] : null),
         revealed: t >= game.revealAt,
+        // Screen slots follow location, while reveal order follows the parcel.
+        performances: !reduced && t>=game.revealAt && t<game.arrival
+          ? game.prizeSlots.map(prize=>({id:prize.toy,age:t-game.revealAt-(prize===game.second?650:0)}))
+          : null,
       }
       output.restore()
       stream?.monitor(feed)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
       prizeConfetti(output,game,t,reduced)
-      if(rolled===1) drawFlight(output,game,art,t,reduced)
+      if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
         const lens = !rolled && magnifierPose(game, preview, t, reduced)
         if (lens) drawMagnifier(lensContext, canvas, cells[preview.cell], kick, lens, game.pressure(preview,t))

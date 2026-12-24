@@ -113,7 +113,7 @@ export class Sound {
     gain.gain.value = 0
     source.connect(filter).connect(gain).connect(this.out)
     source.start(0, Math.random())
-    source.stop(ctx.currentTime + this.cfg.pressMs / 1000 + 0.1)
+    source.stop(ctx.currentTime + (this.cfg.pressMs + 200) / 1000 + 0.1)
     this.holds.set(cell, { source, filter, gain })
     this.sample(this.buffers[5], 0.15, 2.1, 0.075)
     this.chime(183, 0.056, 0.074, 0, 122)
@@ -235,9 +235,21 @@ export class Sound {
       case 'prize':
       case 'listen': {
         if(n===0) return this.quack()
+        // Delay in seconds, pitch contour, duration and peak gain.
+        const voices=[
+          [],
+          [[.12,460,830,.23,.14],[.29,820,410,.44,.13]],
+          [[.05,345,152,.17,.19],[.36,390,206,.15,.15]],
+          [[.08,1318,1318,.72,.14],[.26,1976,1976,.76,.11]],
+          [659,784,988,1318].map((hz,i)=>[.17+i*.155,hz,hz,.42,.12]),
+          [[.06,740,784,.17,.14],[.28,950,1046,.39,.14],[.28,1425,1569,.35,.055]],
+          [[.02,172,130,.10,.12],[.17,224,182,.1,.12],[.33,260,1420,.59,.15]]
+        ]
+        for(const [delay,hz,end,duration,level] of voices[n]){
+          this.chime(hz,level,duration,delay,end)
+          if(n===1 || n===2) this.chime(hz*2,level*.43,duration*.86,delay,end*2)
+        }
         const motifs = [[330,230],[530,790,480],[190,275],[1318,1976],[659,784,988,1318],[990,1480],[320,680,1320]]
-        motifs[n].forEach((hz,i) => this.chime(hz,.16,n===3 ? .65 : .23,
-          (event === 'prize' ? .42 : .08) + i*.115,hz))
         if(event==='prize' && strong) motifs.slice(n-2,n+1).flat().forEach((hz,i)=>this.chime(hz,.12,.25,chain/1000+i*.115))
         break
       }
@@ -264,9 +276,9 @@ export class Sound {
         const voice = this.holds.get(n)
         if (!voice) break
         const t = this.ctx.currentTime, p = strong
-        voice.filter.frequency.setTargetAtTime(480 + 2360 * p ** 0.8, t, 0.01)
+        voice.filter.frequency.setTargetAtTime(480 + 2320 * p ** 1.35, t, 0.01)
         voice.filter.Q.setTargetAtTime(2.2 + 2.5 * p, t, 0.02)
-        voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.15 + p), t, 0.012)
+        voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.12 + .95 * p ** 1.5), t, 0.012)
         break
       }
       case 'crumple':

@@ -1,3 +1,6 @@
+import { parcelScale } from './cascade.js'
+import { drawPocketProfile } from './pockets.js'
+import { drawToy } from './toys.js'
 // The animated stream and phone continue on the gameplay canvas.
 export function createIntroArt(master, board, images, cfg, firstFeed) {
   let [desk, nod, sleeping, menu, mist, parcelArt, childhoodDuck] = images
@@ -1100,13 +1103,21 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       const x = -187 + (index + 0.5) * slot
       const size = slot - 6
       if (!toy) caption('?', x, -4, slot * 0.8, '#95491c')
+      else if(feed.revealed && feed.performances) save(()=>{
+        const {id,age}=feed.performances[index]
+        g.translate(x,-3)
+        const scale=size/(100+19*sin(PI*max(0,min(1,age/1150))))
+        g.scale(scale,scale)
+        drawToy(g,toy,id,age,false)
+      })
       else pic(feed.revealed ? toy : silhouetteOf(toy), x - size / 2, -3 - size / 2, size, size)
     })
     save(() => {
       const clip = new Path2D()
       clip.roundRect(-42, -76, 146, 146, 18)
       g.clip(clip)
-      g.drawImage(feed.sheet, feed.x - 78, feed.y - 78, 156, 156, -42, -76, 146, 146)
+      if(feed.profile) drawPocketProfile(g,feed.material,feed.profile)
+      else g.drawImage(feed.sheet, feed.x - 78, feed.y - 78, 156, 156, -42, -76, 146, 146)
     })
     rect(-42, -76, 146, 146, null, '#88d6df', 2, 18)
   }
@@ -1121,9 +1132,9 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     // Sweep above the lid and settle before the REC hit target is enabled.
     const fly = 1 - enter, settle = docked ? 0 : bump(t, phoneAt + 0.46, recordAt - 0.24, recordAt - 0.24, recordAt)
     const x = 360 + fly * fly * 710 - settle * 5
-    const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 75
+    const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 113
     const angle = 0.41 * fly - 0.048 * sin(PI * enter) - settle * 0.016
-    at(x, y, angle, 1 - dock * 0.16 + fly * 0.17, () => {
+    at(x, y, angle, 1 - dock * 0.29 + fly * 0.17, () => {
       for (let i = 3; i > 0; i--)
         rect(-250 - 6 * i, -103 - 4 * i, 500 + 12 * i, 232 + 10 * i, '#000d1826', null, 0, 54)
       rect(-249, -109, 506, 245, '#0006', null, 0, 55)
@@ -1571,7 +1582,7 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     const x = mix(p.x, 360, turn) + 17 * arc
     const drift = 4 * sin(idle * 2.5) * (1 - go(7.72, arrival))
     const y = mix(p.y - 124 * scale + drift + 12 * settle, 574 * 1280 / 1006, turn) - 22 * arc - 71 * (720 / 566) * go(13, 14.7)
-    const s = mix(scale, 720 / 566, turn)
+    const s = mix(scale, 720 / 566, turn) * mix(1, parcelScale, go(13, 14.7))
     const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
     const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
     alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {

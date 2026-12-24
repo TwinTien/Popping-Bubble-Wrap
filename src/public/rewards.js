@@ -1,3 +1,4 @@
+import { drawToy } from './toys.js'
 import { clamp } from './game.js'
 import { filmArea, toyNames } from './cascade.js'
 
@@ -77,38 +78,21 @@ function drawStreams(ctx,game,t){
     ctx.save()
     ctx.translate(a.x,a.y)
     ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x))
-    const x=28+(Math.hypot(b.x-a.x,b.y-a.y)-64)*u
-    ctx.globalAlpha=Math.sin(Math.PI*u)
-    ctx.fillStyle='#fffce3'
-    ctx.strokeStyle='#4ab6d7'
-    ctx.lineWidth=2
-    for(let j=0;j<3;j++){
-      for(let k=0;k<stream.added;k++){
-        ctx.beginPath()
-        ctx.ellipse(x-j*21,8*Math.sin(u*6-j)+(k-(stream.added-1)/2)*19,14-j*5,8-j*2,0,0,Math.PI*2)
-        ctx.fill()
-        ctx.stroke()
-      }
-    }
-    ctx.restore()
-  }
-  for(const {i,t:birth,chain} of game.rings){
-    const u=clamp((t-birth)/420),c=game.cells[i]
-    ctx.save()
-    ctx.translate(c.x,c.y)
-    ctx.globalAlpha=(1-u)**2
-    ctx.lineWidth=5
-    ctx.strokeStyle='#fff8b5'
-    ctx.beginPath()
-    ctx.arc(0,0,26+u*(90+Math.min(chain,6)*13),0,Math.PI*2)
-    ctx.stroke()
-    ctx.fillStyle='#ffffffd0'
-    for(let j=0;j<7;j++){
-      const angle=j*6.283/7+i
-      const d=32+u*(49+12*(j%3))
+    // A short travelling reflection shows which neighbour receives the air.
+    const x=42+(Math.hypot(b.x-a.x,b.y-a.y)-76)*u
+    ctx.globalAlpha=.85*Math.sin(Math.PI*u)
+    ctx.lineCap='round'
+    for(let k=0;k<stream.added;k++){
+      const y=(k-(stream.added-1)/2)*15
       ctx.beginPath()
-      ctx.ellipse(d*Math.cos(angle),d*Math.sin(angle)+u*u*58,5,12,angle+u*4,0,6.283)
-      ctx.fill()
+      ctx.moveTo(x-31,y+3)
+      ctx.quadraticCurveTo(x-13,y-5,x,y)
+      ctx.strokeStyle='#4e94a87d'
+      ctx.lineWidth=8
+      ctx.stroke()
+      ctx.strokeStyle='#fffceb'
+      ctx.lineWidth=5
+      ctx.stroke()
     }
     ctx.restore()
   }
@@ -156,36 +140,37 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const bounce=reduced?0:Math.sin(Math.PI*clamp(age/460))
   const scale=1+.13*bounce-.84*p
   ctx.save()
-  ctx.translate(x+(1377-x)*p,y+(235-y)*p-46*bounce-225*Math.sin(Math.PI*p))
+  ctx.translate(x+(1351-x)*p,y+(184-y)*p-46*bounce-225*Math.sin(Math.PI*p))
   ctx.rotate(.19*Math.sin(Math.PI*p)-.08*bounce)
   ctx.scale(w*scale,h*scale)
   ctx.globalAlpha=clamp((1-u)*(reduced?2:9))
   ctx.shadowColor='rgba(82,43,12,.4)'
   ctx.shadowBlur=15
   ctx.shadowOffsetY=12
-  ctx.drawImage(art[prize.toy],-1.34,-1.34,2.68,2.68)
+  ctx.scale(.0268,.0268)
+  drawToy(ctx,art[prize.toy],prize.toy,age,reduced)
   ctx.restore()
 }
 
 export function sheetCaption(game,t){
+  if(game.spreadProgress(t)<1) return 'Màn '+(game.level+1)+' • Đang trải tấm mới…'
   const score=game.moves+' lượt'
   const best='Kỷ lục '+(game.best[game.scoreKey]??'–')
   if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ '+game.total+' ô!'
-  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]
+  if(game.level===7 && t>=game.arrival) return score+' • Xong màn 8! Trở về màn 1'
+  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]:'Sắp vào màn '+(game.level+2))
   if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.progressCount+'/'+game.total+' ô'
   if(game.difficulty){
-    const left='Còn '+game.remaining+' lượt • '
-    if(!game.moves) return left+(game.second?'Tìm 2 món • Giữ đường truyền hơi':'Ô xẹp chặn đường truyền hơi')
-    if(t-game.relayAt<850) return left+'Nổ cộng hưởng!'
-    if(t-game.bonusAt<950) return left+'Trúng rồi! +2 hơi'
-    if(!game.progressCount && t-game.nearAt<1200) return left+'Có tiếng gì gần đây…'
-    if(game.second) return left+game.prizeSlots.map(p=>game.opened(p)+'/9').join('   •   ')
-    return left+(game.progressCount?'Đã mở '+game.progressCount+'/9 ô':'Bóp quanh một ô để dồn hơi')
+    if(!game.moves) return (game.second?'Tìm 2 món • Giữ đường truyền hơi':'Ô xẹp chặn đường truyền hơi')
+    if(t-game.relayAt<850) return 'Nổ cộng hưởng!'
+    if(t-game.bonusAt<950) return 'Trúng rồi! +2 hơi'
+    if(!game.progressCount && t-game.nearAt<1200) return 'Có tiếng gì gần đây…'
+    if(game.second) return game.prizeSlots.map(p=>game.opened(p)+'/9').join('   •   ')
+    return (game.progressCount?'Đã mở '+game.progressCount+'/9 ô':'Bóp quanh một ô để dồn hơi')
   }
-  if(!game.moves && !game.level && !game.found.size) return game.limit+' lượt • Bóp 3 bóng quanh một ô để tích khí'
+  if(!game.moves && !game.level && !game.found.size) return 'Bóp 3 bóng quanh một ô để dồn hơi'
   const opened=game.openedCover
-  const left='Còn '+game.remaining+' lượt   •   '
-  if(!opened) return left+(t-game.nearAt<1300?'Có tiếng gì gần đây…':'Bóp quanh một ô để dồn hơi')
-  if(t-game.bonusAt<1300) return left+'Trúng rồi! +2 hơi   •   '+opened+'/9 ô'
-  return 'Còn '+game.remaining+' lượt   •   '+best+'   •   Đã mở '+opened+'/9 ô'
+  if(!opened) return (t-game.nearAt<1300?'Có tiếng gì gần đây…':'Bóp quanh một ô để dồn hơi')
+  if(t-game.bonusAt<1300) return 'Trúng rồi! +2 hơi   •   '+opened+'/9 ô'
+  return best+'   •   Đã mở '+opened+'/9 ô'
 }

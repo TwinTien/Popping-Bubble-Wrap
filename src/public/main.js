@@ -2,7 +2,7 @@ import { Game } from './game.js'
 import { Sound, createHaptics } from './audio.js'
 import { createRenderer } from './render.js'
 import { Cascade, toyNames } from './cascade.js'
-import { toyArt } from './toys.js'
+import { toyArt, drawToy, toyLines } from './toys.js'
 import { sheetCaption } from './rewards.js'
 import { playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
@@ -113,6 +113,9 @@ async function boot() {
   const basicHelp=el('airHelp').textContent
   function newSheet(first) {
     game.sheet(clock(), first)
+    refreshSheet()
+  }
+  function refreshSheet() {
     el('parcelMode').textContent=['Easy','Normal','Hard'][game.difficulty]+' '+(game.level+1)+'/8 ▾'
     el('goalText').textContent=game.second?'18 ô của hai món':'9 ô'
     el('airHelp').textContent=game.difficulty?'Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.':basicHelp
@@ -187,16 +190,47 @@ async function boot() {
       el('shelf').hidden = false
       const list = el('toys')
       list.replaceChildren()
+      const complete=game.found.size===toyNames.length
+      el('roomCount').textContent=game.found.size+'/7  •  '+(complete?'Đủ bộ rồi!':'Chạm đồ chơi để nghe tiếng')
+      el('shelf').classList.toggle('full',complete)
+      sound.unlock()
+
       toyNames.forEach((name,i) => {
         if (i === 6 && game.found.size < 6 && !game.found.has(i)) return
         const button = document.createElement('button')
         button.disabled = !game.found.has(i)
-        if (button.disabled) button.textContent='?'
-        else button.append(art[i],name)
+        if(button.disabled){
+          button.textContent='?'
+          button.setAttribute('aria-label','Ch\u01b0a m\u1edf')
+          list.append(button)
+          return
+        }
+        const picture=document.createElement('canvas')
+        picture.width=picture.height=280
+        const ctx=picture.getContext('2d')
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+        function paint(ms){
+          ctx.setTransform(1,0,0,1,0,0)
+          ctx.clearRect(0,0,280,280)
+          ctx.translate(140,140)
+          ctx.scale(2,2)
+          drawToy(ctx,art[i],i,ms,reduced)
+        }
+        paint(-1)
+        button.append(picture,name)
+        button.setAttribute('aria-label',name)
         button.onclick = () => {
           sound.unlock()
           sound.play('listen',i)
-          button.animate([{transform:'scale(.92)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],260)
+          el('roomCount').textContent=game.found.size+'/7  \u2022  '+toyLines[i]
+          if(reduced) return
+          const birth=button.birth=performance.now()
+          function animate(now){
+            if(button.birth!==birth || !button.isConnected || el('shelf').hidden) return
+            paint(now-birth)
+            if(now-birth<1150) requestAnimationFrame(animate)
+          }
+          requestAnimationFrame(animate)
         }
         list.append(button)
       })
@@ -234,7 +268,7 @@ async function boot() {
   }
   function start() {
     if (scene && game.exhausted && game.pending.size) return
-    if (leavingBoard()) return
+    if (leavingBoard() || (scene && (Number.isFinite(game.claimAt) || game.spreadProgress(clock())<1))) return
     sound.unlock()
     if (scene) newSheet(false)
     else game.start(clock())
@@ -323,8 +357,14 @@ async function boot() {
         return
       }
       if (scene) {
-        const caption = !stream && t >= game.arrival ? 'Bơm lại để chơi tiếp' : sheetCaption(game,t)
-        if (el('caption').textContent !== caption) el('caption').textContent = caption
+        if(!stream && game.advanceIfReady(t,matchMedia('(prefers-reduced-motion: reduce)').matches)) refreshSheet()
+        const spreading=game.spreadProgress(t)<1
+        el('action').disabled=spreading || Number.isFinite(game.claimAt)
+        const caption = sheetCaption(game,t)
+        const showTurns=!spreading && !Number.isFinite(game.claimAt) && !game.exhausted
+        const turns=showTurns ? game.remaining+' lượt' : ''
+        if (el('turns').textContent!==turns) el('turns').textContent=turns
+        if (el('hint').textContent!==caption) el('hint').textContent=caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level)
         el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
         if(game.exhausted && t>=game.retryAt) {
@@ -333,14 +373,13 @@ async function boot() {
           el('outOfMoves').hidden=false
           el('retrySheet').focus()
         }
-        el('action').classList.toggle('next', !stream && t>=game.arrival)
         el('chest').classList.toggle('earned', t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
       }
       if (
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
-        (scene && (game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
+        (scene && (t-game.startAt<game.spreadMs+60 || game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
         (game.mode === 'ready' && game.preview(t)) ||
         t - lastPaint > 48 ||
         game.mode !== canvas.dataset.mode

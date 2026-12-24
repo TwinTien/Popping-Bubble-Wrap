@@ -285,7 +285,7 @@ body:has(#intro:not([hidden]))::before {
   aspect-ratio:1;
   font-size:7.8cqw;
 }
-.boc #pause { left:3%;top:7.35%; }
+.boc #pause { left:5.25%; top:4.9%; }
 .boc #pause::before, .boc #pause::after {
   content:"";
   width:12%;
@@ -296,29 +296,44 @@ body:has(#intro:not([hidden]))::before {
   box-shadow:0 0 0 .54cqw #763718,0 .9cqw #7b361a;
 }
 .boc #sound svg { width:62%;filter:drop-shadow(0 .4cqw #813615); }
-.boc #sound { left:8.4%; }
-.boc #help { right:8.4%; }
-.boc #sound, .boc #help { bottom:5%; }
+.boc #sound { left:5.25%; }
+.boc #help { right:5.25%; }
+.boc #sound, .boc #help { bottom:3.1%; }
 .boc #action {
-  left:27%; bottom:4.8%; width:46%; height:7.65%;
+  left:25%; bottom:3.1%; width:50%; height:7.26%;
   border-radius:5.5cqw; font-size:6.25cqw; letter-spacing:-.12cqw;
 }
 .boc :is(#pause,#sound,#help,#action,#chest):active { filter:brightness(1.18); }
 #caption, #caption.tip, #caption.low {
-  position:absolute; bottom:15.8%; left:4%; width:92%; text-align:center;
-  font:750 3.22cqw/1.35 system-ui; color:#fff9d9; text-shadow:0 .3cqw .5cqw #021528;
+  position:absolute; bottom:12.4%; left:5.25%; width:89.5%; text-align:center;
+  display:flex; align-items:center; min-height:5.35%; font-variant-numeric:tabular-nums;
+  font:750 3.3cqw/1.25 system-ui; color:#fff9d9; text-shadow:0 .3cqw .5cqw #021528;
   pointer-events:none;
   background:linear-gradient(#124556ed,#09273aef);
   border:.32cqw solid #e7b96e;
-  border-radius:5cqw; padding:1.6cqw 1cqw;
+  border-radius:5cqw; padding:.68cqw;
   box-shadow:0 .55cqw 1.55cqw #02132799,inset 0 .33cqw #ffffff17;
 }
+#hint {flex:1; padding:0 1.1cqw; text-wrap:balance}
+#turns:empty {display:none}
+#turns {
+  flex:0 0 20%; padding:1.55cqw 0; border-radius:4cqw;
+  font-weight:900; font-size:3.55cqw; color:#63300f; text-shadow:0 .25cqw #fff5bf;
+  background:linear-gradient(#fff0ac,#ffbd52); box-shadow:inset 0 .4cqw #fff5c1,0 .35cqw #884116;
+}
+#caption.low #turns {background:linear-gradient(#ffedbc,#ff9266)}
 #caption.low {background:#732f1f;color:#ffdc88;}
 #chest {
-  top:5.8%; right:2.4%; width:15%; height:11.3%;
+  top:4.25%; right:4.2%; width:15%; height:10.2%;
   background:transparent; border:0; box-shadow:none; font-size:3.4cqw; align-items:end;
   text-shadow:1px 1px 2px #572306,-1px -1px 2px #572306;
 }
+#chest:not(:empty) {padding-bottom:.1cqw}
+#chest:not(:empty)::after {
+  content:"";position:absolute;bottom:-.55cqw;width:10cqw;height:5cqw;z-index:-1;
+  background:#12364b;border:.35cqw solid #ffdf86;border-radius:4cqw;
+}
+#chest {isolation:isolate}
 #chest::before {
   content:"";
   position:absolute; inset:0 0 auto; aspect-ratio:1;
@@ -357,13 +372,13 @@ body:has(#intro:not([hidden]))::before {
 .boc #overlay p {margin:2cqw 0}
 .boc #overlay article button {height:11cqw;margin-top:3cqw}
 @media(prefers-reduced-motion:no-preference){
-  #chest.earned, .boc #action.next {animation:gleam .85s alternate infinite}
+  #chest.earned {animation:gleam .85s alternate infinite}
   #stage[inert] #chest, #stage[inert] #action { animation-play-state: paused; }
   @keyframes gleam {to{box-shadow:0 0 4cqw #fffda1,inset 0 0 4cqw #fffd9c}}
 }
 
 #parcelMode {
-  left:32%; top:23.45%; width:36%; height:5%; font-size:3.75cqw;
+  left:30%; top:18.35%; width:40%; height:5.1%; font-size:3.9cqw;
   background:linear-gradient(#ffe9a3,#ffb749); color:#692e10; text-shadow:0 .25cqw #fff0b5;
   box-shadow:inset 0 .5cqw #fff2bf,0 .55cqw #914411;
 }
@@ -377,6 +392,45 @@ body:has(#intro:not([hidden]))::before {
 #packages .levels{display:flex;gap:2cqw}
 #packages .levels button{margin:0 0 1cqw;flex:1}
 #packages .levels button[aria-current=true]{box-shadow:inset 0 0 0 .55cqw #ffe9a0,0 .8cqw #5a2608}
+#shelf{z-index:10}
+#shelf article{background:radial-gradient(ellipse at 50% 0%,#347c83,#123452 85%);color:#fff2c9;border-color:#713a21;box-shadow:inset 0 0 0 1cqw #d89a57,0 2cqw #562715}
+#shelf h1{color:#ffdc82;text-shadow:0 .7cqw #603319}
+#roomCount{margin:1cqw 0 3cqw;font-weight:700;font-size:3.65cqw;line-height:1.4;min-height:1.4em}
+#toys{gap:2cqw 0;background:repeating-linear-gradient(transparent 0 26.6cqw,#ffd491 26.6cqw 27.3cqw,#bc7341 27.3cqw 29cqw,#66341e 29cqw 30cqw,#10293f 30cqw 31cqw)}
+#toys button,#toys button:disabled{background:transparent;border:0;box-shadow:none;color:#fff0c8;font-size:3.15cqw;justify-content:flex-start;gap:0}
+#toys button canvas{width:84%;height:21cqw;object-fit:contain;filter:drop-shadow(0 .7cqw .5cqw #102637)}
+#shelf.full article{background:radial-gradient(ellipse at 50% 20%,#63afa0,#193651)}
+#shelf.full canvas{filter:drop-shadow(0 0 1cqw #ffdd88)}
+#toys button:disabled{font-size:9cqw;justify-content:center;color:#e8d4a8}
+.boc #action:disabled { opacity:.48;cursor:default }
+
+/* Keep the board's native projection on tall phones. Share the extra
+   vertical room between the background and the two rows of controls. */
+@media (max-aspect-ratio: 9/16) {
+  #stage.boc:not(:has(#intro)) {
+    height:100%;
+    aspect-ratio:auto;
+    background:linear-gradient(#217b96,#3299ab 15%,#63c4b1 68%,#288da1 93%,#237790);
+    box-shadow:none;
+  }
+  .boc #board {
+    position:absolute; top:50%; translate:0 -50%;
+    height:177.778cqw;
+    mask-image:linear-gradient(transparent,#000 1.2%,#000 82%,transparent);
+  }
+  .boc #pause {top:calc(50% - 80.18cqw)}
+  .boc #chest {top:calc(50% - 81.33cqw);height:18.14cqw}
+  .boc #parcelMode {top:calc(50% - 56.27cqw);height:9.07cqw}
+  .boc #caption {
+    top:calc(50% + 57.33cqw + clamp(0px, 10% - 17.78cqw, 5cqw));
+    bottom:auto; min-height:9.51cqw;
+  }
+  .boc #sound, .boc #help, .boc #action {
+    top:calc(50% + 70.48cqw + clamp(0px, 23% - 40.89cqw, 12cqw));
+    bottom:auto;
+  }
+  .boc #action {height:12.9cqw}
+}
 </style>
 </head>
 <body>
@@ -421,7 +475,7 @@ body:has(#intro:not([hidden]))::before {
   <button id="help" class="small" aria-label="Cách chơi" hidden>?</button>
   <button id="action" hidden>Chơi ngay</button>
   <button id="chest" aria-label="Thùng đồ chơi" hidden></button>
-  <div id="caption" role="status" hidden></div>
+  <div id="caption" role="status" hidden><span id="turns"></span> <span id="hint"></span></div>
   <button id="nextParcel" hidden>Next <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4l8 8-8 8m9-16 8 8-8 8"/></svg></button>
   <button id="nextTape" class="blade" aria-label="Kéo dao sang phải để rọc băng keo" hidden></button>
   <section id="outOfMoves" role="dialog" aria-modal="true" aria-labelledby="retryTitle" hidden>
@@ -435,7 +489,7 @@ body:has(#intro:not([hidden]))::before {
   <section id="shelf" hidden>
     <article>
       <h1>Thùng đồ chơi</h1>
-      <p>Mỗi món đồ chơi có tiếng riêng. Chạm món đã tìm thấy để nghe lại.</p>
+      <p id="roomCount" aria-live="polite"></p>
       <div id="toys"></div>
       <button id="back">Chơi tiếp</button>
     </article>
@@ -448,7 +502,7 @@ body:has(#intro:not([hidden]))::before {
         <p id="airHelp">Dồn 3 phần hơi vào một ô bằng cách bóp bóng bên cạnh, kể cả góc chéo. Bóp bóng vàng vừa tạo để nổ lan tối đa 5 ô bên cạnh.</p>
         <p>Mở đủ <span id="goalText">9 ô</span> trong <b id="limitText">12 lượt</b>. Mỗi bóng tự bóp vỡ tính 1 lượt. Nổ lan miễn phí. Hết lượt thì chơi lại tấm này.</p>
         <p>Gần quà sẽ nghe tiếng khe khẽ. Bóp trúng sẽ thấy bóng mờ. Nếu ô đầu tiên mở trúng quà là bóng thường do bạn bóp, nó truyền 2 phần hơi. Chạm lại ô ♪ để nghe gợi ý. Mở đủ các vùng quà để cuộn tấm xốp.</p>
-        <p><b>Bơm lại</b> để thử lại. Khi ký ức hiện rõ, bấm <b>Next</b> rồi kéo dao sang phải để mở hộp tiếp theo.</p>
+        <p><b>Bơm lại</b> từ dưới lên để thử lại. Nhận đủ quà, tấm mới tự trải ra để bắt đầu màn tiếp theo; khi ký ức hiện rõ, bấm <b>Next</b> rồi kéo dao sang phải để mở hộp tiếp theo.</p>
       </div>
       <div id="memoryHelp">
         <p>Nhớ thứ tự <b>5 ô màu</b> Vịt chỉ. Khi số biến mất, <b>nhấn giữ</b> từng ô theo thứ tự đó đến khi vỡ.</p>
@@ -761,7 +815,11 @@ class Game {
 const toyNames = ['Vịt phi công','Mèo mun','Cún đốm','Chuông vàng','Hộp nhạc','Tàu hỏa','Tên lửa']
 const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
-const filmArea = { x:340, y:886, w:850, h:948 }
+const parcelScale = 1.22
+const filmArea = {
+  x:765-425*parcelScale, y:1360-474*parcelScale,
+  w:850*parcelScale, h:948*parcelScale
+}
 const parcels=[
   [0],[1],[2],[3],[4],[5,0],[6,1],[5,6]
 ]
@@ -795,7 +853,21 @@ class Cascade extends Game {
     try { this.storage.setItem(progressKey, JSON.stringify({rules:3,level:this.level,found:[...this.found],best:this.best})) }
     catch { /* Keep the collection in memory. */ }
   }
-  sheet(t, first = false) {
+  // The pausable game clock also drives delivery and the next sheet.
+  advanceIfReady(t,reduced=false) {
+    if(!Number.isFinite(this.arrival) || t<this.arrival+1100 || this.pending.size) return false
+    this.sheet(t,false,true)
+    this.spreadMs=reduced ? 0 : 820
+    this.sound('inflate',820)
+    return true
+  }
+  spreadProgress(t) {
+    if(!this.spreadMs) return 1
+    const u=Math.max(0,Math.min(1,(t-this.startAt)/this.spreadMs))
+    return u*u*(3-2*u)
+  }
+  sheet(t, first = false, fresh = false) {
+    this.spreadMs=0
     const advancing = !first && Number.isFinite(this.claimAt)
     if (advancing) this.level=(this.level+1)%parcels.length
     this.difficulty=this.level<2?0:this.level<5?1:2
@@ -829,7 +901,7 @@ class Cascade extends Game {
     this.charge = new Uint8Array(n)
     this.chargedAt = new Float64Array(n).fill(-Infinity)
     this.startAt = t
-    this.waveAt = first || advancing ? -Infinity : t
+    this.waveAt = (first || fresh || advancing) ? -Infinity : t
     this.claimAt = this.noteAt = this.finishAt = -Infinity
     this.rings = []
     const hard=this.difficulty===2
@@ -870,7 +942,7 @@ class Cascade extends Game {
     }
     for(const p of this.prizes) p.spot=choose(p.cover.filter(i=>!this.isFlat(i)))
     this.save()
-    if (!first && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
+    if (!first && !fresh && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
   }
   get openedCover() {
     return this.opened(this)
@@ -901,7 +973,7 @@ class Cascade extends Game {
     return [157+(u-.5)*156.55,554+(v-.5)*156.55]
   }
   down(t,x,y,id) {
-    if(this.exhausted || Number.isFinite(this.claimAt)) return
+    if(this.spreadProgress(t)<1 || this.exhausted || Number.isFinite(this.claimAt)) return
     // A queued pocket already belongs to the free wave.
     if(this.cells.some(c=>this.pending.has(c.i) && Math.hypot(x-c.x,y-c.y)<=78)) return
     super.down(t,x,y,id)
@@ -957,7 +1029,7 @@ class Cascade extends Game {
     if (press && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press)
     const left=this.cells.length-this.count
-    this.rings.push({i,t,chain:press?.chain || 1})
+    this.rings.push({i,t,power,chain:press?.chain || 1})
     if (gold && (press || this.difficulty)) {
       if(!press) this.relayAt=t
       const targets=this.neighbors(i).filter(j=>this.available(j))
@@ -1027,8 +1099,8 @@ class Cascade extends Game {
     const u=Math.min(1,(t-this.rollAt)/(this.revealAt-this.rollAt))
     return u*u*(3-2*u)
   }
-  rollEdge(p) { return filmArea.y-32+p*1140 }
-  rollRadius(p) { return (48+52*Math.sqrt(p))*Math.min(1,p*22,(1-p)*9) }
+  rollEdge(p) { return filmArea.y+parcelScale*(p*1140-32) }
+  rollRadius(p) { return parcelScale*(48+52*Math.sqrt(p))*Math.min(1,p*22,(1-p)*9) }
   crushRow(t,p) {
     // The leading edge reaches each dome before the centre of the roll does.
     const front=this.rollEdge(p)+this.rollRadius(p)
@@ -1192,23 +1264,151 @@ const stickers = [
     </g>
   `)
 ]
-async function toyArt() {
-  return Promise.all(stickers.map(async body=>{
+async function decodeSticker(body){
     const img=new Image()
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="-3 -3 106 106"><g stroke="#562d19" fill="#382218" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+body+'</g></svg>'
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
     await img.decode()
     return img
+}
+
+async function toyArt(){
+  return Promise.all(stickers.map(async (body,i)=>{
+    const img=await decodeSticker(body)
+    // Animate the moving pieces independently of the painted body.
+    if(i<6){
+      img.poses=await Promise.all(Array.from({length:9},(_,k)=>{
+        const u=k/8
+        let pose=body
+        if(i===0) pose=body.replace('<path stroke="#822f21"','<path transform="translate(54 0) scale('+(1-1.95*u)+' 1) translate(-54 0)" stroke="#822f21"').replace('M34 8H40','')
+        if(i===1) pose=body.replace('L18 8Q18 1 26 6','L'+(18-7*u)+' '+(8+10*u)+'Q'+(18-5*u)+' '+(1+10*u)+' 26 '+(6+7*u)).replace('M24 12L34 19L25 25','M'+(24-6*u)+' '+(12+9*u)+'L34 19L25 25')
+        if(i===2) pose=body.replace('<path d="M68 75','<path transform="rotate('+(-48*u)+' 74 80)" d="M68 75')
+        if(i===4) pose=body.replace('<rect fill="url(#mint)" x="14"', '<g transform="translate(0 60) scale(1 '+(.1+.9*u)+') translate(0 -60)"><rect fill="url(#mint)" x="14"').replace('<path fill="url(#mint)" d="M9 58','</g><path fill="url(#mint)" d="M9 58')
+        if(i===0) pose=pose.replace('d="M50 73','transform="rotate('+(28*u)+' 50 73)" d="M50 73')
+        if(i===1) pose=pose.replace(eyes,'<g transform="translate(0 40) scale(1 '+(1-.88*u)+') translate(0 -40)">'+eyes+'</g>')
+        if(i===2) pose=pose.replace('d="M44 50','transform="translate(0 50) scale(1 '+(1+.54*u)+') translate(0 -50)" d="M44 50')
+        if(i===3) pose=pose.replace('cx="50" cy="83"', 'cx="50" cy="'+(83-6*u)+'"')
+        if(i===5) pose=pose.replaceAll('M25 82L70 77','M'+(25+5*u)+' '+(82-5*u)+'L'+(70+5*u)+' '+(77-5*u))
+        return decodeSticker(pose)
+      }))
+    }
+    return img
   }))
+}
+
+// Shelf captions stay hidden until the toy has actually been collected.
+const toyLines=[
+  'Đội mũ rồi. Quác! Cất cánh thôi!',
+  'Tớ ngủ rồi… trừ cái tai bên trái.',
+  'Gọi tớ à? Gọi nữa đi!',
+  'Tớ cúi chào là ngân vang!',
+  'Tớ cất một khúc hát trong tim.',
+  'Mời lên tàu! Trạm tới là nhà.',
+  'Ba, hai, một… đuổi theo sao!'
+]
+
+function drawToy(ctx,img,id,age,reduced){
+  if(reduced || age<0 || age>=1150){
+    ctx.drawImage(img,-50,-50,100,100)
+    return
+  }
+  const u=age/1150, pulse=Math.sin(Math.PI*u)
+  const ramp=(start,end)=>Math.min(1,Math.max(0,(age-start)/(end-start)))
+  const arc=(a,b)=>Math.sin(Math.PI*ramp(a,b))
+  const cycle=(n)=>.5-.5*Math.cos(n*2*Math.PI*u)
+  let phase=0
+  ctx.save()
+  if(id===0){
+    // Lean into a single quack, then bank and glide.
+    const lift=arc(190,1030)
+    phase=cycle(9)
+    ctx.translate(6*lift,-12*lift)
+    ctx.rotate(.12*arc(0,170)-.20*lift)
+  }
+  if(id===1){
+    const stretch=arc(140,1040)
+    phase=Math.max(arc(10,260),arc(540,960))
+    ctx.translate(0,-6*stretch)
+    ctx.scale(1-.10*stretch,1+.13*stretch)
+    ctx.rotate(-.13*stretch)
+  }
+  if(id===2){
+    const hop=16*arc(45,355)+10*arc(355,650)
+    phase=cycle(5)
+    ctx.translate(0,-hop)
+    ctx.rotate(.16*arc(640,1120))
+    const land=arc(315,415)+arc(615,715)
+    ctx.translate(0,4*land)
+    ctx.scale(1+.08*land,1-.09*land)
+  }
+  if(id===3){
+    const swing=Math.sin(Math.PI*6*u)*(1-u)
+    phase=Math.abs(swing)
+    ctx.translate(0,-32)
+    ctx.rotate(.51*swing)
+    ctx.translate(0,32)
+  }
+  if(id===4){
+    phase=1-arc(0,350)*.83
+    ctx.scale(1+.04*cycle(5)*pulse,1)
+  }
+  if(id===5){
+    const run=ramp(100,890)
+    phase=cycle(4)
+    ctx.translate(5*arc(0,200)-14*arc(160,1150),-3*phase*pulse)
+    ctx.rotate(-.09*arc(700,1020))
+    for(let n=0;n<3;n++){
+      const p=ramp(60+n*218,450+n*218)
+      ctx.fillStyle='rgba(255,249,219,'+(.95*Math.sin(Math.PI*p))+')'
+      ctx.beginPath()
+      ctx.arc(-21+(24+18*run)*p,-32-24*p,3+7*p,0,Math.PI*2)
+      ctx.fill()
+    }
+  }
+  if(id===6){
+    const launch=arc(330,1150), rumble=arc(0,400)
+    ctx.translate(13*launch+2*rumble*Math.sin(age*.084),5*rumble-17*launch)
+    ctx.rotate(-.19*launch)
+    ctx.save()
+    ctx.rotate(.628)
+    const flare=launch*(16+5*Math.sin(age*.048))
+    for(const [width,len,color] of [[10,flare,'#ff651b'],[6,flare*.69,'#fff39a']]){
+      ctx.fillStyle=color
+      ctx.beginPath()
+      ctx.moveTo(-width,27)
+      ctx.quadraticCurveTo(-width,40,0,42+len)
+      ctx.quadraticCurveTo(width,40,width,27)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+  ctx.drawImage(img.poses?.[Math.round(phase*8)]||img,-50,-50,100,100)
+  if(id===4){
+    ctx.shadowColor='transparent'
+    ctx.font='bold 19px system-ui'
+    for(let n=0;n<4;n++){
+      const p=ramp(170+n*155,640+n*155)
+      ctx.save()
+      ctx.globalAlpha*=Math.sin(Math.PI*p)
+      ctx.fillStyle=['#ef5350','#239aa9','#b158b0','#df8515'][n]
+      ctx.strokeStyle='#fff6cc'
+      ctx.lineWidth=3
+      const x=-35+n*20+6*Math.sin(6*p)
+      ctx.strokeText('♪',x,-21-p*32)
+      ctx.fillText('♪',x,-21-p*32)
+      ctx.restore()
+    }
+  }
+  ctx.restore()
 }
 
 
 // The sheet and the phone share one painted cell, including its pressure pose.
 const skins=[
-  ['#bbdcd8','#467892','#e8ffff','#9de3ed','#61b4d6','#a6ccce'],
-  ['#acdbcb','#337c79','#edfff6','#89eaca','#47b5ac','#8cc8b8'],
+  ['#d4c2a9','#285b76','#e8ffff','#9de3ed','#58bad8','#a6ccce'],
+  ['#d6c198','#337c79','#edfff6','#89eaca','#47b5ac','#8cc8b8'],
   ['#f6da95','#ac6727','#fffbd9','#ffdc78','#ef9e3e','#deb473'],
-  ['#cbd5ee','#64649e','#f8f6ff','#c5c8ff','#898dda','#b6b6d7']
+  ['#d5b99f','#64649e','#f8f6ff','#c5c8ff','#898dda','#b6b6d7']
 ]
 function dot(ctx,x,y,rx,ry,fill,angle=0){
   ctx.beginPath()
@@ -1223,126 +1423,280 @@ function arcLine(ctx,r,start,end,color,width){
   ctx.lineWidth=width
   ctx.stroke()
 }
-function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0){
-  const [base,ink,light,mid,low,spent]=skins[material]
-  const d=Math.min(1,pose?.depth||0)
-  ctx.save()
-  ctx.translate(c.x,c.y)
-  ctx.lineCap='round'
-  if(!charge) dot(ctx,0,0,75,75,base)
-  const growth=1+charge*.024+bounce*.045
-  ctx.scale(growth,growth)
-  dot(ctx,0,3,71,71,ink+'80')
-  dot(ctx,0,0,71,71,charge>=3 ? "#bf641c" : ink)
-  if(flat){
-    const hollow=ctx.createLinearGradient(0,-69,0,69)
-    hollow.addColorStop(0,ink)
-    hollow.addColorStop(.22,spent)
-    hollow.addColorStop(1,base)
-    dot(ctx,0,0,69,69,hollow)
-    arcLine(ctx,65,.48,2.45,light+'ce',5)
-    arcLine(ctx,61,3.65,5.12,ink+'66',4)
-    arcLine(ctx,56,1.96,2.74,'#ffffff99',3)
-  }else{
-    const color=ctx.createLinearGradient(0,-67,0,67)
-    color.addColorStop(0,light)
-    color.addColorStop(.52,mid)
-    color.addColorStop(.92,low)
-    color.addColorStop(1,mid)
-    dot(ctx,0,0,66,66,color)
-    if(charge){
-      const warm=ctx.createRadialGradient(-18,-24,0,0,0,67)
-      warm.addColorStop(0,'#fff8ad')
-      warm.addColorStop(.55,charge===5?'#ff4832':charge===4?'#ff9022':'#ffbe35')
-      warm.addColorStop(.95,charge===5?'#c22917':charge===4?'#e5560e':'#ff8416')
-      warm.addColorStop(1,'#ffe086')
-      ctx.globalAlpha=[0,.14,.43,1,1,1][charge]
-      dot(ctx,0,0,67,67,warm)
-      ctx.globalAlpha=1
-    }
-    arcLine(ctx,62,.24,2.2,light+'a8',5)
-    arcLine(ctx,52,.56,1.04,light+'b5',6)
-    if(pose?.strain>0){
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(0,0,64,0,Math.PI*2)
-      ctx.clip()
-      ctx.translate(66*pose.x,66*pose.y)
-      const radius=66*.6/Math.sqrt(pose.width)
-      for(let i=0;i<11;i++){
-        const a=i*2.4+c.i
-        const start=radius/Math.hypot(Math.cos(a),pose.aspect*Math.sin(a))
-        const end=start+(14+7*Math.sin(5*i))*pose.strain
-        ctx.save()
-        ctx.rotate(a)
-        ctx.globalAlpha=.52*pose.strain
-        for(const side of [-1,1]){
-          ctx.fillStyle=side>0?light:ink
-          ctx.beginPath()
-          ctx.moveTo(start,0)
-          ctx.quadraticCurveTo(start+7,side*4,end,1)
-          ctx.fill()
-        }
-        ctx.restore()
-      }
-      ctx.restore()
-    }
-    if(charge>=4){
-      for(let i=0;i<charge-3;i++) arcLine(ctx,56-i*8,1.83,2.54,'#fff4ac',4)
-    }
-    ctx.globalAlpha=1-.65*d
-    dot(ctx,-29-9*d,-34+7*d,21-10*d,10,'#fffefa',-.71)
-    dot(ctx,-47,-7,5.5,7.5,'#fffefa',.28)
-    dot(ctx,-5+13*d,-48,5+8*d,4+2*d,'#fffefa',-.15)
+function filmPose(game,i,t,reduced){
+  const age=t-game.popAt[i], press=game.presses.get(i)
+  if(game.isFlat(i)){
+    if(reduced || age>=135 || game.rubs.has(i)) return {flat:true,collapse:1,charge:0}
+    // Air escapes almost instantly. Slack film springs back once.
+    const recoil=Math.sin(Math.PI*Math.max(0,(age-24)/111))**2
+    const height=Math.exp(-Math.max(age,0)/13)+.09*recoil
+    return {depth:press ? 1 : .26,tension:1,dx:press?.dx,dy:press?.dy,collapse:1-height,
+      charge:game.rings.find(r=>r.i===i)?.power||0}
   }
+  const pose=press?game.deformation(press,t):{depth:0,tension:0}
+  const jitter=reduced?0:Math.max(0,pose.tension-.73)*Math.sin(t*.105)
+  pose.dx=(pose.dx||0)+jitter*9
+  if(press?.released!=null && !reduced){
+    const u=Math.min(1,(t-press.released)/game.cfg.recoverMs)
+    pose.rebound=Math.sin(Math.PI*u)**2*game.pressure(press,t)
+  }
+  pose.depth=Math.min(1,pose.depth*1.05-.05*pose.tension**4+jitter*.045)
+  pose.charge=game.charge[i]
+  return pose
+}
+
+function drawPocketProfile(ctx,material,pose){
+  const [base,ink,light,mid,low,spent]=skins[material]
+  const {charge,depth=0,tension=0,collapse=0}=pose
+  const edge=charge>=3?'#ae561d':ink
+  const h=1-collapse
+  ctx.save()
+  ctx.translate(31,24)
+  ctx.scale(.84,.84)
+  ctx.lineCap='round'
+  const back=ctx.createLinearGradient(0,-125,0,48)
+  back.addColorStop(0,light)
+  back.addColorStop(1,base)
+  ctx.fillStyle=back
+  ctx.fillRect(-90,-130,180,186)
+  dot(ctx,0,9,73,15,ink+'30')
+  dot(ctx,0,2,70,13,spent)
+  ctx.strokeStyle=ink+'aa'
+  ctx.lineWidth=3
+  ctx.stroke()
+  const r=64+depth*7+charge
+  const x=depth*Math.max(-21,Math.min(21,(pose.dx||0)*.37))
+  const valley=-4-h*(69+charge*2-59*depth+6*(pose.rebound||0))
+  const crest=valley-h*depth*(38+14*tension)
+  const dome=new Path2D()
+  dome.moveTo(-r,0)
+  // Round contact pad with a horizontal tangent at its lowest point.
+  const left=x-(r+x)*.65,right=x+(r-x)*.65
+  const shoulder=valley*.77+(crest-valley)*.55
+  const tangent=shoulder-11*h*(1-depth)
+  dome.bezierCurveTo(-r,shoulder*.52,left-14,tangent+22*h*(1-depth),left,shoulder)
+  dome.bezierCurveTo(left+14,tangent,x-19,valley,x,valley)
+  dome.bezierCurveTo(x+19,valley,right-14,tangent,right,shoulder)
+  dome.bezierCurveTo(right+14,tangent+22*h*(1-depth),r,shoulder*.52,r,0)
+  dome.bezierCurveTo(r*.72,14,-r*.72,14,-r,0)
+  const film=ctx.createLinearGradient(0,crest,0,11)
+  film.addColorStop(0,light)
+  film.addColorStop(.28,mid)
+  film.addColorStop(.59,'#badae1')
+  film.addColorStop(.9,low)
+  film.addColorStop(1,light)
+  ctx.fillStyle=film
+  ctx.globalAlpha*=.32+.68*h
+  ctx.fill(dome)
+  if(charge){
+    ctx.globalAlpha*=[0,.14,.43,1,1,1][charge]
+    const warm=ctx.createLinearGradient(0,crest,0,10)
+    warm.addColorStop(0,'#fff8ad')
+    warm.addColorStop(.55,charge===5?'#ff4832':charge===4?'#ff9022':'#ffbe35')
+    warm.addColorStop(1,charge===5?'#c22917':charge===4?'#e5560e':'#ff8416')
+    ctx.fillStyle=warm
+    ctx.fill(dome)
+  }
+  ctx.globalAlpha=.65+.35*h
+  ctx.strokeStyle=edge
+  ctx.lineWidth=4
+  ctx.stroke(dome)
+  ctx.clip(dome)
+  ctx.globalAlpha*=h
+  ctx.strokeStyle='#fffefa'
+  ctx.lineWidth=8
+  ctx.beginPath()
+  ctx.moveTo(-r+14,crest*.39)
+  ctx.quadraticCurveTo(-r+20,shoulder+9,x-(r+x)*(.30+.26*depth),shoulder+10-10*(1-depth))
+  ctx.stroke()
+  ctx.lineWidth=5
+  ctx.beginPath()
+  ctx.moveTo(r-12,-9)
+  ctx.quadraticCurveTo(r-13,crest*.41,r-22,shoulder*.55)
+  ctx.stroke()
+  ctx.globalAlpha=collapse*.8
+  ctx.beginPath()
+  ctx.moveTo(-62,2)
+  ctx.lineTo(-28,-3)
+  ctx.lineTo(-16,5)
+  ctx.lineTo(18,-3)
+  ctx.lineTo(33,3)
+  ctx.lineTo(56,0)
+  ctx.stroke()
   ctx.restore()
 }
 
-// The collapsed crown reflects narrow strips near the pinch and a broader
-// crescent along the lower wall. Keep the circular weld fixed during rubbing.
-const folds=[
-  [6,-5,30,-34,49,-30,19], [1,-2,18,-9,56,-15,5],
-  [-9,1,-38,7,-57,-17,8], [-2,3,-12,31,-12,56,4],
-  [1,4,6,32,19,57,4], [0,-8,-4,-26,3,-46,7]
-]
-function drawSlackFilm(ctx,index,collapse,offsetX=0,offsetY=0,flex=0){
+// Reuse each folded surface instead of redrawing every crease on every frame.
+const foldedSurfaces=new Map()
+function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0){
+  if(!flat) return paintPocket(ctx,c,material,false,pose,charge,bounce)
+  const key=material*100+c.i
+  if(!foldedSurfaces.has(key)){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=156
+    paintPocket(tile.getContext('2d'),{i:c.i,x:78,y:78},material,true,null,0,0)
+    foldedSurfaces.set(key,tile)
+  }
+  ctx.drawImage(foldedSurfaces.get(key),c.x-78,c.y-78)
+}
+
+// The weld stays on the sheet while the inflated cap bends above it.
+function filmContour(seed,r,press=0,slack=0){
+  const points=[]
+  for(let n=0;n<24;n++){
+    const angle=n*Math.PI/12, x=Math.cos(angle), y=Math.sin(angle)
+    const ripple=.024*Math.sin(3*angle+seed)+.017*Math.cos(5*angle-seed)
+    const crease=slack*(.075*Math.sin(7*angle+seed)+.05*Math.cos(11*angle+seed))
+    const radius=r*(1+ripple+crease-.024*Math.cos(4*angle))
+    points.push([x*radius*(1+.05*press),y*radius*(1-press*(.083+.16*(1-x*x)**3))])
+  }
+  const path=new Path2D()
+  const last=points[23],first=points[0]
+  path.moveTo((last[0]+first[0])/2,(last[1]+first[1])/2)
+  points.forEach(([x,y],j)=>{
+    const [nx,ny]=points[(j+1)%24]
+    path.quadraticCurveTo(x,y,(x+nx)/2,(y+ny)/2)
+  })
+  path.closePath()
+  return path
+}
+
+function paintPocket(ctx,c,material,flat,pose,charge,bounce){
+  const [base,ink,light,mid,low]=skins[material]
+  const seed=(c.i+2)*17.41,a=Math.sin(seed),b=Math.cos(seed*2.23)
+  const d=pose?.depth||0, load=pose?.tension||0
+  const vent=pose?.collapse||0, warm=charge>=3
+  const shade=warm?'#a94d12':ink
+  const stroke=(path,color,width)=>{
+    ctx.strokeStyle=color
+    ctx.lineWidth=width
+    ctx.stroke(typeof path==='string'?new Path2D(path):path)
+  }
+  const fill=(path,color)=>{
+    ctx.fillStyle=color
+    ctx.fill(typeof path==='string'?new Path2D(path):path)
+  }
   ctx.save()
-  ctx.beginPath()
-  ctx.arc(0,0,65,0,Math.PI*2)
-  ctx.clip()
-  const seed=Math.sin(index*4.31)
-  const x=offsetX+seed*6,y=offsetY+6
-  const depth=.36+.64*collapse
-  const shade=ctx.createRadialGradient(x,y,1,x,y,65)
-  shade.addColorStop(0,'#19395665')
-  shade.addColorStop(.67,'#34557028')
-  shade.addColorStop(1,'#defbff00')
-  ctx.globalAlpha=depth
-  dot(ctx,0,0,65,65,shade)
-  ctx.translate(x,y)
-  ctx.rotate(.36*seed+.18*flex)
-  ctx.scale(1,depth)
-  for(const [i,[ax,ay,bx,by,cx,cy,w]] of folds.entries()){
-    const variation=.5+.5*Math.sin(3.6*index+2.1*i)
-    ctx.save()
-    ctx.globalAlpha=depth*(i===0 ? .93 : .24+.5*variation)
-    const length=i===0?1:.6+.4*variation
-    ctx.scale(length,length)
-    ctx.rotate(.26*(variation-.5))
-    const width=w*(1+flex*.42)
-    for(const side of [-1,1]){
+  ctx.translate(c.x,c.y)
+  ctx.lineCap='round'
+  ctx.lineJoin='round'
+  const seam=filmContour(seed,74)
+  if(!vent){
+    stroke(seam,base,7)
+    fill(seam,base)
+    stroke(seam,'#fff7dfad',3)
+  }
+  if(flat){
+    ctx.rotate(seed)
+    const loose=filmContour(seed,65,0,.68)
+    const clear=ctx.createLinearGradient(-20,-63,14,54)
+    clear.addColorStop(0,'#938577')
+    clear.addColorStop(.34,'#cfbba6')
+    clear.addColorStop(.6,'#bca593')
+    clear.addColorStop(1,'#e6d5bc')
+    fill(loose,clear)
+    stroke(loose,'#fff4d999',4)
+    ctx.clip(loose)
+    // Long collapsed pleats, offset from the centre, with uneven folded lips.
+    for(let j=0;j<7;j++){
+      ctx.rotate(.90+.17*Math.cos(seed+j))
+      const m=21*Math.sin(seed+j*3.7), v=23+15*Math.cos(seed*j+1)
+      const pleat=new Path2D()
+      pleat.moveTo(-21,-65)
+      pleat.quadraticCurveTo(m,-37,m*.52,-v)
+      pleat.lineTo(14,-41)
+      pleat.lineTo(22,-61)
+      fill(pleat,j%2?'#fff2d966':'#725e4f42')
       ctx.beginPath()
-      ctx.moveTo(ax,ay)
-      ctx.quadraticCurveTo(bx,by,cx,cy)
-      ctx.quadraticCurveTo(bx-side*width*cy/55,by+side*width*cx/55,ax,ay)
-      ctx.fillStyle=side<0?'#23456650':'#f4ffffec'
-      ctx.fill()
+      ctx.moveTo(-20,-66)
+      ctx.quadraticCurveTo(m,-37,m*.52,-v)
+      ctx.strokeStyle=j%3?'#fff9e5ac':'#78483177'
+      ctx.lineWidth=j%3?3:4
+      ctx.stroke()
     }
+    stroke('M-54 6 Q-31 -5 -13 3 L8 -4 Q27 5 50 -15','#6753458a',6)
+    stroke('M-55 10 Q-31 -1 -13 7 L8 0 Q27 9 50 -11','#fff8ecd6',4)
+  }else{
+    const growth=1+charge*.015+bounce*.046-.18*vent
+    ctx.rotate(a*.06+d*(pose?.dx||0)*.003)
+    ctx.scale(growth+.016*b,growth-.018*b+.058*(pose?.rebound||0))
+    const dome=filmContour(seed,70+1.4*a,d,vent*.65)
+    ctx.save()
+    ctx.translate(2,5-d*4)
+    fill(dome,'#50342585')
+    stroke(dome,'#55382342',6)
+    ctx.restore()
+    const body=ctx.createRadialGradient(-12+10*b,-9+6*a,3,-2,-2,75)
+    body.addColorStop(0,'#eddabb')
+    body.addColorStop(.42,material===0?(b>0?'#a4e5dd':'#aed4e3'):mid)
+    body.addColorStop(.69,low)
+    body.addColorStop(.85,ink)
+    body.addColorStop(.98,light)
+    fill(dome,body)
+    ctx.save()
+    ctx.clip(dome)
+    const glaze=ctx.createLinearGradient(0,-68,0,62)
+    glaze.addColorStop(0,'#faffffed')
+    glaze.addColorStop(.37,mid+'6d')
+    glaze.addColorStop(.66,'#fff5d31f')
+    glaze.addColorStop(1,ink+'70')
+    fill(dome,glaze)
+    if(charge){
+      const hot=ctx.createRadialGradient(-21,-23,4,0,0,73)
+      hot.addColorStop(0,'#fff9be')
+      hot.addColorStop(.59,charge===5?'#ff4931':charge===4?'#ff941c':'#ffcf33')
+      hot.addColorStop(.91,charge===5?'#b92412':charge===4?'#dc500d':'#ec7d0f')
+      hot.addColorStop(1,'#ffe39e')
+      ctx.save()
+      ctx.globalAlpha*=[0,.19,.45,1,1,1][charge]
+      fill(dome,hot)
+      ctx.restore()
+    }
+    ctx.save()
+    ctx.rotate(.16*b)
+    ctx.translate(0,-d*19)
+    fill('M-73 28 Q-67 -31 14 -26 Q58 -23 70 2 L68 -76 H-72Z','#ffffff30')
+    ctx.restore()
+    if(d>.01){
+      ctx.save()
+      ctx.translate((pose.dx||0)*.28,(pose.dy||0)*.18)
+      ctx.rotate(-.13+a*.1)
+      ctx.globalAlpha*=Math.min(1,d*2.2)
+      ctx.scale(.5+.53*d,.50+.62*d)
+      const dip=new Path2D('M-49 -7 C-45 -41 39 -43 49 -10 C63 30 4 41 -32 28 Q-57 19 -49 -7Z')
+      const dent=ctx.createLinearGradient(0,-32,0,33)
+      dent.addColorStop(0,shade)
+      dent.addColorStop(.5,warm?'#ffc54a':'#c0c8b6')
+      dent.addColorStop(.95,'#fff7d8')
+      fill(dip,dent)
+      stroke('M-42 -17 Q-6 -45 39 -21',shade+'cf',5)
+      stroke('M-39 22 Q1 46 42 17','#fffdf1',5+load*2)
+      ctx.restore()
+    }
+    ctx.save()
+    ctx.rotate(.25*b)
+    ctx.translate(-32-d*20,-36+d*19)
+    ctx.rotate(-.68-.65*d)
+    ctx.scale(1+.13*a-.37*d,1-.5*d)
+    fill('M-25 -1 C-18 -17 19 -16 24 -5 C29 8 7 5 -5 10 C-19 17 -31 11 -25 -1','#fffef9')
+    ctx.restore()
+    dot(ctx,-51-d*7,2+10*a,5.4,7.5,'#fffdf1ea',.2)
+    dot(ctx,-4+24*d+6*b,-51+11*d,7+10*d,4.3,'#ffffffcb',-.23+.72*d)
+    ctx.save()
+    ctx.rotate(.18*a)
+    ctx.translate(6*d,-13*d)
+    fill('M8 55 Q43 46 51 14 Q55 6 58 15 Q54 51 15 61 Q1 62 8 55',warm?'#fff4aa':'#e4ffffe8')
+    stroke('M25 44 Q34 38 39 30','#fffefa9a',4)
+    ctx.restore()
+    ctx.restore()
+    stroke(dome,shade,6.5)
+    ctx.save()
+    ctx.clip(dome)
+    stroke(dome,light+'b3',9)
     ctx.restore()
   }
   ctx.restore()
 }
-
 // Use only the cardboard from the old still. Keep transparent space around
 // the flaps so the stream can pass behind the sheet throughout play.
 function emptyBox(scene){
@@ -1403,9 +1757,10 @@ function emptyBox(scene){
 
 // Only the dimpled outer face wraps around the roll. The smooth lining
 // is visible in the spiral ends. Never bake the hidden toy into this texture.
-const rollTextures=new WeakMap()
-function flatStrip(game){
-  if(rollTextures.has(game.cells)) return rollTextures.get(game.cells)
+const rollTextures=new WeakMap(), freshTextures=new WeakMap()
+function rollStrip(game,fresh){
+  const cache=fresh?freshTextures:rollTextures
+  if(cache.has(game.cells)) return cache.get(game.cells)
   const strip=document.createElement('canvas')
   strip.width=156*game.cols
   strip.height=156*4
@@ -1414,22 +1769,25 @@ function flatStrip(game){
   g.fillRect(0,0,strip.width,strip.height)
   for(let i=0;i<game.cols*3;i++){
     const x=78+156*(i%game.cols),y=78+156*Math.floor(i/game.cols)
-    drawPocket(g,{i,x,y},game.material,true)
+    drawPocket(g,{i,x,y},game.material,!fresh)
+    if(fresh) continue
     g.save()
     g.translate(x,y)
-    drawSlackFilm(g,i,1)
+    g.rotate(i*2.17)
+    arcLine(g,34,.35,1.68,'#fff8df99',3)
     g.restore()
   }
-  rollTextures.set(game.cells,strip)
+  cache.set(game.cells,strip)
   g.drawImage(strip,0,0,strip.width,156,0,468,strip.width,156)
   return strip
 }
-function drawRoll(ctx,game,edge,progress){
+function drawRoll(ctx,game,edge,progress,fresh=false){
   const [base,ink,light]=skins[game.material]
   const r=game.rollRadius(progress)
   if(r<1) return
   ctx.save()
   ctx.translate(765,edge)
+  ctx.scale(parcelScale,1)
   const shell=new Path2D()
   shell.roundRect(-455,-r,910,2*r,Math.min(21,r))
   ctx.fillStyle=base
@@ -1440,7 +1798,7 @@ function drawRoll(ctx,game,edge,progress){
   ctx.shadowColor='transparent'
   ctx.save()
   ctx.clip(shell)
-  const strip=flatStrip(game)
+  const strip=rollStrip(game,fresh)
   const step=Math.PI/64
   for(let i=0;i<64;i++){
     const angle=(i/64-.5)*Math.PI
@@ -1480,20 +1838,35 @@ function drawRoll(ctx,game,edge,progress){
   ctx.restore()
 }
 
-function sheetRim(ctx,material){
+function sheetRim(ctx,material,cols=5){
+  const {x,y,w,h}=filmArea
   ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(filmArea.x-25,filmArea.y-22,900,990,28)
+  ctx.translate(x,y)
+  const edge=new Path2D()
+  edge.moveTo(-16,-14)
+  for(let side=0;side<4;side++){
+    const len=side%2?h:w, count=side%2?cols+1:cols
+    const point=(u,v)=>[[u,-v],[w+v,u],[w-u,h+v],[-v,h-u]][side]
+    for(let i=0;i<count;i++){
+      const z=len/count
+      edge.bezierCurveTo(...point(z*(i+.24),28+8*Math.sin(i*3+side)),...point(z*(i+.78),22),...point(z*(i+1),14))
+    }
+    edge.quadraticCurveTo(...point(len+18,22),...point(len+15,0))
+  }
+  edge.closePath()
   ctx.fillStyle=skins[material][0]
-  ctx.fill()
-  ctx.strokeStyle=skins[material][1]
-  ctx.lineWidth=8
-  ctx.stroke()
-  ctx.beginPath()
-  ctx.roundRect(filmArea.x-14,filmArea.y-11,878,968,19)
-  ctx.strokeStyle='#ffffffaa'
-  ctx.lineWidth=5
-  ctx.stroke()
+  ctx.shadowColor='#44200cc4'
+  ctx.shadowBlur=12
+  ctx.shadowOffsetY=12
+  ctx.fill(edge)
+  ctx.shadowColor='transparent'
+  ctx.lineJoin='round'
+  ctx.strokeStyle='#885331'
+  ctx.lineWidth=12
+  ctx.stroke(edge)
+  ctx.strokeStyle='#fff3d9'
+  ctx.lineWidth=7
+  ctx.stroke(edge)
   ctx.restore()
 }
 function fillSheet(ctx,game){
@@ -1501,10 +1874,26 @@ function fillSheet(ctx,game){
   ctx.fillStyle=skins[game.material][0]
   ctx.fillRect(76,473,w+6,h+6)
   for(const c of game.cells){
-    if(c.col && c.row) dot(ctx,c.x-78,c.y-78,9,9,'#ffffff88')
+    if(c.col && c.row){
+      ctx.save()
+      ctx.translate(c.x-78,c.y-78)
+      const seam=new Path2D('M-55 -6 Q-21 -11 -8 -47 Q-10 -14 13 -15 Q5 3 54 7 Q12 8 5 45 Q4 5 -55 -6')
+      ctx.rotate(Math.PI*.5*(c.i%4)+.14*Math.cos(c.i*3))
+      ctx.fillStyle='#69452f47'
+      ctx.fill(seam)
+      ctx.lineCap='round'
+      ctx.strokeStyle='#fffae482'
+      ctx.lineWidth=5
+      ctx.stroke(seam)
+      ctx.rotate(.29*Math.sin(c.i))
+      ctx.fillStyle='#fffbea99'
+      dot(ctx,-12,-11,14,5,'#fffceaab',-.72)
+      ctx.restore()
+    }
     drawPocket(ctx,c,game.material)
   }
 }
+
 
 
 
@@ -1584,38 +1973,21 @@ function drawStreams(ctx,game,t){
     ctx.save()
     ctx.translate(a.x,a.y)
     ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x))
-    const x=28+(Math.hypot(b.x-a.x,b.y-a.y)-64)*u
-    ctx.globalAlpha=Math.sin(Math.PI*u)
-    ctx.fillStyle='#fffce3'
-    ctx.strokeStyle='#4ab6d7'
-    ctx.lineWidth=2
-    for(let j=0;j<3;j++){
-      for(let k=0;k<stream.added;k++){
-        ctx.beginPath()
-        ctx.ellipse(x-j*21,8*Math.sin(u*6-j)+(k-(stream.added-1)/2)*19,14-j*5,8-j*2,0,0,Math.PI*2)
-        ctx.fill()
-        ctx.stroke()
-      }
-    }
-    ctx.restore()
-  }
-  for(const {i,t:birth,chain} of game.rings){
-    const u=clamp((t-birth)/420),c=game.cells[i]
-    ctx.save()
-    ctx.translate(c.x,c.y)
-    ctx.globalAlpha=(1-u)**2
-    ctx.lineWidth=5
-    ctx.strokeStyle='#fff8b5'
-    ctx.beginPath()
-    ctx.arc(0,0,26+u*(90+Math.min(chain,6)*13),0,Math.PI*2)
-    ctx.stroke()
-    ctx.fillStyle='#ffffffd0'
-    for(let j=0;j<7;j++){
-      const angle=j*6.283/7+i
-      const d=32+u*(49+12*(j%3))
+    // A short travelling reflection shows which neighbour receives the air.
+    const x=42+(Math.hypot(b.x-a.x,b.y-a.y)-76)*u
+    ctx.globalAlpha=.85*Math.sin(Math.PI*u)
+    ctx.lineCap='round'
+    for(let k=0;k<stream.added;k++){
+      const y=(k-(stream.added-1)/2)*15
       ctx.beginPath()
-      ctx.ellipse(d*Math.cos(angle),d*Math.sin(angle)+u*u*58,5,12,angle+u*4,0,6.283)
-      ctx.fill()
+      ctx.moveTo(x-31,y+3)
+      ctx.quadraticCurveTo(x-13,y-5,x,y)
+      ctx.strokeStyle='#4e94a87d'
+      ctx.lineWidth=8
+      ctx.stroke()
+      ctx.strokeStyle='#fffceb'
+      ctx.lineWidth=5
+      ctx.stroke()
     }
     ctx.restore()
   }
@@ -1663,38 +2035,39 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const bounce=reduced?0:Math.sin(Math.PI*clamp(age/460))
   const scale=1+.13*bounce-.84*p
   ctx.save()
-  ctx.translate(x+(1377-x)*p,y+(235-y)*p-46*bounce-225*Math.sin(Math.PI*p))
+  ctx.translate(x+(1351-x)*p,y+(184-y)*p-46*bounce-225*Math.sin(Math.PI*p))
   ctx.rotate(.19*Math.sin(Math.PI*p)-.08*bounce)
   ctx.scale(w*scale,h*scale)
   ctx.globalAlpha=clamp((1-u)*(reduced?2:9))
   ctx.shadowColor='rgba(82,43,12,.4)'
   ctx.shadowBlur=15
   ctx.shadowOffsetY=12
-  ctx.drawImage(art[prize.toy],-1.34,-1.34,2.68,2.68)
+  ctx.scale(.0268,.0268)
+  drawToy(ctx,art[prize.toy],prize.toy,age,reduced)
   ctx.restore()
 }
 
 function sheetCaption(game,t){
+  if(game.spreadProgress(t)<1) return 'Màn '+(game.level+1)+' • Đang trải tấm mới…'
   const score=game.moves+' lượt'
   const best='Kỷ lục '+(game.best[game.scoreKey]??'–')
   if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ '+game.total+' ô!'
-  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]
+  if(game.level===7 && t>=game.arrival) return score+' • Xong màn 8! Trở về màn 1'
+  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]:'Sắp vào màn '+(game.level+2))
   if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.progressCount+'/'+game.total+' ô'
   if(game.difficulty){
-    const left='Còn '+game.remaining+' lượt • '
-    if(!game.moves) return left+(game.second?'Tìm 2 món • Giữ đường truyền hơi':'Ô xẹp chặn đường truyền hơi')
-    if(t-game.relayAt<850) return left+'Nổ cộng hưởng!'
-    if(t-game.bonusAt<950) return left+'Trúng rồi! +2 hơi'
-    if(!game.progressCount && t-game.nearAt<1200) return left+'Có tiếng gì gần đây…'
-    if(game.second) return left+game.prizeSlots.map(p=>game.opened(p)+'/9').join('   •   ')
-    return left+(game.progressCount?'Đã mở '+game.progressCount+'/9 ô':'Bóp quanh một ô để dồn hơi')
+    if(!game.moves) return (game.second?'Tìm 2 món • Giữ đường truyền hơi':'Ô xẹp chặn đường truyền hơi')
+    if(t-game.relayAt<850) return 'Nổ cộng hưởng!'
+    if(t-game.bonusAt<950) return 'Trúng rồi! +2 hơi'
+    if(!game.progressCount && t-game.nearAt<1200) return 'Có tiếng gì gần đây…'
+    if(game.second) return game.prizeSlots.map(p=>game.opened(p)+'/9').join('   •   ')
+    return (game.progressCount?'Đã mở '+game.progressCount+'/9 ô':'Bóp quanh một ô để dồn hơi')
   }
-  if(!game.moves && !game.level && !game.found.size) return game.limit+' lượt • Bóp 3 bóng quanh một ô để tích khí'
+  if(!game.moves && !game.level && !game.found.size) return 'Bóp 3 bóng quanh một ô để dồn hơi'
   const opened=game.openedCover
-  const left='Còn '+game.remaining+' lượt   •   '
-  if(!opened) return left+(t-game.nearAt<1300?'Có tiếng gì gần đây…':'Bóp quanh một ô để dồn hơi')
-  if(t-game.bonusAt<1300) return left+'Trúng rồi! +2 hơi   •   '+opened+'/9 ô'
-  return 'Còn '+game.remaining+' lượt   •   '+best+'   •   Đã mở '+opened+'/9 ô'
+  if(!opened) return (t-game.nearAt<1300?'Có tiếng gì gần đây…':'Bóp quanh một ô để dồn hơi')
+  if(t-game.bonusAt<1300) return 'Trúng rồi! +2 hơi   •   '+opened+'/9 ô'
+  return best+'   •   Đã mở '+opened+'/9 ô'
 }
 
 // Hold pulses follow actual progress, so cancelling a press cannot leave a queued ramp.
@@ -1812,7 +2185,7 @@ class Sound {
     gain.gain.value = 0
     source.connect(filter).connect(gain).connect(this.out)
     source.start(0, Math.random())
-    source.stop(ctx.currentTime + this.cfg.pressMs / 1000 + 0.1)
+    source.stop(ctx.currentTime + (this.cfg.pressMs + 200) / 1000 + 0.1)
     this.holds.set(cell, { source, filter, gain })
     this.sample(this.buffers[5], 0.15, 2.1, 0.075)
     this.chime(183, 0.056, 0.074, 0, 122)
@@ -1934,9 +2307,21 @@ class Sound {
       case 'prize':
       case 'listen': {
         if(n===0) return this.quack()
+        // Delay in seconds, pitch contour, duration and peak gain.
+        const voices=[
+          [],
+          [[.12,460,830,.23,.14],[.29,820,410,.44,.13]],
+          [[.05,345,152,.17,.19],[.36,390,206,.15,.15]],
+          [[.08,1318,1318,.72,.14],[.26,1976,1976,.76,.11]],
+          [659,784,988,1318].map((hz,i)=>[.17+i*.155,hz,hz,.42,.12]),
+          [[.06,740,784,.17,.14],[.28,950,1046,.39,.14],[.28,1425,1569,.35,.055]],
+          [[.02,172,130,.10,.12],[.17,224,182,.1,.12],[.33,260,1420,.59,.15]]
+        ]
+        for(const [delay,hz,end,duration,level] of voices[n]){
+          this.chime(hz,level,duration,delay,end)
+          if(n===1 || n===2) this.chime(hz*2,level*.43,duration*.86,delay,end*2)
+        }
         const motifs = [[330,230],[530,790,480],[190,275],[1318,1976],[659,784,988,1318],[990,1480],[320,680,1320]]
-        motifs[n].forEach((hz,i) => this.chime(hz,.16,n===3 ? .65 : .23,
-          (event === 'prize' ? .42 : .08) + i*.115,hz))
         if(event==='prize' && strong) motifs.slice(n-2,n+1).flat().forEach((hz,i)=>this.chime(hz,.12,.25,chain/1000+i*.115))
         break
       }
@@ -1963,9 +2348,9 @@ class Sound {
         const voice = this.holds.get(n)
         if (!voice) break
         const t = this.ctx.currentTime, p = strong
-        voice.filter.frequency.setTargetAtTime(480 + 2360 * p ** 0.8, t, 0.01)
+        voice.filter.frequency.setTargetAtTime(480 + 2320 * p ** 1.35, t, 0.01)
         voice.filter.Q.setTargetAtTime(2.2 + 2.5 * p, t, 0.02)
-        voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.15 + p), t, 0.012)
+        voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.12 + .95 * p ** 1.5), t, 0.012)
         break
       }
       case 'crumple':
@@ -2275,6 +2660,21 @@ function sheetMotion(game, t, reduced = false) {
       offsets.set(n.i, m)
     }
   }
+  // The film draws adjacent pockets inward while the finger is still down.
+  if(game.cols) for(const press of game.presses.values()){
+    if(game.isFlat(press.cell)) continue
+    const c=cells[press.cell], depth=game.deformation(press,t).depth
+    for(const i of game.neighbors(press.cell)){
+      if(game.isFlat(i) || game.presses.has(i))continue
+      const dx=c.col-cells[i].col, dy=c.row-cells[i].row
+      const force=depth*(dx && dy ? .24 : .63)
+      const m=offsets.get(i)??{x:0,y:0,squeeze:0}
+      m.x+=dx*force*cfg.pullPx
+      m.y+=dy*force*cfg.pullPx
+      m.squeeze+=force*.47
+      offsets.set(i,m)
+    }
+  }
   for (const m of offsets.values()) {
     const k = min(1, cfg.pullPx / (Math.hypot(m.x, m.y) || 1))
     m.x *= k
@@ -2535,13 +2935,8 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
   function splitFor(cell) {
     const key = game.presses.get(cell) ?? cells[cell]
     if (tears.has(key)) return tears.get(key)
-    const angle = (Math.random() - 0.5) * Math.PI
-    if (scene) {
-      const split = { angle, x:(key.dx ?? 0)*.25, y:(key.dy ?? 0)*.25 }
-      tears.set(key,split)
-      return split
-    }
     const half = 19 + Math.random() * 35
+    const angle = (Math.random() - 0.5) * Math.PI
     const bend = (Math.random() - 0.5) * 16
     const width = 3 + Math.random() * 3.5
     const segments = Math.round(half / 6) + 1
@@ -2596,17 +2991,13 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
         circle(X, Y, 31, dent)
         g.globalAlpha = 1
       }
-      if (scene) {
-        const u = reducedMotion.matches ? 1 : clamp(age/game.cfg.crumple.collapseMs)
-        const flex = reducedMotion.matches ? 0 : amount
-        const dx = split.x + ((rub?.dx ?? 0)*.25-split.x)*flex
-        const dy = split.y + ((rub?.dy ?? 0)*.25-split.y)*flex
-        drawSlackFilm(g,cell,1-(1-u)**2,dx,dy,flex)
-        return
-      }
       g.translate(split.x, split.y)
       g.rotate(split.angle)
-        g.scale(1, 1 + snap * 0.9 + amount * 0.6)
+      g.scale(1, 1 + snap * 0.9 + amount * 0.6)
+      if (scene) {
+        path('M-23 6 Q-8 -4 4 1 Q17 4 29 -5',null,'#fdfcec99',2)
+        return
+      }
       path(split.slit, '#334059', '#fcfeff', 3.5)
       path(split.slit, gradient(-9, 18, ['#152138', '#394861', '#8595aa']))
       path(split.fold, null, '#526078', 1.6)
@@ -2766,9 +3157,10 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
     x += split.x * radius / 73
     y += split.y * radius / 73 * aspect
     const u = age / motion.airMs
+    if(scene && u>.54)return
     const wave = 1 - (1 - u) ** 2
     const reach = radius * (0.42 + (oblique ? 1.26 : 1.96) * wave)
-    const strength = (1 - u * u) ** 2
+    const strength = scene ? .44*(1-u/.54)**2 : (1 - u * u) ** 2
     const zoom = u < 0.06 ? -0.16 : 0.35 * (1 - u) ** 1.5
     const sample = reach / (1 + zoom)
     const kick = g.getTransform().f
@@ -3081,8 +3473,18 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
       if (!reduced && (mode === 'guide' || mode === 'free') && !type && wave < 1 && !game.waveSkipped.has(c.i) && !game.isFlat(c.i)) {
         inflate(c, clamp(wave))
       } else if (frames[c.i] >= 12) {
-        const moving = !reduced && (game.rubs.has(c.i) || (press && age < motion.squashMs))
-        if (scene || !moving) {
+        if(scene && !reduced && age<135 && !game.rubs.has(c.i)){
+          const pose=filmPose(game,c.i,t,false)
+          filmCell(c,type,17)
+          tear(c.i,c.x,c.y,73,t,false)
+          scope(()=>{
+            g.globalAlpha=1-pose.collapse**2
+            drawPocket(g,c,game.material,false,pose,pose.charge)
+          })
+          return
+        }
+        const moving = !reduced && (game.rubs.has(c.i) || (!scene && press && age < motion.squashMs))
+        if (!moving) {
           filmCell(c, type, frames[c.i])
           tear(c.i, c.x, c.y, 73, t, false)
           return
@@ -3172,10 +3574,7 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
       const c = cells[press.cell]
       if (frames[c.i] >= 12) continue
       if (scene) {
-        const pose = pocketPose(game.deformation(press,t), elastic, game.cfg.squeeze, t)
-        drawPocket(g,c,game.material,false,pose,game.charge[c.i])
-        surface.solve(pose,0,false)
-        surface.board(g,c.x,c.y,66*(1+game.charge[c.i]*.024))
+        drawPocket(g,c,game.material,false,filmPose(game,c.i,t,reduced),game.charge[c.i])
         continue
       }
       const pose = surfacePose(game.deformation(press, t), elastic, t)
@@ -3215,28 +3614,31 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
     }
     g.restore()
     if (scene) {
-      const rolled=game.rollProgress(t)
+      const incoming=1-game.spreadProgress(t)
+      const rolled=incoming || game.rollProgress(t)
       if (stream) stream.background(t)
       else output.clearRect(0, 0, display.width, display.height)
-      output.drawImage(empty, 0, 0, display.width, display.height)
+      const pad=(1-parcelScale)/2
+      output.drawImage(empty, display.width*pad, display.height*pad,
+        display.width*parcelScale, display.height*parcelScale)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.
-        if(rolled>0) drawFlight(output,game,art,t,reduced)
+        if(!incoming && rolled>0) drawFlight(output,game,art,t,reduced)
         output.save()
         const edge=game.rollEdge(rolled)
         if(reduced) output.globalAlpha=1-rolled
         else {
           output.beginPath()
-          output.rect(290,edge,950,Math.max(0,filmArea.y+filmArea.h+34-edge))
+          output.rect(0,edge,1530,Math.max(0,filmArea.y+filmArea.h+40-edge))
           output.clip()
         }
-        sheetRim(output,game.material)
+        sheetRim(output,game.material,game.cols)
         output.drawImage(canvas,78.725,475.725,pitch*cols,pitch*game.rows,
           filmArea.x,filmArea.y,filmArea.w,filmArea.h)
         output.restore()
-        if(!reduced && rolled>0) drawRoll(output,game,edge,rolled)
+        if(!reduced && rolled>0) drawRoll(output,game,edge,rolled,!!incoming)
       }
       if (!reduced && t-game.finishAt < 440) {
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
@@ -3247,17 +3649,27 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
       const zoom = full && preview?.id == null && t - full.t > 120 &&
         t - full.t < 1500 && game.charge[full.i] === 5
       const sample = cells[zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
+      const profile=filmPose(game,sample.i,t,reduced)
+      if(!reduced && !game.isFlat(sample.i) && !game.waveSkipped.has(sample.i)){
+        const wave=clamp((t-game.waveAt-game.refillDelay(sample.row))/motion.inflateMs)
+        if(wave<1) profile.collapse=(1-wave)**3
+      }
       const feed = {
+        profile, material:game.material,
         sheet: canvas, x: sample.x, y: sample.y + kick,
         toys: game.prizeSlots.map(prize => game.opened(prize) ? art[prize.toy] : null),
         revealed: t >= game.revealAt,
+        // Screen slots follow location, while reveal order follows the parcel.
+        performances: !reduced && t>=game.revealAt && t<game.arrival
+          ? game.prizeSlots.map(prize=>({id:prize.toy,age:t-game.revealAt-(prize===game.second?650:0)}))
+          : null,
       }
       output.restore()
       stream?.monitor(feed)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
       prizeConfetti(output,game,t,reduced)
-      if(rolled===1) drawFlight(output,game,art,t,reduced)
+      if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
         const lens = !rolled && magnifierPose(game, preview, t, reduced)
         if (lens) drawMagnifier(lensContext, canvas, cells[preview.cell], kick, lens, game.pressure(preview,t))
@@ -3280,6 +3692,9 @@ function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }
     g.globalAlpha = 1
   }
 }
+
+
+
 
 // The animated stream and phone continue on the gameplay canvas.
 function createIntroArt(master, board, images, cfg, firstFeed) {
@@ -4383,13 +4798,21 @@ function createIntroArt(master, board, images, cfg, firstFeed) {
       const x = -187 + (index + 0.5) * slot
       const size = slot - 6
       if (!toy) caption('?', x, -4, slot * 0.8, '#95491c')
+      else if(feed.revealed && feed.performances) save(()=>{
+        const {id,age}=feed.performances[index]
+        g.translate(x,-3)
+        const scale=size/(100+19*sin(PI*max(0,min(1,age/1150))))
+        g.scale(scale,scale)
+        drawToy(g,toy,id,age,false)
+      })
       else pic(feed.revealed ? toy : silhouetteOf(toy), x - size / 2, -3 - size / 2, size, size)
     })
     save(() => {
       const clip = new Path2D()
       clip.roundRect(-42, -76, 146, 146, 18)
       g.clip(clip)
-      g.drawImage(feed.sheet, feed.x - 78, feed.y - 78, 156, 156, -42, -76, 146, 146)
+      if(feed.profile) drawPocketProfile(g,feed.material,feed.profile)
+      else g.drawImage(feed.sheet, feed.x - 78, feed.y - 78, 156, 156, -42, -76, 146, 146)
     })
     rect(-42, -76, 146, 146, null, '#88d6df', 2, 18)
   }
@@ -4404,9 +4827,9 @@ function createIntroArt(master, board, images, cfg, firstFeed) {
     // Sweep above the lid and settle before the REC hit target is enabled.
     const fly = 1 - enter, settle = docked ? 0 : bump(t, phoneAt + 0.46, recordAt - 0.24, recordAt - 0.24, recordAt)
     const x = 360 + fly * fly * 710 - settle * 5
-    const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 75
+    const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 113
     const angle = 0.41 * fly - 0.048 * sin(PI * enter) - settle * 0.016
-    at(x, y, angle, 1 - dock * 0.16 + fly * 0.17, () => {
+    at(x, y, angle, 1 - dock * 0.29 + fly * 0.17, () => {
       for (let i = 3; i > 0; i--)
         rect(-250 - 6 * i, -103 - 4 * i, 500 + 12 * i, 232 + 10 * i, '#000d1826', null, 0, 54)
       rect(-249, -109, 506, 245, '#0006', null, 0, 55)
@@ -4854,7 +5277,7 @@ function createIntroArt(master, board, images, cfg, firstFeed) {
     const x = mix(p.x, 360, turn) + 17 * arc
     const drift = 4 * sin(idle * 2.5) * (1 - go(7.72, arrival))
     const y = mix(p.y - 124 * scale + drift + 12 * settle, 574 * 1280 / 1006, turn) - 22 * arc - 71 * (720 / 566) * go(13, 14.7)
-    const s = mix(scale, 720 / 566, turn)
+    const s = mix(scale, 720 / 566, turn) * mix(1, parcelScale, go(13, 14.7))
     const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
     const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
     alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {
@@ -5682,6 +6105,9 @@ async function boot() {
   const basicHelp=el('airHelp').textContent
   function newSheet(first) {
     game.sheet(clock(), first)
+    refreshSheet()
+  }
+  function refreshSheet() {
     el('parcelMode').textContent=['Easy','Normal','Hard'][game.difficulty]+' '+(game.level+1)+'/8 ▾'
     el('goalText').textContent=game.second?'18 ô của hai món':'9 ô'
     el('airHelp').textContent=game.difficulty?'Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.':basicHelp
@@ -5756,16 +6182,47 @@ async function boot() {
       el('shelf').hidden = false
       const list = el('toys')
       list.replaceChildren()
+      const complete=game.found.size===toyNames.length
+      el('roomCount').textContent=game.found.size+'/7  •  '+(complete?'Đủ bộ rồi!':'Chạm đồ chơi để nghe tiếng')
+      el('shelf').classList.toggle('full',complete)
+      sound.unlock()
+
       toyNames.forEach((name,i) => {
         if (i === 6 && game.found.size < 6 && !game.found.has(i)) return
         const button = document.createElement('button')
         button.disabled = !game.found.has(i)
-        if (button.disabled) button.textContent='?'
-        else button.append(art[i],name)
+        if(button.disabled){
+          button.textContent='?'
+          button.setAttribute('aria-label','Ch\u01b0a m\u1edf')
+          list.append(button)
+          return
+        }
+        const picture=document.createElement('canvas')
+        picture.width=picture.height=280
+        const ctx=picture.getContext('2d')
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+        function paint(ms){
+          ctx.setTransform(1,0,0,1,0,0)
+          ctx.clearRect(0,0,280,280)
+          ctx.translate(140,140)
+          ctx.scale(2,2)
+          drawToy(ctx,art[i],i,ms,reduced)
+        }
+        paint(-1)
+        button.append(picture,name)
+        button.setAttribute('aria-label',name)
         button.onclick = () => {
           sound.unlock()
           sound.play('listen',i)
-          button.animate([{transform:'scale(.92)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],260)
+          el('roomCount').textContent=game.found.size+'/7  \u2022  '+toyLines[i]
+          if(reduced) return
+          const birth=button.birth=performance.now()
+          function animate(now){
+            if(button.birth!==birth || !button.isConnected || el('shelf').hidden) return
+            paint(now-birth)
+            if(now-birth<1150) requestAnimationFrame(animate)
+          }
+          requestAnimationFrame(animate)
         }
         list.append(button)
       })
@@ -5803,7 +6260,7 @@ async function boot() {
   }
   function start() {
     if (scene && game.exhausted && game.pending.size) return
-    if (leavingBoard()) return
+    if (leavingBoard() || (scene && (Number.isFinite(game.claimAt) || game.spreadProgress(clock())<1))) return
     sound.unlock()
     if (scene) newSheet(false)
     else game.start(clock())
@@ -5892,8 +6349,14 @@ async function boot() {
         return
       }
       if (scene) {
-        const caption = !stream && t >= game.arrival ? 'Bơm lại để chơi tiếp' : sheetCaption(game,t)
-        if (el('caption').textContent !== caption) el('caption').textContent = caption
+        if(!stream && game.advanceIfReady(t,matchMedia('(prefers-reduced-motion: reduce)').matches)) refreshSheet()
+        const spreading=game.spreadProgress(t)<1
+        el('action').disabled=spreading || Number.isFinite(game.claimAt)
+        const caption = sheetCaption(game,t)
+        const showTurns=!spreading && !Number.isFinite(game.claimAt) && !game.exhausted
+        const turns=showTurns ? game.remaining+' lượt' : ''
+        if (el('turns').textContent!==turns) el('turns').textContent=turns
+        if (el('hint').textContent!==caption) el('hint').textContent=caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level)
         el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
         if(game.exhausted && t>=game.retryAt) {
@@ -5902,14 +6365,13 @@ async function boot() {
           el('outOfMoves').hidden=false
           el('retrySheet').focus()
         }
-        el('action').classList.toggle('next', !stream && t>=game.arrival)
         el('chest').classList.toggle('earned', t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
       }
       if (
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
-        (scene && (game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
+        (scene && (t-game.startAt<game.spreadMs+60 || game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
         (game.mode === 'ready' && game.preview(t)) ||
         t - lastPaint > 48 ||
         game.mode !== canvas.dataset.mode
