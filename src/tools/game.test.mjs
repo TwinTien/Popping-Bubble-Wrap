@@ -4,6 +4,7 @@ import { toyLines } from '../public/toys.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { Game, cells } from '../public/game.js'
 import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
 import { makeToyBuffers } from '../public/toy-audio.js'
@@ -63,6 +64,16 @@ test('every recorded pop starts at once and ends in silence', () => {
     }
     assert.ok(peak(0,.016) > .6, 'pop '+k+' is immediate')
     assert.ok(peak(.126,popSlot) < .01, 'pop '+k+' does not click off')
+  }
+})
+
+test('every packed picture still matches its PNG original', () => {
+  const assets = new URL('../public/assets/', import.meta.url)
+  const copies = JSON.parse(readFileSync(new URL('packed/manifest.json', assets)))
+  for (const name of ['wrap.png', 'memory-toys.png', ...introImages, ...tuning.dream.family, ...huskImages]) {
+    const source = createHash('sha256').update(readFileSync(new URL(name, assets))).digest('hex')
+    assert.equal(copies[name]?.source, source, name+': run npm run pack-images')
+    assert.equal(readFileSync(new URL(copies[name].file, assets)).toString('latin1',8,12), 'WEBP')
   }
 })
 

@@ -13,11 +13,20 @@ const modeAssets = packed.config.freePlay
   ? ['board.webp', 'memory-toys.png', duckSound, rattleSound, popSound, ...(packed.config.gameplayOnly ? [] : [...introImages, ...(packed.config.dream.desk ? deskImages : []), introFoley, ...huskImages]), backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
 if (packed.config.freePlay && !packed.config.gameplayOnly) modeAssets.push(...(packed.config.dream.family ?? []))
+// Embed the WebP copy of a picture while it still matches its PNG. See pack-images.mjs.
+const copies = JSON.parse(read('assets/packed/manifest.json'))
+function assetFile(name) {
+  const copy = copies[name]
+  if (!copy) return name
+  if (createHash('sha256').update(readFileSync(new URL('assets/' + name, root))).digest('hex') === copy.source) return copy.file
+  console.warn(name + ' changed. Run: node tools/pack-images.mjs')
+  return name
+}
 for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
-  const ext = name.split('.').pop()
+  const file = assetFile(name), ext = file.split('.').pop()
   const mime = ext === 'mp3' ? 'audio/mpeg' : ext === 'wav' ? 'audio/wav' : 'image/' + ext
   packed.assets[name] =
-    'data:' + mime + ';base64,' + readFileSync(new URL('assets/' + name, root)).toString('base64')
+    'data:' + mime + ';base64,' + readFileSync(new URL('assets/' + file, root)).toString('base64')
 }
 // Bundle relative ES modules in dependency order for file:// play.
 const bundle = names => names

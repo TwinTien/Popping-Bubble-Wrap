@@ -6,6 +6,7 @@ Portrait HTML5 Canvas game. Node.js 22+ runs the development tools. The game its
 
 - `npm run dev` serves the source at http://127.0.0.1:5173/ with live reload on save. Set PORT to change the port.
 - `npm test` runs the gameplay, deformation and sound event tests with Node's test runner.
+- `npm run pack-images` refreshes the WebP copies in `public/assets/packed/` after a PNG changes. The build embeds them and stays under 9 MB. Edit the PNG originals, never the copies.
 - `npm run build` writes a single offline `../baodevtoolbox/output/Bup-Bup.html`. Open it in a browser. The packer expects single-line relative imports and named declarations. Update the asset list and module order when adding files.
 - `npm run lan` or `Choi-tren-dien-thoai.cmd` builds and serves only that snapshot on port 5174 at a fresh random path. Use the displayed link from a phone on the same trusted network. Keep the terminal open. Stop with Ctrl+C. Rerun after editing the source. The QR changes on each launch. LAN access depends on the host firewall and access point isolation.
 - Optional QR support on another checkout: `npm install --prefix ../baodevtoolbox/output/unboxing-web-tools --no-audit --no-fund --ignore-scripts --save-exact qrcode@1.5.4`. Without it, the LAN URL still works.

@@ -342,7 +342,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     const url = asset(file)
     if (!url.startsWith('data:')) return useTexture(name,new URL(url,document.baseURI).href)
     const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),c => c.charCodeAt(0))
-    const link = URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+    const link = URL.createObjectURL(new Blob([bytes],{type:url.slice(5,url.indexOf(';'))}))
     textures.push(link)
     return useTexture(name,link)
   }

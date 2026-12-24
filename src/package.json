@@ -8,6 +8,7 @@
     "dev": "node tools/serve.mjs",
     "lan": "node tools/serve.mjs --lan",
     "build": "node tools/build.mjs",
+    "pack-images": "node tools/pack-images.mjs",
     "test": "node --test tools/game.test.mjs"
   }
 }
