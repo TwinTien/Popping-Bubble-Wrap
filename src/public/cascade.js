@@ -3,7 +3,11 @@ import { Game } from './game.js'
 export const toyNames = ['Vịt phi công','Mèo mun','Cún đốm','Chuông vàng','Hộp nhạc','Tàu hỏa','Tên lửa']
 export const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
-export const filmArea = { x:340, y:886, w:850, h:948 }
+export const parcelScale = 1.22
+export const filmArea = {
+  x:765-425*parcelScale, y:1360-474*parcelScale,
+  w:850*parcelScale, h:948*parcelScale
+}
 export const parcels=[
   [0],[1],[2],[3],[4],[5,0],[6,1],[5,6]
 ]
@@ -37,7 +41,21 @@ export class Cascade extends Game {
     try { this.storage.setItem(progressKey, JSON.stringify({rules:3,level:this.level,found:[...this.found],best:this.best})) }
     catch { /* Keep the collection in memory. */ }
   }
-  sheet(t, first = false) {
+  // The pausable game clock also drives delivery and the next sheet.
+  advanceIfReady(t,reduced=false) {
+    if(!Number.isFinite(this.arrival) || t<this.arrival+1100 || this.pending.size) return false
+    this.sheet(t,false,true)
+    this.spreadMs=reduced ? 0 : 820
+    this.sound('inflate',820)
+    return true
+  }
+  spreadProgress(t) {
+    if(!this.spreadMs) return 1
+    const u=Math.max(0,Math.min(1,(t-this.startAt)/this.spreadMs))
+    return u*u*(3-2*u)
+  }
+  sheet(t, first = false, fresh = false) {
+    this.spreadMs=0
     const advancing = !first && Number.isFinite(this.claimAt)
     if (advancing) this.level=(this.level+1)%parcels.length
     this.difficulty=this.level<2?0:this.level<5?1:2
@@ -69,7 +87,7 @@ export class Cascade extends Game {
     this.charge = new Uint8Array(n)
     this.chargedAt = new Float64Array(n).fill(-Infinity)
     this.startAt = t
-    this.waveAt = first || advancing ? -Infinity : t
+    this.waveAt = (first || fresh || advancing) ? -Infinity : t
     this.claimAt = this.noteAt = this.finishAt = -Infinity
     this.rings = []
     const hard=this.difficulty===2
@@ -110,7 +128,7 @@ export class Cascade extends Game {
     }
     for(const p of this.prizes) p.spot=choose(p.cover.filter(i=>!this.isFlat(i)))
     this.save()
-    if (!first && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
+    if (!first && !fresh && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
   }
   get openedCover() {
     return this.opened(this)
@@ -141,7 +159,7 @@ export class Cascade extends Game {
     return [157+(u-.5)*156.55,554+(v-.5)*156.55]
   }
   down(t,x,y,id) {
-    if(this.exhausted || Number.isFinite(this.claimAt)) return
+    if(this.spreadProgress(t)<1 || this.exhausted || Number.isFinite(this.claimAt)) return
     // A queued pocket already belongs to the free wave.
     if(this.cells.some(c=>this.pending.has(c.i) && Math.hypot(x-c.x,y-c.y)<=78)) return
     super.down(t,x,y,id)
@@ -206,7 +224,7 @@ export class Cascade extends Game {
     if (press && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press)
     const left=this.cells.length-this.count
-    this.rings.push({i,t,chain:press?.chain || 1})
+    this.rings.push({i,t,power,chain:press?.chain || 1})
     if (gold && (press || this.difficulty)) {
       if(!press) this.relayAt=t
       const targets=this.neighbors(i).filter(j=>this.available(j))
@@ -276,8 +294,8 @@ export class Cascade extends Game {
     const u=Math.min(1,(t-this.rollAt)/(this.revealAt-this.rollAt))
     return u*u*(3-2*u)
   }
-  rollEdge(p) { return filmArea.y-32+p*1140 }
-  rollRadius(p) { return (48+52*Math.sqrt(p))*Math.min(1,p*22,(1-p)*9) }
+  rollEdge(p) { return filmArea.y+parcelScale*(p*1140-32) }
+  rollRadius(p) { return parcelScale*(48+52*Math.sqrt(p))*Math.min(1,p*22,(1-p)*9) }
   crushRow(t,p) {
     // The leading edge reaches each dome before the centre of the roll does.
     const front=this.rollEdge(p)+this.rollRadius(p)

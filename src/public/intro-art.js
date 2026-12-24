@@ -1,3 +1,5 @@
+import { parcelScale } from './cascade.js'
+
 // The desk is an idle loop. Use the pausable scene clock, never the board state.
 export function deskWrapPose(seconds, cfg) {
   const {route, beatMs, pressMs, liftPx} = cfg
@@ -999,7 +1001,9 @@ export function createIntroArt(master, board, images, cfg) {
   ]
   let sheetImage = board
   function playingBox() {
-    pic(sheetImage, 0, 71, 566, 1006)
+    // The captured board already includes the enlarged parcel.
+    const w = 566 / parcelScale, h = 1006 / parcelScale
+    pic(sheetImage, 283 - w/2, 574 - h/2, w, h)
   }
   function flap(i, amount) {
     const vertical = i < 2
@@ -1633,7 +1637,8 @@ export function createIntroArt(master, board, images, cfg) {
     const drift = 4 * sin(idle * 2.5) * (1 - go(7.72, arrival))
     const y = mix(p.y - 124 * scale + drift + 12 * settle, 574 * 1280 / 1006, turn) - 22 * arc - 71 * (720 / 566) * go(13, 14.7)
     // Leave room for the box to keep growing as the lid turns face-on.
-    const s = approaching ? mix(.24,720/566,approach**1.55) : mix(scale,720/566,turn)
+    const size = approaching ? mix(.24,720/566,approach**1.55) : mix(scale,720/566,turn)
+    const s = size * mix(1, parcelScale, go(13, 14.7))
     const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
     const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
     alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {

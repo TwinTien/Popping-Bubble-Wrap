@@ -17,7 +17,7 @@ Bản triển khai thử dựa trên ghi-chu-gameplay-bong-mau.md ngày 22/12/20
 
 Easy giới thiệu 2 món, Normal 3 món, Hard 2 món. Hard ghép một món mới và một món quen ở màn 6 và 7. Màn 8 ghép hai món thuộc nhóm Hard. Mỗi loại chỉ tăng bộ đếm một lần. Hai món cất tiếng và bay lên hộp lần lượt, cách nhau 650 ms.
 
-Nút góc trái cho chọn trực tiếp từng màn. Đổi màn giữ đồ chơi và kỷ lục. Sau màn 8, Bơm lại đưa người chơi về màn 1 và giữ bộ sưu tập. Tải lại trang xóa tiến độ. Bản lưu thử của luật cũ được bỏ qua.
+Nút góc trái cho chọn trực tiếp từng màn. Đổi màn giữ đồ chơi và kỷ lục. Sau màn 8, trò chơi tự trở về màn 1 và giữ bộ sưu tập cùng kỷ lục. Tải lại trang xóa tiến độ. Bản lưu thử của luật cũ được bỏ qua.
 
 ### Bóng xẹp sẵn và đường truyền hơi
 
@@ -34,7 +34,7 @@ Nút góc trái cho chọn trực tiếp từng màn. Đổi màn giữ đồ ch
 3. Dồn đủ ba phần hơi vào cùng một ô bằng cách bóp bóng thường xung quanh. Bóp ô vàng vừa tạo để làm nổ thêm tối đa năm bóng.
 4. Mỗi tấm bọc một hoặc hai món đồ chơi phát tiếng. Dựa vào bóng đen mờ và nốt nhạc để đoán món đồ. Chỉ khi đã mở đủ mọi vùng quà, đồ chơi mới hiện đủ màu và phát tiếng riêng.
 5. Tấm xốp cuộn từ trên xuống dưới, mặt bóng xẹp hướng ra ngoài, mặt trơn nằm trong. Món đồ nằm yên dưới tấm và lộ dần theo mép cuộn. Cuộn hết, đồ chơi phát tiếng, pháo giấy bung lên rồi đồ chơi bay về hộp quà. Bộ đếm chỉ tăng khi món mới tới hộp.
-6. Bấm **Bơm lại** sau khi quà tới hộp để sang tấm mới. Bấm trước khi tìm thấy quà để thử lại cùng cỡ tấm với vị trí quà ngẫu nhiên.
+6. Sau khi món cuối cùng về hộp, giữ kết quả 1,1 giây rồi tự chuyển màn. Tấm bóng mới trải từ dưới lên trong 820 ms. Khi trải xong mới nhận thao tác bóp và cho bơm lại. Chế độ giảm chuyển động hiện ngay tấm mới sau khi giữ kết quả. Tạm dừng cũng dừng thời gian chuyển màn. Bấm trước khi tìm thấy quà để thử lại cùng cỡ tấm với vị trí quà ngẫu nhiên.
 
 ## Đồ chơi phát tiếng dưới lớp xốp
 
@@ -53,22 +53,26 @@ Chỉ khi một ô trong vùng quà thực sự vỡ, do bóp trực tiếp ho�
 
 Lấy vịt phi công làm chuẩn cho bộ đồ chơi nhựa bóng, viền nâu, màu sáng và vệt phản chiếu. Mèo mun và cún đốm ngồi đủ thân, chuông có nơ, hộp nhạc có chân đế, đầu tàu có bánh và tên lửa có cửa sổ tròn.
 
-| Món | Âm thanh khi nhận hoặc nghe lại |
-|---|---|
-| Vịt phi công | Một tiếng quác ngắn, lên nhanh rồi hạ giọng trước khi bay. |
-| Mèo mun | Ba nốt lên rồi xuống, gợi tiếng meo. |
-| Cún đốm | Hai nốt trầm, nốt sau cao hơn. |
-| Chuông vàng | Hai tiếng trong, ngân dài. |
-| Hộp nhạc | Bốn nốt nhạc đi lên. |
-| Tàu hỏa | Còi tàu phát hai nốt cao nối nhau. |
-| Tên lửa | Ba nốt tăng nhanh, gợi lúc phóng. |
+| Món | Phản ứng khi nhận và khi chạm trên kệ | Âm thanh |
+|---|---|---|
+| Vịt phi công | Tự tin. Nghiêng mình lấy đà, vỗ cánh rồi lượn lên | Gợi ý “quẹ…” ngắn. Khi lộ màu, quác một lần |
+| Mèo mun | Ngái ngủ. Giật tai, lim dim rồi vươn vai | Tiếng meo vuốt cao rồi hạ dài |
+| Cún đốm | Quấn người. Nhảy hai lần, vẫy đuôi, thè lưỡi rồi nghiêng đầu | Hai tiếng gâu ngắn theo nhịp nhảy |
+| Chuông vàng | Lễ phép. Cúi chào và lắc nhẹ dần | Hai tiếng ngân chồng lên nhau |
+| Hộp nhạc | Mơ mộng. Hé nắp, thả bốn nốt nhạc màu | Bốn nốt đi lên cách nhau 155 ms |
+| Tàu hỏa | Tận tụy. Lùi lấy đà, chạy tới và hãm lại, nhả ba cụm khói | Còi ngắn rồi còi dài |
+| Tên lửa | Nóng lòng. Rung hai nhịp rồi phóng chéo lên | Hai nhịp đếm và tiếng vút lên cao |
+
+Khi nhận quà, ô REC diễn cùng động tác với đồ chơi trong thùng. Ở màn Hard, món thứ hai bắt đầu sau 650 ms dù nằm bên trái hay bên phải.\n\nKhi chạm món đã mở trên kệ, dòng dưới tiêu đề hiện câu nói riêng của món đó bên cạnh số món đã nhận. Câu nói chỉ hiển thị bằng chữ. Khi bật giảm chuyển động vẫn giữ câu nói và âm thanh. Ô chưa mở giữ dấu hỏi, không phát lời gợi ý.
 
 Các tiếng trên được tổng hợp bằng Web Audio. Mèo và cún dùng giai điệu gợi âm, chưa có bản thu tiếng kêu. Lần đầu hoàn thành bộ ba, đoạn nhạc của cả bộ bắt đầu khi quà về hộp.
 
 ## Hình bóng và pháo giấy
 
-- Cả ba cỡ tấm dùng bóng hoạt hình viền màu, hai vệt sáng và một cung phản chiếu. Bóng đã vỡ có nếp gấp ngắn, màu dịu và vết rách ở giữa. Bóng vàng giữ màu riêng để dễ tìm.
-- Ô bên phải điện thoại phóng to trực tiếp ô đang bấm hoặc miết, kể cả khi vòm lõm xuống và xẹp. Khi không có thao tác, điện thoại theo ô vừa nổ gần nhất. Khi chưa nổ ô nào, điện thoại lấy ô đầu tiên.
+- Tấm xốp có màng nối hơi nhăn, vệt sáng lệch nhẹ giữa các ô và màu ấm của bìa giấy ở giữa vòm. Màu đồ chơi chỉ xuất hiện sau khi cuộn hết tấm.
+- Khi nhấn, bóng lún nhanh theo điểm chạm rồi chậm dần. Màng kéo nhẹ những ô bên cạnh. Nhấc tay trước ngưỡng nổ thì bóng hồi trong 145 ms và không mất lượt.
+- Khi bụp, vòm mất khoảng 85% chiều cao còn lại sau 25 ms, nhún nhẹ một lần rồi nằm phẳng sau 135 ms. Nếp gấp giữ nguyên khi miết. Vệt sáng ngắn chỉ hướng truyền hơi, hai vệt nếu truyền hai phần.
+- Ô bên phải điện thoại REC cho thấy vòm nhìn nghiêng, dùng cùng độ nén và thời điểm xẹp với tấm xốp. Khi bơm lại, vòm nâng lên theo hàng tương ứng. Chế độ giảm chuyển động bỏ rung hình, kéo ô lân cận và nhịp nảy.
 - Khi tấm xốp cuộn hết, tung pháo giấy từ tâm món đồ một lần. Giấy bay phía sau đồ chơi rồi rơi và mờ dần trong 1,45 giây. Không cần bóp hết tấm. Tắt pháo giấy khi người chơi bật giảm chuyển động.
 
 ## Bơm lại từ dưới lên
@@ -114,3 +118,7 @@ Mỗi bóng tự tay bóp vỡ tính một lượt. Sóng nổ, thả sớm và 
 ## Cần kiểm chứng tiếp
 
 Thử với người chơi mới để xem họ có tự tạo được bóng vàng, có hiểu vị trí bóng vàng do chính họ quyết định và có muốn tiếp tục bóp sau khi nhận quà hay không.
+
+## Bố cục màn chơi dọc
+
+Thùng và tấm xốp được phóng đều 22% quanh tâm so với kích thước gốc. Hai mép nắp bên nằm ngoài khung để tăng diện tích bóp bóng. Vùng chạm, mép cuộn và vị trí đồ chơi dùng chung kích thước tấm. REC nằm giữa nút tạm dừng và hộp quà. Số lượt nằm ở đầu thanh hướng dẫn, chuyển màu khi còn tối đa 3 lượt và ẩn lúc nhận quà. Điện thoại dài giữ nguyên tỉ lệ bóng, dùng phần chiều cao dư để giãn khoảng cách cụm nút dưới.

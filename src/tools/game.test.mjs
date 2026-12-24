@@ -1091,3 +1091,68 @@ test('each Hard layout starts with exactly one usable bridge',()=>{
     assert.equal(g.preFlat.size,[11,12,14][level-5])
   }
 })
+
+import { filmPose } from '../public/pockets.js'
+test('squeeze draws in the film and letting go recovers without a move',()=>{
+  const g=trial(), c=g.cells[6]
+  g.down(500,c.x+18,c.y,1)
+  const mid=filmPose(g,6,680,false)
+  assert.ok(mid.depth>.7 && mid.dx>0)
+  assert.ok(sheetMotion(g,680).offsets.get(5).x>0)
+  assert.equal(sheetMotion(g,680,true).offsets.size,0)
+  g.up(680,1)
+  assert.ok(filmPose(g,6,752,false).rebound>0)
+  g.update(850)
+  assert.equal(filmPose(g,6,850,false).depth,0)
+  assert.equal(g.moves,0)
+  assert.equal(g.isFlat(6),false)
+})
+test('pressure drops sharply, recoils once and leaves a flat seal',()=>{
+  const g=trial(), c=g.cells[1]
+  g.down(500,c.x,c.y,2)
+  const snap=500+tuning.pressMs
+  g.update(snap)
+  const pose=dt=>filmPose(g,1,snap+dt,false)
+  assert.equal(pose(0).collapse,0)
+  assert.ok(pose(25).collapse>.84)
+  assert.ok(pose(82).collapse<pose(46).collapse)
+  assert.equal(pose(135).collapse,1)
+  assert.equal(filmPose(g,1,snap,true).collapse,1)
+  assert.equal(g.moves,1)
+})
+
+test('all eight parcels advance once after the last delivery, keeping prizes and blocking touches during spread',()=>{
+  for(let level=0;level<8;level++){
+    const g=trial(level)
+    for(const p of g.prizes) for(const i of p.cover) g.pop(i,500)
+    const end=g.arrival, won=g.prizes.map(p=>p.toy)
+    assert.ok(Number.isFinite(end))
+    g.update(end)
+    assert.equal(g.advanceIfReady(end+1099),false)
+    const start=end+1100
+    assert.equal(g.advanceIfReady(start),true)
+    assert.equal(g.level,(level+1)%8)
+    assert.equal(g.advanceIfReady(start+1),false)
+    assert.ok(won.every(toy=>g.found.has(toy)))
+    assert.equal(g.moves,0)
+    assert.equal(g.progressCount,0)
+    assert.equal(g.spreadProgress(start+410),.5)
+    const c=g.cells.find(c=>!g.isFlat(c.i))
+    g.down(start+819,c.x,c.y,1)
+    assert.equal(g.presses.size,0)
+    g.down(start+820,c.x,c.y,2)
+    assert.equal(g.presses.size,1)
+  }
+})
+test('no automatic level change on a retry, reduced motion skips the incoming roll',()=>{
+  const g=trial()
+  g.sheet(600)
+  assert.equal(g.advanceIfReady(9000),false)
+  assert.equal(g.level,0)
+  for(const i of g.cover) g.pop(i,9200)
+  const t=g.arrival+1100
+  g.update(t)
+  assert.equal(g.advanceIfReady(t,true),true)
+  assert.equal(g.spreadProgress(t),1)
+  assert.equal(g.level,1)
+})
