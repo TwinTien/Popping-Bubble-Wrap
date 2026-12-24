@@ -8,14 +8,10 @@ const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
 const preview = process.argv.includes('--sunlit')
-if (preview) packed.config.dream.family = [
-  'intro/family-box.png', 'intro/family-wrap.png', 'intro/family-curiosity.png',
-  'intro/family-secret.png',
-]
 const modeAssets = packed.config.freePlay
   ? ['board.webp', ...(packed.config.gameplayOnly ? [] : [...introImages, introFoley]), backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
-if (preview) modeAssets.push(...packed.config.dream.family)
+if (packed.config.freePlay && !packed.config.gameplayOnly) modeAssets.push(...(packed.config.dream.family ?? []))
 for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
   const ext = name.split('.').pop()
   const mime = ext === 'mp3' ? 'audio/mpeg' : ext === 'wav' ? 'audio/wav' : 'image/' + ext

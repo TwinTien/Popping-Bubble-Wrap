@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { readFile, watch } from 'node:fs'
+import { readFile, readFileSync, watch } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -23,6 +23,7 @@ const types = {
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
 }
+const { dream } = JSON.parse(readFileSync(new URL('tuning.json',root),'utf8'))
 const allow = new Set([
   'index.html',
   'game.css',
@@ -30,6 +31,7 @@ const allow = new Set([
   'intro-art.js',
   'intro.js',
   ...introImages.map(name => 'assets/' + name),
+  ...(dream.family ?? []).map(name => 'assets/' + name),
   'assets/' + introFoley,
   'assets/' + backgroundMusic,
   'game.js',

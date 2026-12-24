@@ -1898,9 +1898,89 @@ export function createIntroArt(master, board, images, cfg) {
     for (let x = 1; x < 720; x += 4) line(x, 0, x, 1280, '#0756730a', 1)
     for (let y = 1; y < 1280; y += 4) line(0, y, 720, y, '#f3ffdf0c', 1)
   }, 1)
+  // Keep the portrait stage and all hit targets unchanged. Paint the side
+  // margins once per viewport size, independently of the animation loop.
+  const stage = document.getElementById('stage')
+  const sideMist = still(180,320,()=>pic(mist,0,0,180,320),1)
+  const scenery = createCanvas(1,1), night = createCanvas(1,1)
+  for (const layer of [scenery,night]) {
+    layer.className = layer === night ? 'scenery night' : 'scenery'
+    layer.setAttribute('aria-hidden','true')
+    stage.before(layer)
+  }
+  function resizeScenery() {
+    const bounds = stage.getBoundingClientRect()
+    const w = scenery.clientWidth, h = scenery.clientHeight
+    const edge = Math.max(bounds.left,w-bounds.right)
+    if (edge < 1 || !bounds.height) {
+      scenery.width = night.width = 1
+      return
+    }
+    const scale = bounds.height/1280
+    const res = Math.min(1,2048/w)
+    scenery.width = round(w*res)
+    scenery.height = round(h*res)
+    const prev = g
+    g = scenery.getContext('2d')
+    g.scale(res,res)
+    g.translate(bounds.left,bounds.top)
+    g.scale(scale,scale)
+    const side = Math.ceil(edge/scale)+2
+    rect(-side,0,720+side*2,1280,rad(360,650,685,...cfg.memoryColors))
+    for (const direction of [-1,1]) save(()=>{
+      g.translate(direction<0 ? 0 : 720,0)
+      g.scale(direction,1)
+      // Continue the mist at its original intensity along the join.
+      alpha(.15,()=>{
+        g.globalCompositeOperation = 'screen'
+        if (direction>0) {
+          g.translate(720,0)
+          g.scale(-1,1)
+        }
+        pic(sideMist,0,0,720,1280)
+      })
+      const shade = lin(0,0,Math.max(500,side),0,'#073f5900','#0a537456','#072d51bf')
+      rect(0,0,side,1280,shade)
+      for (let x=1;x<side;x+=4) line(x,0,x,1280,'#0756730a',1)
+      for (let y=1;y<1280;y+=4) line(0,y,side,y,'#f3ffdf0c',1)
+      for (let i=0;i<side/12;i++) {
+        const x = 12+(i*197.7)%side, y = (i*173.4+480+direction*218)%1280
+        if (i%8===3) {
+          oval(x,y,13,9,'#d0fff919','#c7fff759',1,-.42)
+          dot(x-6,y-2,2,'#fff9df95')
+        } else {
+          if (i%4===1) halo(x,y,14,'#ffda8f',.32)
+          dot(x,y,1+i%3*.6,'#fff1bc85')
+        }
+      }
+    })
+    g = prev
+    if (night.isConnected && desk) {
+      // Extend the desk's edge colours without duplicating buttons or hands.
+      night.width = Math.ceil(w/5)
+      night.height = Math.ceil(h/15)
+      const ctx = night.getContext('2d')
+      ctx.scale(night.width/w,night.height/h)
+      for (const [x,width,right] of [[0,bounds.left,false],[bounds.right,w-bounds.right,true]]) {
+        if (width<=0) continue
+        ctx.drawImage(desk,right ? desk.width-12 : 0,0,12,desk.height,x-6,bounds.top,width+12,bounds.height)
+        const a = right ? x : x+width
+        const shade = ctx.createLinearGradient(a,0,a+(right?1:-1)*Math.max(120,width),0)
+        shade.addColorStop(0,'#07142500')
+        shade.addColorStop(.28,'#07142592')
+        shade.addColorStop(1,'#071425f5')
+        ctx.fillStyle=shade
+        ctx.fillRect(x,bounds.top,width,bounds.height)
+      }
+    }
+  }
+  const resize = new ResizeObserver(resizeScenery)
+  resize.observe(stage)
+  resize.observe(document.body)
   // Transfer the same animation clock to the game canvas.
   // The game clock already excludes Space, pause menus and background time.
   function continueStream(start) {
+    night.remove()
     releaseRoom()
     smallParcel = riverBackground = null
     riverWaves[0].length = riverWaves[1].length = 0

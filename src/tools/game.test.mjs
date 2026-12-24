@@ -480,6 +480,18 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
 import { Cascade, filmArea, parcels } from '../public/cascade.js'
 import { ParcelSequence, bindTape, FilmReel } from '../public/intro.js'
 
+test('the default intro includes the family reel in playback order', () => {
+  assert.equal(tuning.gameplayOnly, false)
+  assert.deepEqual(tuning.dream.family, [
+    'intro/family-box.png', 'intro/family-wrap.png',
+    'intro/family-curiosity.png', 'intro/family-secret.png',
+  ])
+  for (const name of tuning.dream.family) {
+    const image = readFileSync(new URL('../public/assets/' + name, import.meta.url))
+    assert.equal(image.toString('ascii', 1, 4), 'PNG')
+  }
+})
+
 test('one black frame arrives before the nine pictures dissolve in order', () => {
   const reel = new FilmReel()
   assert.equal(reel.pose, -1)

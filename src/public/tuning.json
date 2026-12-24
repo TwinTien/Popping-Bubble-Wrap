@@ -9,6 +9,10 @@
     "closeMs": 100
   },
   "dream": {
+    "family": [
+      "intro/family-box.png", "intro/family-wrap.png",
+      "intro/family-curiosity.png", "intro/family-secret.png"
+    ],
     "durationMs": 15600,
     "overheadAtMs": 10330,
     "cutAtMs": 11290,

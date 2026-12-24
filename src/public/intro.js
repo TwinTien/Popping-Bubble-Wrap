@@ -155,15 +155,12 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
   const settings = root.querySelector('#settings')
   const toggle = root.querySelector('#toggleAudio')
   const ctx = sound.ctx
-  const [images, foley] = await Promise.all([
+  const [images, foley, family] = await Promise.all([
     Promise.all(introImages.map(name => name === duckMemory ? loadImage(name).catch(() => null) : loadImage(name))),
     loadEffects(ctx, asset(introFoley)),
+    cfg.family && Promise.all(cfg.family.map(name => loadImage(name))),
   ])
-  if (cfg.family) {
-    images.push(await Promise.all(cfg.family.map(name => loadImage(name))))
-    view.width = 540
-    view.height = 960
-  }
+  if (family) images.push(family)
   const art = createIntroArt(view, board, images, cfg)
   // Remove all intro controls before gameplay takes ownership of Space and audio.
   const unbind = []
