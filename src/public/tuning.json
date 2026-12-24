@@ -15,7 +15,6 @@
     "openAtMs": 12500,
     "memoryReadyMs": 2250,
     "nextParcelMs": 4300,
-    "roomFadeMs": 300,
     "skyHaze": 0.32,
     "cityLights": 0.4,
     "trafficLights": 0.52,

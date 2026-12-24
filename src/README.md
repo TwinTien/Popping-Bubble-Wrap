@@ -16,9 +16,9 @@ While the desk is idle, the left hand holds a translucent sheet and the right in
 
 The feedback build uses `gameplayOnly: true` to start on the board. The magnifier follows the held bubble. The sealed rim stays round. At full pressure, `squeeze.contact` sets the final dent width to 45% of the dome diameter. The flatten and spread settings shape the contact patch, and folds appear above `membrane.strainStart`. Set `gameplayOnly` to false and rebuild to restore the intro described below.
 
-Free play starts at the night desk. Tap the scene for room audio. **Sleep** dissolves the city lights into the memory stream. When the parcel arrives, drag the cutter right along the tape. Partial strokes persist. The right arrow also advances the blade.
+Free play starts at the night desk. The room stays silent until **Sleep** starts the audio and dissolves the city lights into the memory stream. When the parcel arrives, drag the cutter right along the tape. Partial strokes persist. The right arrow also advances the blade.
 
-Press **Bỏ qua** at any point to enter the real board immediately. The music starts when the browser allows audio, usually on the first interaction. One looping source continues through the blade, gameplay, the postcard and Next. The speaker mutes the master gain. Space pauses the shared audio clock. Missing intro art falls back to the board and missing music leaves the animation playable. The `dream` section in `public/tuning.json` sets the blade stop and the opening cue in milliseconds. The wait for input is unlimited.
+Press **Bỏ qua** at any point to enter the real board immediately. Skipping before Sleep leaves the board muted until the player enables sound. One looping source continues through the blade, gameplay, the postcard and Next. The speaker mutes the master gain. Space pauses the shared audio clock. Missing intro art falls back to the board and missing music leaves the animation playable. The `dream` section in `public/tuning.json` sets the blade stop and the opening cue in milliseconds. The wait for input is unlimited.
 
 Press **Space** at the desk, during the dream or on the board to freeze the current frame and audio for a screenshot. Press **Space** again to resume. This keeps the pause menu off the image and disables clicks while frozen.
 
@@ -48,7 +48,13 @@ Successful pops within `combo.windowMs` (700 ms) of each other build a chain. Pi
 
 `motion` tunes the short box kick, elastic recoil, neighboring displacement and diagonal inflation wave. In memory mode the 806 ms wave runs during the preview on start, retry and review. Touching a silver pocket takes priority over the wave. Reduced motion skips the wave, box movement, elastic recoil and neighbor motion.
 
+## Family film preview
+
+From src, run `npm run build -- --sunlit` for `../baodevtoolbox/output/Sunlit.html` or `npm run lan -- --sunlit` to serve it. The standard build keeps its original memory stream. In the preview a single black film frame arrives, projects nine family poses automatically and fades as the parcel approaches. Append `?debug=fps` to either URL to show painted frames per second and the longest frame interval in each sample.
+
 ## Asset provenance and use
+
+- The four sheets in `public/assets/intro/` are OpenAI ImageGen artwork under OpenAI terms. The original family scene was restyled using the project desk illustration for `family-wrap.png`. It provided the reference for `family-box.png` and `family-curiosity.png`. The latter provided the reference for `family-secret.png`.
 
 Internal concept test under the project's approved preview. Keep release clearance separate.
 

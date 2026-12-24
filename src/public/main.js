@@ -8,6 +8,39 @@ import { playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
+function createFpsMeter() {
+  const hud = document.createElement('div')
+  hud.id = 'fps'
+  hud.style.cssText = `position:fixed;top:calc(env(safe-area-inset-top) + 3px);left:50%;
+    transform:translateX(-50%);z-index:9999;pointer-events:none;white-space:nowrap;
+    background:#071223eb;color:#8affbd;font:bold 13px/20px monospace;padding:0 6px;border-radius:5px`
+  document.body.append(hud)
+  let phase, start, previous, frames, peak
+  function sample(next) {
+    const now = performance.now()
+    if (phase !== next) {
+      phase = next
+      start = previous = now
+      frames = peak = 0
+      hud.hidden = !phase
+      hud.textContent = phase ? phase + ' · … FPS' : ''
+      return
+    }
+    if (!phase) return
+    peak = Math.max(peak, now - previous)
+    previous = now
+    frames++
+    const duration = now - start
+    if (duration < 500) return
+    hud.textContent = phase + ' · ' + Math.round(frames * 1000 / duration) +
+      ' FPS · max ' + Math.round(peak) + ' ms'
+    start = now
+    frames = peak = 0
+  }
+  document.addEventListener('visibilitychange', () => sample(null))
+  return sample
+}
+const fps = new URLSearchParams(location.search).get('debug') === 'fps' ? createFpsMeter() : null
 const asset = (name) => window.packed?.assets[name] || 'assets/' + name
 async function loadImage(name) {
   const img = new Image()
@@ -130,7 +163,7 @@ async function boot() {
       render(frozen)
       canvas.hidden = true
       try {
-        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset)
+        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, fps)
       } catch (err) {
         console.warn('Intro unavailable, continuing to the board', err)
       }
@@ -258,8 +291,8 @@ async function boot() {
     else start()
   }
   el('sound').onclick = () => {
-    sound.unlock()
     sound.mute()
+    if (!sound.muted) sound.unlock()
     if (sound.muted) pulse(0)
     updateSoundButton()
     if (!sound.muted) sound.play('turn')
@@ -320,6 +353,7 @@ async function boot() {
         if (stream && t >= game.arrival + 180) beginMemory(t)
       }
       if (sequence && betweenFrames(t)) {
+        fps?.('Chuyển cảnh')
         requestAnimationFrame(frame)
         return
       }
@@ -339,14 +373,13 @@ async function boot() {
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
       }
-      if (
+      const active =
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
         (scene && (game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
-        (game.mode === 'ready' && game.preview(t)) ||
-        t - lastPaint > 48 ||
-        game.mode !== canvas.dataset.mode
-      ) {
+        (game.mode === 'ready' && game.preview(t))
+      if (active || t - lastPaint > 48 || game.mode !== canvas.dataset.mode) {
         render(t, stream)
+        fps?.(active ? 'Chơi' : 'Nghỉ')
         lastPaint = t
       }
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
@@ -371,7 +404,7 @@ async function boot() {
           won: 'Bạn đã nhận được Vịt!',
         }[game.mode]
       }
-    }
+    } else fps?.(null)
     requestAnimationFrame(frame)
   }
   for (const id of ['pause', 'sound', 'help']) el(id).hidden = false

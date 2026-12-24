@@ -118,7 +118,33 @@ export class ParcelSequence {
   }
 }
 
-export async function playIntro(board, sound, cfg, loadImage, asset) {
+// The parcel enters behind the last photograph while it is still readable.
+export class FilmReel {
+  time = 0
+  arrive = 2.55
+  stops = [2.95, 3.91, 4.88, 5.83, 6.78, 7.58, 8.67, 9.63, 10.67]
+  get pose() {
+    // The unexposed frame stays black until it settles at center.
+    if (this.time < this.stops[0]) return Math.max(-1, (this.time-this.stops[0])/.28)
+    let i = 0
+    while (i+1 < this.stops.length && this.time >= this.stops[i+1]) i++
+    if (i+1 === this.stops.length) return i
+    const u = Math.max(0, 1 - (this.stops[i+1] - this.time) / .14)
+    return i + u*u*(3-2*u)
+  }
+  leave = this.stops.at(-1) + .83
+  parcelAt = this.leave - .43
+  duration = this.leave + .95
+  get done() { return this.time >= this.duration }
+  advance(dt) {
+    const previous = this.time
+    const step = Math.min(dt, .1)
+    this.time = Math.min(this.duration, previous + step)
+    return Math.max(0, step - Math.max(0, this.parcelAt - previous))
+  }
+}
+
+export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
   const root = document.getElementById('intro')
   const view = root.querySelector('canvas')
   const sleep = root.querySelector('#sleep')
@@ -133,6 +159,11 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     Promise.all(introImages.map(name => name === duckMemory ? loadImage(name).catch(() => null) : loadImage(name))),
     loadEffects(ctx, asset(introFoley)),
   ])
+  if (cfg.family) {
+    images.push(await Promise.all(cfg.family.map(name => loadImage(name))))
+    view.width = 540
+    view.height = 960
+  }
   const art = createIntroArt(view, board, images, cfg)
   // Remove all intro controls before gameplay takes ownership of Space and audio.
   const unbind = []
@@ -140,32 +171,19 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     target.addEventListener(type, fn)
     unbind.push(() => target.removeEventListener(type, fn))
   }
-  let room, level, effects, effectsLevel, roomStart
+  let effects, effectsLevel
   let playing = false, elapsed = 0, idle = 0, last = performance.now()
   const cutAt = cfg.cutAtMs / 1000, openAt = cfg.openAtMs / 1000
+  // Keep the original parcel and tape cues on their original clock.
+  const insertAt = 4.84
+  const reel = cfg.family ? new FilmReel() : null
   let progress = 0
 
-  function hearRoom() {
-    sound.unlock()
-    if (playing || room || !ctx || sound.muted) return
-    const data = art.createRoomTone()
-    const buffer = ctx.createBuffer(1, data.length, art.roomRate)
-    buffer.copyToChannel(data, 0)
-    level = ctx.createGain()
-    level.connect(sound.out)
-    room = ctx.createBufferSource()
-    room.buffer = buffer
-    room.loop = true
-    room.connect(level)
-    roomStart = ctx.currentTime - idle
-    room.start(0, idle % art.phraseTime)
-  }
   function mute() {
     sound.mute()
     const label = sound.muted ? 'Bật tiếng' : 'Tắt tiếng'
     speaker.setAttribute('aria-label', label)
     toggle.textContent = label
-    if (!sound.muted) hearRoom()
   }
   function showSettings(show) {
     settings.hidden = !show
@@ -181,12 +199,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     view.setAttribute('aria-label', 'Dòng chảy ký ức')
     last = performance.now()
     sound.unlock()
-    if (room) {
-      const end = ctx.currentTime + cfg.roomFadeMs / 1000
-      level.gain.linearRampToValueAtTime(0, end)
-      room.stop(end)
-    }
-    playEffects(0, cutAt)
+    playEffects(0, reel ? insertAt : cutAt)
   }
   // Only scene effects follow the cut points. The music belongs to Sound.
   function playEffects(from, until) {
@@ -212,13 +225,9 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     last = performance.now()
     playEffects(openAt, cfg.durationMs / 1000)
   }, listen)
-  listen(view, 'pointerdown', hearRoom)
   listen(sleep, 'click', dream)
   listen(speaker, 'click', mute)
-  listen(gear, 'click', () => {
-    sound.unlock()
-    showSettings(true)
-  })
+  listen(gear, 'click', () => showSettings(true))
   listen(toggle, 'click', mute)
   listen(root.querySelector('#closeSettings'), 'click', () => showSettings(false))
   function syncPlayback() {
@@ -226,7 +235,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     if (document.hidden || root.inert) {
       tape.cancel()
       ctx?.suspend().catch(() => {})
-    } else sound.unlock()
+    } else if (playing) sound.unlock()
   }
   listen(document, 'keydown', e => {
     if (framePauseKey(e)) {
@@ -243,7 +252,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
     document.getElementById('loading').hidden = true
     await new Promise((resolve, reject) => {
       listen(skip, 'click', () => {
-        sound.unlock()
+        if (!playing && !sound.muted) sound.mute()
         resolve()
       })
       function tick(now) {
@@ -255,18 +264,24 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
             // Keep both poses visible even if the first desk frames stall.
             const step = elapsed < cfg.sleepPose.visibleUntilMs / 1000
               ? Math.min(dt, cfg.sleepPose.maxStepMs / 1000) : dt
-            elapsed = Math.min(progress < 1 ? cutAt : Infinity, elapsed + step)
+            let advance = step
+            if (reel && !reel.done && elapsed + step >= insertAt) {
+              const before = Math.max(0, insertAt - elapsed)
+              const waiting = reel.time < reel.parcelAt
+              advance = before + reel.advance(step - before)
+              if (waiting && reel.time >= reel.parcelAt) playEffects(insertAt, cutAt)
+            }
+            elapsed = Math.min(progress < 1 ? cutAt : Infinity, elapsed + advance)
             if (progress < 1 && elapsed === cutAt) cut.hidden = false
             if (elapsed * 1000 >= cfg.durationMs) return resolve()
-          } else if (room && ctx.state === 'running') {
-            idle = ctx.currentTime - roomStart
           }
           try {
-            art.frame(elapsed, idle, sound.muted, progress)
+            art.frame(elapsed, idle, sound.muted, progress, reel)
+            fps?.('Intro')
           } catch (err) {
             return reject(err)
           }
-        }
+        } else fps?.(null)
         animationId = requestAnimationFrame(tick)
       }
       animationId = requestAnimationFrame(tick)
@@ -275,9 +290,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset) {
   } finally {
     cancelAnimationFrame(animationId)
     for (const remove of unbind) remove()
-    room?.stop()
     effects?.stop()
     effectsLevel?.disconnect()
-    level?.disconnect()
   }
 }

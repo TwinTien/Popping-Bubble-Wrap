@@ -30,7 +30,12 @@ test('music loops once through the master gain without restarting on mute or res
       },
     }),
   }
-  sound.startMusic(buffer)
+  sound.musicBuffer = buffer
+  sound.mute()
+  sound.unlock()
+  assert.equal(sources.length, 0)
+  sound.mute()
+  sound.unlock()
   sound.mute()
   assert.equal(sound.out.gain.value, 0)
   sound.unlock()
@@ -473,7 +478,39 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
 })
 
 import { Cascade, filmArea, parcels } from '../public/cascade.js'
-import { ParcelSequence, bindTape } from '../public/intro.js'
+import { ParcelSequence, bindTape, FilmReel } from '../public/intro.js'
+
+test('one black frame arrives before the nine pictures dissolve in order', () => {
+  const reel = new FilmReel()
+  assert.equal(reel.pose, -1)
+  reel.time = reel.arrive
+  assert.equal(reel.pose, -1)
+  for (const [i, stop] of reel.stops.entries()) {
+    reel.time = stop - (i === 0 ? .14 : .07)
+    assert.ok(Math.abs(reel.pose - (i-.5)) < .001)
+    reel.time = stop + .4
+    assert.equal(reel.pose,i)
+  }
+})
+
+test('nine film frames overlap the arriving parcel without a blank interval', () => {
+  const reel = new FilmReel()
+  const seen = new Set()
+  for (let i=0; i<240 && !reel.done; i++) {
+    reel.advance(i === 24 ? 8 : 1/15)
+    for (const stop of reel.stops) {
+      if (reel.time >= stop && reel.time < stop + .2) seen.add(stop)
+    }
+  }
+  assert.equal(seen.size, 9)
+  assert.ok(reel.stops.at(-1) < reel.parcelAt && reel.parcelAt < reel.leave)
+  const overlap = new FilmReel()
+  let travel = 0
+  while (overlap.time < overlap.leave) travel += overlap.advance(1/60)
+  assert.ok(travel > .4 && !overlap.done)
+  assert.ok(reel.done)
+  assert.equal(reel.time, reel.duration)
+})
 import { deskWrapPose } from '../public/intro-art.js'
 
 test('idle desk presses one new bubble each beat and lifts before moving', () => {
