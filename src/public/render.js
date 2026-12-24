@@ -1,8 +1,8 @@
 import { filmArea } from './cascade.js'
 import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
-import { fillSheet, drawPocket, sheetRim, drawRoll, emptyBox } from './pockets.js'
+import { fillSheet, drawPocket, drawSlackFilm, sheetRim, drawRoll, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
-import { createMembrane, surfacePose } from './membrane.js'
+import { createMembrane, surfacePose, pocketPose } from './membrane.js'
 
 const defaultCells = cells
 const tau = 2 * Math.PI,
@@ -53,6 +53,65 @@ export function sheetMotion(game, t, reduced = false) {
   return { offsets, kick }
 }
 
+// Use the same sheet coordinates as Cascade.point, independent of screen size.
+export function magnifierPose(game, press, t, reduced) {
+  const cfg = game.cfg.magnifier
+  if (!cfg || !press || game.presses.get(press.cell) !== press) return null
+  const age = t - game.popAt[press.cell]
+  const closing = press.released != null ? t - press.released : age - cfg.holdMs
+  if (closing >= cfg.closeMs) return null
+  const open = 1 - (1 - clamp(((press.released ?? t) - press.start) / cfg.openMs)) ** 3
+  const opacity = open * (1 - clamp(closing / cfg.closeMs))
+  const {col, row} = game.cells[press.cell]
+  return {
+    x: filmArea.x + (col + .5) * filmArea.w / game.cols,
+    y: filmArea.y + (row + .5) * filmArea.h / game.rows - cfg.lift,
+    radius: cfg.radius * (reduced ? 1 : .72 + .28 * opacity),
+    opacity,
+  }
+}
+
+function drawMagnifier(ctx, sheet, cell, kick, pose, pressure) {
+  const {x, y, radius:r, opacity} = pose
+  const layer = ctx.canvas
+  layer.hidden = false
+  layer.style.left = (100*x/1530) + '%'
+  layer.style.top = (100*y/2720) + '%'
+  ctx.clearRect(0, 0, layer.width, layer.height)
+  ctx.save()
+  ctx.translate(layer.width/2, layer.height/2)
+  ctx.globalAlpha = opacity
+  ctx.save()
+  ctx.shadowColor = '#06344488'
+  ctx.shadowBlur = 18
+  ctx.shadowOffsetY = 10
+  ctx.fillStyle = '#176b76'
+  ctx.beginPath()
+  ctx.arc(0, 0, r + 10, 0, tau)
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(0, 0, r, 0, tau)
+  ctx.clip()
+  // Sample the painted film before compositing the lens, including the rupture.
+  ctx.drawImage(sheet, cell.x - 78, cell.y + kick - 78, 156, 156, -r, -r, r*2, r*2)
+  ctx.restore()
+  ctx.lineCap = 'round'
+  const arc = (radius, start, end, color, width) => {
+    ctx.beginPath()
+    ctx.arc(0, 0, radius, start, end)
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.stroke()
+  }
+  arc(r, 0, tau, '#efffff', 9)
+  if (pressure > 0) arc(r, -tau/4, tau*(pressure-.25), '#4fffd1', 9)
+  arc(r-13, 3.65, 4.35, '#ffffffdb', 7)
+  arc(r-13, 4.43, 4.5, '#fff', 7)
+  ctx.restore()
+}
+
 // V8 end-frame coordinates in the original 1530 × 2720 artwork.
 export function createRenderer(display, game, { parcel, duck, domes, wrap, scene, art }) {
   let cells = defaultCells
@@ -64,6 +123,17 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     display.height = 1920
   }
   const output = display.getContext('2d', { alpha: Boolean(scene) })
+  // Float over the level selector without intercepting any pointer events.
+  let lensContext
+  if (scene && game.cfg.gameplayOnly && game.cfg.magnifier) {
+    const layer = document.createElement('canvas')
+    layer.width = layer.height = 2 * (game.cfg.magnifier.radius + 60)
+    layer.hidden = true
+    layer.setAttribute('aria-hidden', 'true')
+    layer.style.cssText = 'position:absolute;pointer-events:none;transform:translate(-50%,-50%);height:auto;width:' + (100*layer.width/1530) + '%'
+    document.getElementById('chest').after(layer)
+    lensContext = layer.getContext('2d')
+  }
   const empty=scene && emptyBox(scene)
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
@@ -234,8 +304,13 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   function splitFor(cell) {
     const key = game.presses.get(cell) ?? cells[cell]
     if (tears.has(key)) return tears.get(key)
-    const half = 19 + Math.random() * 35
     const angle = (Math.random() - 0.5) * Math.PI
+    if (scene) {
+      const split = { angle, x:(key.dx ?? 0)*.25, y:(key.dy ?? 0)*.25 }
+      tears.set(key,split)
+      return split
+    }
+    const half = 19 + Math.random() * 35
     const bend = (Math.random() - 0.5) * 16
     const width = 3 + Math.random() * 3.5
     const segments = Math.round(half / 6) + 1
@@ -290,13 +365,17 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         circle(X, Y, 31, dent)
         g.globalAlpha = 1
       }
-      g.translate(split.x, split.y)
-      g.rotate(split.angle)
-      g.scale(1, 1 + snap * 0.9 + amount * 0.6)
       if (scene) {
-        path('M-29 1 Q-12 -10 1 -4 Q15 -9 30 0 Q10 8 0 4 Q-14 10 -29 1Z','#496175','#fff9e6',3)
+        const u = reducedMotion.matches ? 1 : clamp(age/game.cfg.crumple.collapseMs)
+        const flex = reducedMotion.matches ? 0 : amount
+        const dx = split.x + ((rub?.dx ?? 0)*.25-split.x)*flex
+        const dy = split.y + ((rub?.dy ?? 0)*.25-split.y)*flex
+        drawSlackFilm(g,cell,1-(1-u)**2,dx,dy,flex)
         return
       }
+      g.translate(split.x, split.y)
+      g.rotate(split.angle)
+        g.scale(1, 1 + snap * 0.9 + amount * 0.6)
       path(split.slit, '#334059', '#fcfeff', 3.5)
       path(split.slit, gradient(-9, 18, ['#152138', '#394861', '#8595aa']))
       path(split.fold, null, '#526078', 1.6)
@@ -772,7 +851,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         inflate(c, clamp(wave))
       } else if (frames[c.i] >= 12) {
         const moving = !reduced && (game.rubs.has(c.i) || (press && age < motion.squashMs))
-        if (!moving) {
+        if (scene || !moving) {
           filmCell(c, type, frames[c.i])
           tear(c.i, c.x, c.y, 73, t, false)
           return
@@ -862,8 +941,10 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const c = cells[press.cell]
       if (frames[c.i] >= 12) continue
       if (scene) {
-        drawPocket(g,c,game.material,false,game.deformation(press,t),game.charge[c.i])
-        if (press.id != null) touchPoint(press)
+        const pose = pocketPose(game.deformation(press,t), elastic, game.cfg.squeeze, t)
+        drawPocket(g,c,game.material,false,pose,game.charge[c.i])
+        surface.solve(pose,0,false)
+        surface.board(g,c.x,c.y,66*(1+game.charge[c.i]*.024))
         continue
       }
       const pose = surfacePose(game.deformation(press, t), elastic, t)
@@ -946,6 +1027,11 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       output.scale(display.width / 1530, display.height / 2720)
       prizeConfetti(output,game,t,reduced)
       if(rolled===1) drawFlight(output,game,art,t,reduced)
+      if (lensContext) {
+        const lens = !rolled && magnifierPose(game, preview, t, reduced)
+        if (lens) drawMagnifier(lensContext, canvas, cells[preview.cell], kick, lens, game.pressure(preview,t))
+        else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
+      }
       output.restore()
       return feed
     }

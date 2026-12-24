@@ -32,19 +32,14 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
   dot(ctx,0,3,71,71,ink+'80')
   dot(ctx,0,0,71,71,charge>=3 ? "#bf641c" : ink)
   if(flat){
-    dot(ctx,0,0,69,69,spent)
-    arcLine(ctx,65,.35,2.8,light+'b0',5)
-    arcLine(ctx,63,3.7,5.5,ink+'66',5)
-    ctx.rotate(c.i*2.4)
-    for(let j=0;j<6;j++){
-      ctx.rotate(Math.PI/3)
-      ctx.beginPath()
-      ctx.moveTo(-9,-54)
-      ctx.quadraticCurveTo(0,-48,3,-28-(c.i+j)%3*6)
-      ctx.lineTo(6,-54)
-      ctx.fillStyle=j%2 ? light+'90' : ink+'56'
-      ctx.fill()
-    }
+    const hollow=ctx.createLinearGradient(0,-69,0,69)
+    hollow.addColorStop(0,ink)
+    hollow.addColorStop(.22,spent)
+    hollow.addColorStop(1,base)
+    dot(ctx,0,0,69,69,hollow)
+    arcLine(ctx,65,.48,2.45,light+'ce',5)
+    arcLine(ctx,61,3.65,5.12,ink+'66',4)
+    arcLine(ctx,56,1.96,2.74,'#ffffff99',3)
   }else{
     const color=ctx.createLinearGradient(0,-67,0,67)
     color.addColorStop(0,light)
@@ -64,24 +59,83 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
     }
     arcLine(ctx,62,.24,2.2,light+'a8',5)
     arcLine(ctx,52,.56,1.04,light+'b5',6)
-    if(d>.01){
+    if(pose?.strain>0){
       ctx.save()
-      ctx.translate((pose.dx||0)*.26,(pose.dy||0)*.26)
-      const r=42*d
-      const dent=ctx.createLinearGradient(0,-r,0,r)
-      dent.addColorStop(0,charge>=3?'#ae5111':ink)
-      dent.addColorStop(.5,charge>=3?'#ffa21e':low)
-      dent.addColorStop(1,light)
-      dot(ctx,0,0,r,.94*r,dent)
-      arcLine(ctx,r,3.55,5.76,ink,3*d)
+      ctx.beginPath()
+      ctx.arc(0,0,64,0,Math.PI*2)
+      ctx.clip()
+      ctx.translate(66*pose.x,66*pose.y)
+      const radius=66*.6/Math.sqrt(pose.width)
+      for(let i=0;i<11;i++){
+        const a=i*2.4+c.i
+        const start=radius/Math.hypot(Math.cos(a),pose.aspect*Math.sin(a))
+        const end=start+(14+7*Math.sin(5*i))*pose.strain
+        ctx.save()
+        ctx.rotate(a)
+        ctx.globalAlpha=.52*pose.strain
+        for(const side of [-1,1]){
+          ctx.fillStyle=side>0?light:ink
+          ctx.beginPath()
+          ctx.moveTo(start,0)
+          ctx.quadraticCurveTo(start+7,side*4,end,1)
+          ctx.fill()
+        }
+        ctx.restore()
+      }
       ctx.restore()
     }
     if(charge>=4){
       for(let i=0;i<charge-3;i++) arcLine(ctx,56-i*8,1.83,2.54,'#fff4ac',4)
     }
+    ctx.globalAlpha=1-.65*d
     dot(ctx,-29-9*d,-34+7*d,21-10*d,10,'#fffefa',-.71)
     dot(ctx,-47,-7,5.5,7.5,'#fffefa',.28)
     dot(ctx,-5+13*d,-48,5+8*d,4+2*d,'#fffefa',-.15)
+  }
+  ctx.restore()
+}
+
+// The collapsed crown reflects narrow strips near the pinch and a broader
+// crescent along the lower wall. Keep the circular weld fixed during rubbing.
+const folds=[
+  [6,-5,30,-34,49,-30,19], [1,-2,18,-9,56,-15,5],
+  [-9,1,-38,7,-57,-17,8], [-2,3,-12,31,-12,56,4],
+  [1,4,6,32,19,57,4], [0,-8,-4,-26,3,-46,7]
+]
+export function drawSlackFilm(ctx,index,collapse,offsetX=0,offsetY=0,flex=0){
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(0,0,65,0,Math.PI*2)
+  ctx.clip()
+  const seed=Math.sin(index*4.31)
+  const x=offsetX+seed*6,y=offsetY+6
+  const depth=.36+.64*collapse
+  const shade=ctx.createRadialGradient(x,y,1,x,y,65)
+  shade.addColorStop(0,'#19395665')
+  shade.addColorStop(.67,'#34557028')
+  shade.addColorStop(1,'#defbff00')
+  ctx.globalAlpha=depth
+  dot(ctx,0,0,65,65,shade)
+  ctx.translate(x,y)
+  ctx.rotate(.36*seed+.18*flex)
+  ctx.scale(1,depth)
+  for(const [i,[ax,ay,bx,by,cx,cy,w]] of folds.entries()){
+    const variation=.5+.5*Math.sin(3.6*index+2.1*i)
+    ctx.save()
+    ctx.globalAlpha=depth*(i===0 ? .93 : .24+.5*variation)
+    const length=i===0?1:.6+.4*variation
+    ctx.scale(length,length)
+    ctx.rotate(.26*(variation-.5))
+    const width=w*(1+flex*.42)
+    for(const side of [-1,1]){
+      ctx.beginPath()
+      ctx.moveTo(ax,ay)
+      ctx.quadraticCurveTo(bx,by,cx,cy)
+      ctx.quadraticCurveTo(bx-side*width*cy/55,by+side*width*cx/55,ax,ay)
+      ctx.fillStyle=side<0?'#23456650':'#f4ffffec'
+      ctx.fill()
+    }
+    ctx.restore()
   }
   ctx.restore()
 }
@@ -160,9 +214,7 @@ function flatStrip(game){
     drawPocket(g,{i,x,y},game.material,true)
     g.save()
     g.translate(x,y)
-    g.rotate(i*2.17)
-    dot(g,0,0,31,7,'#fff9e6')
-    dot(g,0,0,28,4,'#496175')
+    drawSlackFilm(g,i,1)
     g.restore()
   }
   rollTextures.set(game.cells,strip)
