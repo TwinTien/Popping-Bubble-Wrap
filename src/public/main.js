@@ -9,20 +9,28 @@ import { playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
 function createFpsMeter() {
-  const hud = document.createElement('div')
+  const panel = document.createElement('div')
+  panel.id = 'debugPanel'
+  panel.hidden = true
+  const hud = document.createElement('span')
   hud.id = 'fps'
-  hud.style.cssText = `position:fixed;top:calc(env(safe-area-inset-top) + 3px);left:50%;
-    transform:translateX(-50%);z-index:9999;pointer-events:none;white-space:nowrap;
-    background:#071223eb;color:#8affbd;font:bold 13px/20px monospace;padding:0 6px;border-radius:5px`
-  document.body.append(hud)
+  const version = document.createElement('small')
+  version.textContent = window.packed?.version || 'DEV'
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.id = 'debugPause'
+  panel.append(hud, version, button)
+  document.body.append(panel)
+  let stopped = false
   let phase, start, previous, frames, peak
   function sample(next) {
+    if (stopped) return
     const now = performance.now()
     if (phase !== next) {
       phase = next
       start = previous = now
       frames = peak = 0
-      hud.hidden = !phase
+      panel.hidden = !phase
       hud.textContent = phase ? phase + ' · … FPS' : ''
       return
     }
@@ -37,6 +45,18 @@ function createFpsMeter() {
     start = now
     frames = peak = 0
   }
+  sample.setPaused = (value) => {
+    stopped = value
+    button.textContent = value ? '▶' : 'Ⅱ'
+    button.setAttribute('aria-label', value ? 'Tiếp tục' : 'Tạm dừng để chụp ảnh')
+    button.setAttribute('aria-pressed', String(value))
+    if (!value) {
+      start = previous = performance.now()
+      frames = peak = 0
+    }
+  }
+  sample.setPaused(false)
+  button.onclick = () => sample.toggle?.()
   document.addEventListener('visibilitychange', () => sample(null))
   return sample
 }
@@ -249,6 +269,7 @@ async function boot() {
     sound.ctx?.suspend().catch(() => {})
     if (capture || sequence) {
       el('stage').inert = true
+      if (capture && !autoPaused) fps?.setPaused(true)
       return
     }
     el('overlay').hidden = false
@@ -258,6 +279,7 @@ async function boot() {
     el('resume').focus()
   }
   function resume() {
+    fps?.setPaused(false)
     el('stage').inert = false
     el('packages').hidden=true
     el('shelf').hidden = true
@@ -274,6 +296,11 @@ async function boot() {
     else game.start(clock())
     el('action').hidden = !cfg.freePlay
   }
+  function toggleCapture() {
+    if (!paused) pause(false, true)
+    else if (stage.inert) resume()
+  }
+  if (fps) fps.toggle = toggleCapture
   el('pause').onclick = () => pause()
   el('retrySheet').onclick = () => {
     el('outOfMoves').hidden=true
@@ -316,7 +343,7 @@ async function boot() {
   document.addEventListener('keydown', (e) => {
     if (!el('outOfMoves').hidden) return
     if ((!paused || el('stage').inert) && framePauseKey(e)) {
-      paused ? resume() : pause(false, true)
+      toggleCapture()
     } else if (e.key === 'Escape') paused ? resume() : pause()
   })
   document.addEventListener('contextmenu', (e) => e.preventDefault())

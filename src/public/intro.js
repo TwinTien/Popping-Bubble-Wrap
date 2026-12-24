@@ -237,11 +237,15 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
       ctx?.suspend().catch(() => {})
     } else if (playing) sound.unlock()
   }
+  function toggleCapture() {
+    root.inert = !root.inert
+    fps?.setPaused(root.inert)
+    syncPlayback()
+  }
+  if (fps) fps.toggle = toggleCapture
   listen(document, 'keydown', e => {
-    if (framePauseKey(e)) {
-      root.inert = !root.inert
-      syncPlayback()
-    } else if (!root.inert && e.key === 'Escape' && !settings.hidden) showSettings(false)
+    if (framePauseKey(e)) toggleCapture()
+    else if (!root.inert && e.key === 'Escape' && !settings.hidden) showSettings(false)
   })
   listen(document, 'visibilitychange', syncPlayback)
 
@@ -288,6 +292,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
     })
     return art.continueStream(idle)
   } finally {
+    if (fps) fps.toggle = null
     cancelAnimationFrame(animationId)
     for (const remove of unbind) remove()
     effects?.stop()

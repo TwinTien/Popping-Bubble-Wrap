@@ -184,7 +184,31 @@ export function createIntroArt(master, board, images, cfg) {
   const armEdge = new Path2D('M56 911H454L370 991Q345 1009 329 1067L312 1134L291 1174V1235H56Z')
   const looseGrip = new Path2D('M0 920H320V1004L274 1016Q252 1004 237 1016Q221 1015 215 1025Q191 1031 179 1052L181 1056Q138 1087 154 1117L188 1140L0 1170Z')
   let lastWrapTime = 0
+  let idlePockets, idleCars, idleLights, restingSheet, fadingRoom
+  function releaseRoom() {
+    idleCars = idlePockets = idleLights = restingSheet = fadingRoom = null
+  }
+  function pocketDetail(r,h,spent) {
+    oval(0,1,r,h,'#351c1930','#39212c66',1.2)
+    if(spent){
+      oval(0,0,r,h,'#abdbeb30','#e5f4ff80',1)
+      paint('M-7 -3L1 1L6 -5L2 1L3 6L0 2Z','#e8faffba')
+      return
+    }
+    oval(0,0,r,h,lin(0,-h,0,h,'#dcffff8a','#8dccff1f','#44719e44','#ccf8ff8c'),'#f6fcff98',1)
+    oval(-3,-h*.57,3.35,1.55,'#fffdf4',null,0,-.48)
+    paint('M2 6Q6 5 7 1',null,'#efffffaa',1.2)
+  }
+  // Bake only the two resting shapes. Their centers still follow the moving sheet.
+  function restingPocket(spent) {
+    return still(24,24,()=>{
+      g.translate(12,12)
+      g.rotate(-.21)
+      pocketDetail(8.9,8.9*(spent ? .76 : .94),spent)
+    },2)
+  }
   function deskWrap(lower) {
+    idlePockets ??= [restingPocket(false),restingPocket(true)]
     const cfgWrap = cfg.deskWrap
     // Stop pressing at Sleep while the editor and street keep moving.
     if (t === 0) lastWrapTime = idle
@@ -251,19 +275,18 @@ export function createIntroArt(master, board, images, cfg) {
           const ago=(pose.index-last+route.length)%route.length
           const spent=last>=0 && (ago===0 ? sincePop>=0 : ago<=pose.step && ago<route.length-1)
           const squeeze=i===cell ? contact : 0
+          const r=8.9+.35*sin(i*7)
+          if(!squeeze && !drop){
+            const half=12*r/8.9
+            pic(idlePockets[spent ? 1 : 0],cx-half,cy-half,2*half,2*half)
+            continue
+          }
           at(cx,cy,mix(-.21,.12,drop),1,()=>{
             g.scale(1-.12*drop-.08*settle,1-.32*drop-.14*settle*(1-i%columns/columns))
-            const r=8.9+.35*sin(i*7)
-            const h=r*(spent ? .76 : .94-.22*squeeze)
-            oval(0,1,r,h,'#351c1930','#39212c66',1.2)
-            if(spent){
-              oval(0,0,r,h,'#abdbeb30','#e5f4ff80',1)
-              paint('M-7 -3L1 1L6 -5L2 1L3 6L0 2Z','#e8faffba')
-              return
-            }
-            oval(0,0,r,h,lin(0,-h,0,h,'#dcffff8a','#8dccff1f','#44719e44','#ccf8ff8c'),'#f6fcff98',1)
-            oval(-3,-h*.57,3.35,1.55,'#fffdf4',null,0,-.48)
-            paint('M2 6Q6 5 7 1',null,'#efffffaa',1.2)
+            if(squeeze) return pocketDetail(r,r*(spent ? .76 : .94-.22*squeeze),spent)
+            const half=12*r/8.9
+            g.rotate(.21)
+            pic(idlePockets[spent ? 1 : 0],-half,-half,2*half,2*half)
           })
         }
       })
@@ -477,6 +500,38 @@ export function createIntroArt(master, board, images, cfg) {
         )
     }
   }
+  // Only the apartment lights change slowly. Keep the aircraft, clouds,
+  // blinking beacons and traffic on the display clock.
+  function windows(l) {
+    idleLights ??= { image: createCanvas(840,320), next: -1 }
+    if (l >= idleLights.next) {
+      const output = g
+      g = idleLights.image.getContext('2d')
+      g.clearRect(0,0,840,320)
+      save(() => {
+        g.translate(-80,-320)
+        g.globalAlpha = cfg.cityLights
+        paintWindows(l)
+      })
+      g = output
+      idleLights.next = l + cfg.idleCache.windowsMs / 1000
+    }
+    save(() => {
+      g.globalAlpha = 1 - go(2.88,4.55)
+      pic(idleLights.image,80,320,840,320)
+    })
+  }
+  function paintWindows(l) {
+    cityLife(l)
+    for (let i = 0; i < litWindows.length; i++) {
+      const [wx, wy, w, h] = litWindows[i],
+        on = smooth(4 * sin(l * (0.28 + (i % 4) * 0.12) + i * 2.394))
+      const c = i % 4 === 0 ? '#9de6ff' : '#ffcf75'
+      rect(wx, wy, w, h, '#11263970')
+      if (on) alpha(on, () => rect(wx, wy, w, h, c + 'd9'))
+      if (on) halo(wx + w / 2, wy + h / 2, 2.3 * h, c, 0.34 * on)
+    }
+  }
   function sky() {
     const l = idle
     const fade = 1 - go(2.88, 4.55)
@@ -489,7 +544,7 @@ export function createIntroArt(master, board, images, cfg) {
       })
       alpha(fade, () => nightSky(l))
       alpha(cfg.cityLights * fade, () => {
-        cityLife(l)
+        windows(l)
         // Distant plane above the horizon, small paired position lights.
         const v = (idle / 44 + 0.12) % 1,
           x = 117 + v * 765,
@@ -501,15 +556,6 @@ export function createIntroArt(master, board, images, cfg) {
           dot(x, y, 1.5, '#e7f5ff')
           halo(x, y, 7 + 7 * flash, '#deefff', 0.37 + flash * 0.55)
         })
-        // Independent windows change brightness slowly; only a few change at once.
-        for (let i = 0; i < litWindows.length; i++) {
-          const [wx, wy, w, h] = litWindows[i],
-            on = smooth(4 * sin(l * (0.28 + (i % 4) * 0.12) + i * 2.394))
-          const c = i % 4 === 0 ? '#9de6ff' : '#ffcf75'
-          rect(wx, wy, w, h, '#11263970')
-          if (on) alpha(on, () => rect(wx, wy, w, h, c + 'd9'))
-          if (on) halo(wx + w / 2, wy + h / 2, 2.3 * h, c, 0.34 * on)
-        }
         for (let [x, y, p] of [
           [743, 380, 0.26],
           [862, 329, 0.76],
@@ -638,7 +684,7 @@ export function createIntroArt(master, board, images, cfg) {
   function lampGlow(x, y, w, h, id, level) {
     alpha(level, () => pic(roadGlows[id], x - w, y - h, w * 2, h * 2))
   }
-  function ribbon(u, d, unit, j, glide, level) {
+  function ribbon(u, d, unit, j, glide, level, car, w, h) {
     const samples = laneSamples[j],
       p = []
     samples(u, p)
@@ -652,12 +698,26 @@ export function createIntroArt(master, board, images, cfg) {
       a = new Path2D(),
       b = new Path2D()
     const n = 10 + floor(glide * 18)
+    let left=x, right=x, top=y, bottom=y
     for (let k = 0; k <= n; k++) {
       samples(u - (span * d * k) / n, p)
+      left=min(left,p[0])
+      right=max(right,p[0])
+      top=min(top,p[1])
+      bottom=max(bottom,p[1])
       path.lineTo(p[0], p[1])
       a.lineTo(p[0] + p[5] * 3.72, p[1] + p[6] * 3.72 - 1.8 * p[2])
       b.lineTo(p[0] - p[5] * 3.72, p[1] - p[6] * 3.72 - 1.8 * p[2])
     }
+    // Fit the stretching trails into their existing slots, including the
+    // headlight halos. Keep the head anchored to the live lane sample.
+    car.w = max(w,right-left+64)
+    car.h = max(h,bottom-top+40)
+    car.ox = car.w/2 + (glide ? x-(left+right)/2 : 0)
+    car.oy = car.h/2 + (glide ? y-(top+bottom)/2 : 0)
+    g.translate(car.x,car.y)
+    g.scale(w/car.w,h/car.h)
+    g.translate(car.ox-x,car.oy-y)
     // Use distance for the opacity ramp and geometry for the trajectory.
     const ax = p[0],
       ay = p[1]
@@ -733,23 +793,55 @@ export function createIntroArt(master, board, images, cfg) {
     }
     return points.map((t) => t / elapsed)
   })
+  // Each idle trail spans at most 46 x 22 road pixels plus the glow.
+  // Finish all atlas writes before sampling it on the display canvas.
   function traffic() {
-    const fade = 1 - go(3.14, 4.74),
-      glide = go(1.61, 3.79)
+    const fade = 1 - go(3.14, 4.74), glide = go(1.61, 3.79)
     if (!fade) return
-    for (let j = 0; j < 2; j++) {
-      save(() => {
-        g.clip(laneClips[j])
-        const d = j ? -1 : 1,
-          cycle = j ? 40.6 : 37.8
-        const offset = (idle % cycle) / cycle
-        for (let [i, phase] of vehicles[j].entries()) {
-          let h = (2 + phase + offset * d) % 1
-          const gate = smooth((h - 0.016) * 18) * smooth((1 - h) * 35)
-          if (gate > 0) alpha(gate * fade, () => ribbon(h, d, i, j, glide, mix(cfg.trafficLights, 1.07, glide)))
-        }
-      })
+    const w = 120, h = 72
+    if (!idleCars) {
+      const atlas = createCanvas(8*w, 8*h)
+      idleCars = { atlas, lanes: vehicles.map((lane,j) => lane.map((phase,i) => ({
+        phase, i, x: (i%8)*w, y: (4*j+floor(i/8))*h, p: [], until: -1,
+      }))) }
     }
+    const {atlas, lanes} = idleCars
+    const output = g
+    g = atlas.getContext('2d')
+    g.lineCap = g.lineJoin = 'round'
+    for (const [j,lane] of lanes.entries()) {
+      const d = j ? -1 : 1, offset = idle / (j ? 40.6 : 37.8)
+      for (const car of lane) {
+        const {phase,i,x,y,p} = car
+        const u = (2 + phase + (offset % 1)*d) % 1
+        car.gate = smooth((u-.016)*18)*smooth((1-u)*35)
+        if (!car.gate) continue
+        laneSamples[j](u,p)
+        // Translate every frame. Refresh the shape sooner on tight bends.
+        if (idle < car.until && abs(p[3]-car.dx)+abs(p[4]-car.dy)<.06 &&
+            abs(u-car.u)<.005 && abs(glide-car.glide)<.055) continue
+        car.glide = glide
+        car.dx = p[3]
+        car.dy = p[4]
+        car.u = u
+        const stagger = car.until < 0 ? (1+i%8)/8 : 1
+        car.until = idle + stagger * cfg.idleCache.trailsMs / 1000
+        g.clearRect(x,y,w,h)
+        save(() => {
+          ribbon(u,d,i,j,glide,mix(cfg.trafficLights,1.07,glide),car,w,h)
+        })
+      }
+    }
+    g = output
+    lanes.forEach((lane,j) => save(() => {
+      g.clip(laneClips[j])
+      if (glide > 0) g.globalCompositeOperation = 'lighter'
+      for (const {gate,x,y,p,ox,oy,w:dw,h:dh} of lane) {
+        if (!gate) continue
+        g.globalAlpha = gate * fade
+        g.drawImage(atlas,x,y,w,h,p[0]-ox,p[1]-oy,dw,dh)
+      }
+    }))
   }
 
   // Parcel faces use the supplied closed-box art as a texture atlas. Project
@@ -797,12 +889,15 @@ export function createIntroArt(master, board, images, cfg) {
     paint(p, null, '#723e21', 2.2)
   }
   const parcelShape = polygon([lid[0], lid[1], rightFace[2], rightFace[3], leftFace[3], lid[3]])
+  let smallParcel
   function distantBox(x, y, s, phase) {
-    at(x, y + sin(idle * 1.2 + phase) * 5, 0.022 * sin(idle + phase), s, () => {
-      g.translate(-283, -574)
+    smallParcel ??= still(566,1006,()=>{
       g.clip(parcelShape)
-      pic(closedRef, 0, 0, 566, 1006)
-      paint(parcelShape, '#08243886')
+      pic(closedRef,0,0,566,1006)
+      paint(parcelShape,'#08243886')
+    },.5)
+    at(x, y + sin(idle * 1.2 + phase) * 5, 0.022 * sin(idle + phase), s, () => {
+      pic(smallParcel,-283,-574,566,1006)
     })
   }
   const mixPt = (a, b, h) => a.map((v, i) => mix(v, b[i], h))
@@ -1105,9 +1200,26 @@ export function createIntroArt(master, board, images, cfg) {
     return points
   }
   const streetLanes = flowLanes.map(lane => flowGeometry(lane, 0))
+  // During the dissolve the light follows the fixed road. Retain the
+  // original arc distances for the moving pulses and every fourth sample
+  // for the strands. The unfolding stream still uses the full spline.
+  const streetStrands = streetLanes.map(lane => lane.filter((_,i) => i % 4 === 0))
   const openLanes = flowLanes.map(lane => flowGeometry(lane, 1))
-  function flowLane(j, unfold, points) {
-    const { glow, core, hot } = colors[j]
+  function strandPath(points,unfold,strand,travel,near=Infinity) {
+    const wave = new Path2D()
+    const phase = strand * 2.4
+    const offset = travel * (0.7 + strand * 0.093)
+    for (const p of points) {
+      if (p.y > near+20) break
+      const width = (0.26 + 1.27 * unfold) * sat((p.y - 424) / 195)
+      const bend = (strand - 3) * 1.78 + 3.1 * sin((p.dist - offset) * 0.021 + phase)
+      const delta = bend * width
+      wave.lineTo(p.x + delta * p.nx, p.y + delta * p.ny)
+    }
+    return wave
+  }
+  function flowLane(j, unfold, points, bake) {
+    const { glow } = colors[j]
     const travel = idle * cfg.flowSpeed[j]
     const spine = new Path2D()
     for (const p of points) spine.lineTo(p.x, p.y)
@@ -1118,22 +1230,42 @@ export function createIntroArt(master, board, images, cfg) {
       alpha(0.045 + 0.055 * (1 - width / 49), () => paint(spine, null, haze, width))
     // Several translucent strands carry brighter, independently paced pulses.
     for (let strand = 0; strand < 7; strand++) {
-      const wave = new Path2D()
-      const phase = strand * 2.4
-      const offset = travel * (0.7 + strand * 0.093)
-      for (const p of points) {
-        const width = (0.26 + 1.27 * unfold) * sat((p.y - 424) / 195)
-        const bend = (strand - 3) * 1.78 + 3.1 * sin((p.dist - offset) * 0.021 + phase)
-        const delta = bend * width
-        wave.lineTo(p.x + delta * p.nx, p.y + delta * p.ny)
-      }
+      const wave = strandPath(unfold === 0 ? streetStrands[j] : points,unfold,strand,travel)
       alpha(0.25, () => paint(wave, null, haze, 0.72))
       alpha(0.045, () => paint(wave, null, haze, 5.6))
-      g.setLineDash([32 + strand * 6, 126 + 18 * strand, 3, 63 + strand * 11])
-      g.lineDashOffset = -offset - phase * 38
-      paint(wave, null, strand % 3 ? core + '6b' : hot + '91', strand % 3 ? 0.8 : 1.05)
-      g.setLineDash([])
+      if (bake) {
+        // Moving dashes bypass the offscreen mask. Fade their tips at the
+        // same horizon so a dash never starts abruptly above the river.
+        const color = strand % 3 ? colors[j].core : colors[j].hot
+        const ink = color + (strand % 3 ? '6b' : '91')
+        const near = unfold ? 956 : 705
+        const fade = g.createLinearGradient(0,425,0,near)
+        fade.addColorStop(0,color+'00')
+        fade.addColorStop(24/(near-425),ink)
+        fade.addColorStop(1-(78+20*unfold)/(near-425),ink)
+        fade.addColorStop(1,color+'00')
+        riverWaves[j][strand] = {wave,fade}
+      }
+      else movingDash(j, strand, wave, travel)
     }
+    if (!bake) flowPulses(j,points)
+    // Put the ink behind the lights, inside the same feathered mask.
+    alpha(unfold, () => {
+      g.globalCompositeOperation = 'destination-over'
+      alpha(0.28, () => paint(spine, null, laneInk[j], 23))
+      alpha(0.54, () => paint(spine, null, laneInk[j], 10))
+    })
+  }
+  function movingDash(j, strand, wave, travel, fade) {
+    const {core,hot} = colors[j]
+    g.setLineDash([32 + strand * 6, 126 + 18 * strand, 3, 63 + strand * 11])
+    g.lineDashOffset = -travel * (0.7 + strand * .093) - strand * 2.4 * 38
+    paint(wave, null, fade ?? (strand % 3 ? core + '6b' : hot + '91'), strand % 3 ? .8 : 1.05)
+    g.setLineDash([])
+  }
+  function flowPulses(j,points,near) {
+    const { glow, core, hot } = colors[j]
+    const travel = idle * cfg.flowSpeed[j]
     // Short wakes curve behind each moving light. Interpolate between samples
     // instead of snapping the head to the next point on the path.
     const end = points[points.length - 1].dist
@@ -1154,7 +1286,10 @@ export function createIntroArt(master, board, images, cfg) {
         tail.lineTo(tip.x, tip.y)
         if (abs(tip.dist - d) > 67 * size) break
       }
-      alpha(smooth(d / 55) * smooth((end - d) / 40), () => {
+      const edge = near ? sat((near-y)/90)*sat((y-425)/24) :
+        points === streetLanes[j] ? sat((705-y)/78)*sat((y-425)/24) : 1
+      if (!edge) continue
+      alpha(edge * smooth(d / 55) * smooth((end - d) / 40), () => {
         const trail = lin(x, y, tip.x, tip.y, core, glow + '85', glow + '00')
         alpha(0.21, () => paint(tail, null, trail, 7 * size))
         paint(tail, null, trail, 1.6 * size)
@@ -1162,12 +1297,6 @@ export function createIntroArt(master, board, images, cfg) {
         dot(x, y, 2.15 * size, hot)
       })
     }
-    // Put the ink behind the lights, inside the same feathered mask.
-    alpha(unfold, () => {
-      g.globalCompositeOperation = 'destination-over'
-      alpha(0.28, () => paint(spine, null, laneInk[j], 23))
-      alpha(0.54, () => paint(spine, null, laneInk[j], 10))
-    })
   }
   // All of the continuation exists from the start. Only its visibility
   // changes, so a short, compressed hairpin never grows out of the road.
@@ -1180,7 +1309,16 @@ export function createIntroArt(master, board, images, cfg) {
       unfold,
     }
   }
-  function memoryFlow(view) {
+  // The intro camera stops moving once the river opens. Reuse the masked
+  // riverbed until the game takes ownership of the same light layer.
+  let cachedLanes = null
+  const riverWaves = [[],[]]
+  const sparks = Array.from({length: 12}, (_,i) => still(36,36,()=>{
+    if (i < 9) halo(18,18,7+i,'#ffc374',.47)
+    dot(18,18,.9+i%3*.6,'#ffe8ad')
+  }))
+  const introLanes = flowLanes.map(lane => lane.filter((_,i) => i % 4 === 0))
+  function drawRiver(view, bake) {
     const { x, y, sx, sy, unfold } = view
     const scene = g
     g = lightLayer.getContext('2d')
@@ -1195,12 +1333,12 @@ export function createIntroArt(master, board, images, cfg) {
         const spill = smooth(unfold * 8)
         for (let j = 0; j < 2; j++) {
           const points = unfold === 0 ? streetLanes[j] :
-            unfold === 1 ? openLanes[j] : flowGeometry(flowLanes[j], unfold)
+            unfold === 1 ? openLanes[j] : flowGeometry(introLanes[j], unfold)
           alpha(1 - spill, () => {
             g.clip(laneClips[j])
-            flowLane(j, unfold, points)
+            flowLane(j, unfold, points, bake)
           })
-          alpha(spill, () => flowLane(j, unfold, points))
+          alpha(spill, () => flowLane(j, unfold, points, bake))
         }
       })
       // Feather the entire light field, including moving heads and wakes.
@@ -1215,19 +1353,81 @@ export function createIntroArt(master, board, images, cfg) {
       rect(0, 0, 720, 1280, mask)
     })
     g = scene
+  }
+  // During the pan the river changes every frame. Feather the strokes
+  // directly instead of compositing a full-screen mask on every redraw.
+  function unfoldingRiver({x,y,sx,sy,unfold}) {
+    g.translate(x,y)
+    g.scale(sx,sy)
+    const near = mix(705,956,family ? unfold : go(4.82,6.4))
+    function feather(color) {
+      const gradient = g.createLinearGradient(0,425,0,near)
+      gradient.addColorStop(0,color+'00')
+      gradient.addColorStop(24/(near-425),color)
+      gradient.addColorStop(1-(78+20*unfold)/(near-425),color)
+      gradient.addColorStop(1,color+'00')
+      return gradient
+    }
+    const lanes = introLanes.map(lane=>flowGeometry(lane,unfold))
+    for (const [j,points] of lanes.entries()) {
+      const spine = new Path2D()
+      for (const p of points) spine.lineTo(p.x,p.y)
+      const ink = feather(laneInk[j]), light = feather(colors[j].glow)
+      alpha(.28*unfold,()=>paint(spine,null,ink,23))
+      alpha(.48*unfold,()=>paint(spine,null,ink,10))
+      alpha(.06,()=>paint(spine,null,light,34))
+      alpha(.13,()=>paint(spine,null,light,12))
+    }
+    for (const [j,points] of lanes.entries()) {
+      const travel = idle * cfg.flowSpeed[j]
+      const core = feather(colors[j].core), hot = feather(colors[j].hot)
+      for (let strand=0;strand<7;strand++) {
+        const wave = strandPath(points,unfold,strand,travel,near)
+        alpha(.78,()=>movingDash(j,strand,wave,travel,strand%3 ? core : hot))
+      }
+      flowPulses(j,points,near)
+    }
+  }
+  function memoryFlow(view) {
+    const {x,y,sx,sy,unfold} = view
+    const fixed = unfold === 1 && (family || t >= 6.4) && master !== board
+    // Before the river unfolds the camera moves, but the road geometry
+    // does not. Cache in road coordinates so the lights track that zoom.
+    const street = unfold === 0 && t < 4.74
+    const lanes = street ? streetLanes : fixed ? openLanes : null
+    const zoom = 720 / 440
+    const opening = master !== board && unfold >= .125 && !fixed
+    if (opening) cachedLanes = null
+    else if (!lanes || cachedLanes !== lanes) {
+      drawRiver(street ? {x:-136*zoom,y:-400*zoom,sx:zoom,sy:zoom,unfold:0} : view, !!lanes)
+      cachedLanes = lanes
+    }
     save(() => {
+      if (opening) return unfoldingRiver(view)
       if (t < 3.32) g.globalCompositeOperation = 'lighter'
-      pic(lightLayer, 0, 0, 720, 1280)
+      if (street) {
+        const h = lightLayer.height * 320 * zoom / 1280
+        g.drawImage(lightLayer,0,0,lightLayer.width,h,x+136*sx,y+400*sy,440*sx,320*sy)
+      } else pic(lightLayer, 0, 0, 720, 1280)
+      if (lanes) {
+        g.translate(x,y)
+        g.scale(sx,sy)
+        for (let j = 0; j < 2; j++) {
+          const travel = idle * cfg.flowSpeed[j]
+          riverWaves[j].forEach(({wave,fade},i) => movingDash(j,i,wave,travel,fade))
+          flowPulses(j,lanes[j])
+        }
+      }
     })
     alpha(unfold, () => {
+      const opacity = g.globalAlpha
       for (let i = 0; i < 78; i++) {
         const x = 25 + (i * 197.7) % 670
         const y = 1280 - (idle * (9 + i % 7) + i * 81.2) % 1280
-        alpha(0.39 + 0.36 * sin(i + idle * 1.7), () => {
-          if (i % 4 === 0) halo(x, y, 7 + i % 9, '#ffc374', 0.47)
-          dot(x, y, 0.9 + i % 3 * 0.6, '#ffe8ad')
-        })
+        g.globalAlpha = opacity * (0.39 + 0.36 * sin(i + idle * 1.7))
+        pic(sparks[i%4 === 0 ? i%9 : 9+i%3],x-18,y-18,36,36)
       }
+      g.globalAlpha = opacity
       for (const [x, y, r] of [[232, 199, 12], [571, 357, 17], [126, 623, 15], [513, 852, 16], [79, 1115, 22]]) {
         at(x + sin(idle + y) * 5, y + 13 * sin(idle * 0.85 + x), -0.42, r, () => {
           oval(0, 0, 1, 0.69, lin(0, -0.7, 0, 0.7, '#ffb992a3', '#7bdfff22', '#41f4e86b'), '#a0f7feac', 0.06)
@@ -1274,6 +1474,7 @@ export function createIntroArt(master, board, images, cfg) {
     }, 0.24)
   }
   const prints = [0, 1, 2].map(oldPrint)
+  const printGlow = still(372,372,()=>halo(186,186,186,'#8aa7a9',.08),.25)
   function memories() {
     const pass = go(4.2, 9.5)
     alpha(bump(t, 4.17, 5.55, 7.1, 9.05), () => {
@@ -1285,7 +1486,7 @@ export function createIntroArt(master, board, images, cfg) {
           size * (0.84 + 0.32 * pass), () => {
             const age = t - i * 0.63
             alpha(bump(age, 4.17, 5.38, 5.99, 7.8), () => {
-              halo(0, 0, 186, '#8aa7a9', 0.08)
+              pic(printGlow,-186,-186,372,372)
               alpha(0.32, () => pic(prints[i], -128, -112, 256, 224))
             })
           })
@@ -1380,6 +1581,10 @@ export function createIntroArt(master, board, images, cfg) {
     pic(sharpBox)
   }, 0.25)
   // Keep the shadow on the current while the parcel coasts, dips and lifts.
+  const flecks = [0,1,2].map(i=>still(24,24,()=>{
+    halo(12,12,11,'#ffc560',.58)
+    dot(12,12,1.5+i*.55,'#ffeac6')
+  }))
   function landingLight(x, y, s, settle) {
     at(x, y, 0, s, () => {
       save(() => {
@@ -1397,12 +1602,12 @@ export function createIntroArt(master, board, images, cfg) {
         const dx = (153 + 70 * h) * cos(i * 4.7 + h * 0.2)
         alpha(sin(PI * h) * 0.78, () => {
           const dy = 42 * sin(i * 4.7) - 125 * h
-          halo(dx, dy, 11, '#ffc560', 0.58)
-          dot(dx, dy, 1.5 + i % 3 * 0.55, '#ffeac6')
+          pic(flecks[i%3],dx-12,dy-12,24,24)
         })
       }
     })
   }
+  let parcelShadow
   function dream(cut, view, returning = false) {
     const d = parcelDistance(t), turn = go(turnAt, overheadAt)
     const settle = bump(t, arrival - 0.15, arrival + 0.13, arrival + 0.13, turnAt + 0.06)
@@ -1427,9 +1632,12 @@ export function createIntroArt(master, board, images, cfg) {
     const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
     const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
     alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {
-      halo(x, y - 14, 433, '#df9254', 0.17)
-      for (let i = 1; i <= 7; i++)
-        rect(x - 245 - 5 * i, y - 253 - 3 * i, 490 + 10 * i, 536 + 7 * i, '#010d1c17', null, 0, 15 + 3 * i)
+      parcelShadow ??= still(880,880,()=>{
+        halo(440, 426, 433, '#df9254', 0.17)
+        for (let i = 1; i <= 7; i++)
+          rect(195 - 5 * i, 187 - 3 * i, 490 + 10 * i, 536 + 7 * i, '#010d1c17', null, 0, 15 + 3 * i)
+      },.5)
+      pic(parcelShadow,x-440,y-440,880,880)
     })
     alpha(opacity * focus * (1 - turn), () => {
       halo(x, y, 350 * scale, '#ffc674', 0.13 + 0.25 * attention + 0.21 * settle)
@@ -1450,6 +1658,7 @@ export function createIntroArt(master, board, images, cfg) {
       alpha(focus, () => {
         if (turn === 0) pic(sharpBox)
         else if (turn < 1) rotateParcel(turn)
+        else if (t < openAt) sealedLid(boardCorners)
         else openParcel()
         stickerLight(232, 606, bump(t, 7.87, arrival + 0.08, arrival + 0.14, turnAt))
       })
@@ -1524,8 +1733,19 @@ export function createIntroArt(master, board, images, cfg) {
       if(lower<1) pic(desk,0,0,941,1672)
       if(asleep<1) alpha(lower,()=>pic(nod,0,0,941,1672))
       alpha(asleep,()=>pic(rest,0,0,941,1672))
-      alpha(lower,cartonLid)
-      deskWrap(lower)
+      if (t < 1.42) {
+        alpha(lower,cartonLid)
+        deskWrap(lower)
+      } else if (cam.y + 900*cam.s < 1280) {
+        // The sheet has settled. Preserve this particular grip and popped
+        // pattern as the camera rises, without redrawing all 72 pockets.
+        restingSheet ??= still(470,340,()=>{
+          g.translate(0,-900)
+          cartonLid()
+          deskWrap(1)
+        })
+        pic(restingSheet,0,900,470,340)
+      }
       // Keep the original skyline and road exactly aligned with the traffic.
       save(() => {
         g.clip(new Path2D('M0 0H941V540H540V620H0Z'))
@@ -1681,6 +1901,10 @@ export function createIntroArt(master, board, images, cfg) {
   // Transfer the same animation clock to the game canvas.
   // The game clock already excludes Space, pause menus and background time.
   function continueStream(start) {
+    releaseRoom()
+    smallParcel = riverBackground = null
+    riverWaves[0].length = riverWaves[1].length = 0
+    parcelShadow = null
     master = board
     g = board.getContext('2d')
     film = family = skyline = desk = nod = rest = menu = mist = parcelArt = null
@@ -1758,8 +1982,8 @@ export function createIntroArt(master, board, images, cfg) {
     }
   }
 
-  function streamLight(view) {
-    driftFog(false)
+  function streamLight(view, fogCached = false) {
+    if (!fogCached) driftFog(false)
     const softness = 1 - 0.32 * go(6.24, arrival) + 0.16 * go(turnAt, overheadAt)
     alpha(go(2.9, 4.35) * cfg.flowBrightness * softness, () => memoryFlow(view))
   }
@@ -1837,8 +2061,34 @@ export function createIntroArt(master, board, images, cfg) {
     halo(x,y,478,'#ffd578',.3*(1-depart))
     show(i,x,y,1+.1*depart,-.07*depart,1-smooth(depart),.74*depart,pose-i)
   }
-  let lastMemory = 0
+  const compactView = window.matchMedia('(max-width: 540px)')
+  let lastMemory = 0, riverBackground, backdropAt = -Infinity
+  function drawMemoryBackground(memory,view) {
+    // Only distant photos and fog drift slowly. Reuse their composite
+    // between updates; the lights and parcels follow the display clock.
+    if (memory === 1 && t < overheadAt && !family && compactView.matches) {
+      if (!riverBackground || idle-backdropAt >= cfg.idleCache.photosMs/1000) {
+        riverBackground ??= createCanvas(540,960)
+        const display = g
+        g = riverBackground.getContext('2d')
+        g.setTransform(.75,0,0,.75,0,0)
+        pic(memoryBackdrop,0,0,720,1280)
+        memories()
+        driftFog(false)
+        g = display
+        backdropAt = idle
+      }
+      pic(riverBackground,0,0,720,1280)
+      streamLight(view,true)
+    } else {
+      riverBackground = null
+      alpha(memory, () => pic(memoryBackdrop, 0, 0, 720, 1280))
+      if (!family) memories()
+      streamLight(view)
+    }
+  }
   function frame(time, clock, silent, cut = 0, reel = null) {
+    if (time >= 4.74 && idleCars) releaseRoom()
     muted = silent
     t = time
     idle = clock
@@ -1853,9 +2103,14 @@ export function createIntroArt(master, board, images, cfg) {
         lastMemory = memory
       }
       if (memory < 1) {
-        room(cam)
+        // Once the river takes over the motion, keep the receding room
+        // in world coordinates. Never read the live display for its blur.
+        if (t >= 3.48) {
+          fadingRoom ??= still(941,1340,()=>room({x:0,y:0,s:1}),.85)
+          pic(fadingRoom,cam.x,cam.y,941*cam.s,1340*cam.s)
+        } else room(cam)
         // Let the desk fall into shadow as the viewer's gaze follows the road.
-        alpha(go(1.62, 2.96), () => {
+        if (!fadingRoom) alpha(go(1.62, 2.96), () => {
           const cy = mix(951, 405, go(1.63, 3.31))
           rect(0, 0, 720, 1280, rad(323, cy, 832, '#00132800', '#05112738', '#010916d4'))
         })
@@ -1863,15 +2118,18 @@ export function createIntroArt(master, board, images, cfg) {
         if (blur > 0) {
           // Soften the moving street lights before the light trail takes their place.
           const w = round(mix(300, 32, blur)), h = round(w * 16 / 9)
-          soft.getContext('2d').drawImage(master, 0, 0, w, h)
+          const ctx = soft.getContext('2d')
+          if (fadingRoom) {
+            const rx = fadingRoom.width / (941*cam.s), ry = fadingRoom.height / (1340*cam.s)
+            ctx.drawImage(fadingRoom,-cam.x*rx,-cam.y*ry,720*rx,1280*ry,0,0,w,h)
+          } else ctx.drawImage(master, 0, 0, w, h)
           alpha(blur, () => g.drawImage(soft, 0, 0, w, h, 0, 0, 720, 1280))
+          if (fadingRoom) rect(0,0,720,1280,rad(323,405,832,'#00132800','#05112738','#010916d4'))
           alpha(blur * 0.63, () => rect(0, 0, 720, 1280, '#031828'))
         }
       }
-      alpha(memory, () => pic(memoryBackdrop, 0, 0, 720, 1280))
       const view = flowView(cam, smooth((t + (reel?.time ?? 0) - 4.74) / 1.61))
-      if (!family) memories()
-      streamLight(view)
+      drawMemoryBackground(memory,view)
       if (memory < 1) driftFog(true)
       else {
         if (reel && !reel.done) {

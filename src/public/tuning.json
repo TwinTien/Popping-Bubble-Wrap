@@ -18,6 +18,7 @@
     "skyHaze": 0.32,
     "cityLights": 0.4,
     "trafficLights": 0.52,
+    "idleCache": { "windowsMs": 80, "trailsMs": 130, "photosMs": 66 },
     "flowSpeed": [182, -147],
     "flowBrightness": 0.83,
     "memoryColors": ["#9be3b7", "#7cd0b2", "#43abaf", "#2a8ca4"],
