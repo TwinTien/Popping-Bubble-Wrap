@@ -162,6 +162,16 @@ export class Cascade extends Game {
   isGold(i) {
     return this.charge[i]>=3 && !this.isFlat(i)
   }
+  hasSheetMotion(t) {
+    // A popped press remains as a record of the tear after its preview expires.
+    return !!this.preview(t) || this.rubs.size > 0 || t-this.waveAt < 1200 ||
+      t-this.lastSnap < 1600 || this.pending.size > 0 || this.rings.length > 0 ||
+      this.streams.length > 0 || (Number.isFinite(this.claimAt) && t<this.arrival+60)
+  }
+  canReuseSheet(t) {
+    return !Number.isFinite(this.claimAt) && !this.charge.some(n=>n>=3) &&
+      this.prizes.every(p=>t-p.noteAt>=650 && t-p.reactAt>=390)
+  }
   transfer(i,t,amount=1) {
     let highest=0
     for(const j of this.neighbors(i)){

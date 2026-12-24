@@ -832,7 +832,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       rings.ellipse(x, y, rx + pad, ry + pad, 0, 0, tau)
     }
   }
-  return function render(t, stream) {
+  let restingCells = null
+  return function render(t, stream, idle = false) {
+    if (scene && stream) stream.background(t)
+    const rest = scene && stream && idle && game.canReuseSheet(t)
+    if (rest && restingCells === game.cells) return
+    restingCells = rest ? game.cells : null
     const cols = game.cols || 5
     if (scene && game.cells !== cells) {
       cells = game.cells
@@ -985,8 +990,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     g.restore()
     if (scene) {
       const rolled=game.rollProgress(t)
-      if (stream) stream.background(t)
-      else output.clearRect(0, 0, display.width, display.height)
+      output.clearRect(0, 0, display.width, display.height)
       output.drawImage(empty, 0, 0, display.width, display.height)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)

@@ -1390,7 +1390,7 @@ export function createIntroArt(master, board, images, cfg) {
   }
   function memoryFlow(view) {
     const {x,y,sx,sy,unfold} = view
-    const fixed = unfold === 1 && (family || t >= 6.4) && master !== board
+    const fixed = unfold === 1 && (family || t >= 6.4)
     // Before the river unfolds the camera moves, but the road geometry
     // does not. Cache in road coordinates so the lights track that zoom.
     const street = unfold === 0 && t < 4.74
@@ -1608,8 +1608,11 @@ export function createIntroArt(master, board, images, cfg) {
     })
   }
   let parcelShadow
-  function dream(cut, view, returning = false) {
-    const d = parcelDistance(t), turn = go(turnAt, overheadAt)
+  function dream(cut, view, returning = false, reel = null) {
+    const approaching = reel && t < overheadAt
+    const approach = approaching ? go(reel.parcelStart,overheadAt) : 1
+    const d = parcelDistance(t), turn = approaching ?
+      go(overheadAt - cfg.filmExit.approachMs/1000 - .18,overheadAt) : go(turnAt, overheadAt)
     const settle = bump(t, arrival - 0.15, arrival + 0.13, arrival + 0.13, turnAt + 0.06)
     const attention = go(6.2, arrival)
     for (let i = returning ? 0 : 3; i >= 1; i--) {
@@ -1620,15 +1623,17 @@ export function createIntroArt(master, board, images, cfg) {
         distantBox(p.x, p.y - 124 * size, size, i)
       })
     }
-    const focus = smooth((d - 742) / 795)
-    const opacity = family ? go(4.86, 5.34) : go(4.89, 5.79)
-    const scale = mix(0.19, 0.84, sat((d - 710) / 1140))
-    const p = onStream(d, view)
+    const focus = approaching ? 1 : smooth((d - 742) / 795)
+    const opacity = approaching ? go(reel.parcelStart,reel.parcelStart+.4) :
+      family ? go(4.86, 5.34) : go(4.89, 5.79)
+    const scale = approaching ? mix(.24,.84,approach) : mix(0.19, 0.84, sat((d - 710) / 1140))
+    const p = approaching ? {x:360,y:640+124*scale+90*approach} : onStream(d, view)
     const arc = sin(PI * turn)
     const x = mix(p.x, 360, turn) + 17 * arc
     const drift = 4 * sin(idle * 2.5) * (1 - go(7.72, arrival))
     const y = mix(p.y - 124 * scale + drift + 12 * settle, 574 * 1280 / 1006, turn) - 22 * arc - 71 * (720 / 566) * go(13, 14.7)
-    const s = mix(scale, 720 / 566, turn)
+    // Leave room for the box to keep growing as the lid turns face-on.
+    const s = approaching ? mix(.24,720/566,approach**1.55) : mix(scale,720/566,turn)
     const bank = 0.068 * bump(d, 772, 979, 1010, 1230) - 0.07 * bump(d, 1350, 1500, 1540, 1760)
     const tilt = bank + 0.026 * settle + 0.017 * sin(idle * 2.2) * (1 - attention)
     alpha(smooth((turn - 0.92) / 0.08) * (1 - go(openAt, openAt + 0.6)), () => {
@@ -1983,18 +1988,20 @@ export function createIntroArt(master, board, images, cfg) {
     night.remove()
     releaseRoom()
     smallParcel = riverBackground = null
-    riverWaves[0].length = riverWaves[1].length = 0
     parcelShadow = null
     master = board
     g = board.getContext('2d')
     film = family = skyline = desk = nod = rest = menu = mist = parcelArt = null
     t = cfg.durationMs / 1000
-    // Cache only the scenery. The carton and film must update together on
-    // every press frame even when the display runs faster than the stream.
+    // Keep the moving stream behind the transparent board. A quiet sheet
+    // can stay on screen without a full-size canvas copy every frame.
     const backdrop = createCanvas(720, 1280)
-    const bg = backdrop.getContext('2d')
+    backdrop.id = 'streamBackdrop'
+    backdrop.setAttribute('aria-hidden','true')
+    board.before(backdrop)
+    const bg = backdrop.getContext('2d',{alpha:false})
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let lastBackground = -Infinity, lastGlow = 0, print
+    let lastGlow, print
     function snapshot() {
       // The board is also our destination after the intro. Cache only the
       // transparent carton to avoid sampling previously painted frames.
@@ -2013,7 +2020,7 @@ export function createIntroArt(master, board, images, cfg) {
     function background(ms, glow = 0) {
       t = cfg.durationMs / 1000
       idle = start + ms / 1000
-      if (lastBackground === -Infinity || lastGlow !== glow || (!reduced.matches && ms - lastBackground >= 32)) {
+      if (!reduced.matches || lastGlow !== glow) {
         const output = g
         g = bg
         pic(memoryBackdrop, 0, 0, 720, 1280)
@@ -2024,9 +2031,7 @@ export function createIntroArt(master, board, images, cfg) {
         })
         g = output
         lastGlow = glow
-        lastBackground = ms
       }
-      pic(backdrop, 0, 0, board.width, board.height)
     }
     return {
       background,
@@ -2041,6 +2046,7 @@ export function createIntroArt(master, board, images, cfg) {
         const away = leaving ? 0 : opening ? 1 : smooth(age/680)
         const glow = leaving ? smooth((age-340)/1040) : 1-away
         background(ms, glow)
+        g.clearRect(0,0,board.width,board.height)
         stage(() => {
           if (leaving) {
             const slide = smooth((age-180)/1280)
@@ -2070,10 +2076,9 @@ export function createIntroArt(master, board, images, cfg) {
   // Bake the perforations, image and edge markings once per film cel.
   let film = []
   function filmCel(i, count) {
-    // Sheet index, row, row count. Interleave the new poses with the original three.
+    // Sheet index, row, row count for original shots 1, 3, 4, 6, 8, 9.
     const [sheet, row, rows] = [
-      [0,0,2], [0,1,2], [1,0,3], [1,1,3], [2,0,2], [1,2,3], [2,1,2],
-      [3,0,2], [3,1,2],
+      [0,0,2], [1,0,3], [1,1,3], [1,2,3], [2,0,2], [2,1,2],
     ][i] ?? []
     const sharp = still(672,400, () => {
       rect(1,1,670,398,lin(0,0,672,400,'#51372a','#211d25','#101522','#392820'),'#e6ab62',2,11)
@@ -2115,9 +2120,9 @@ export function createIntroArt(master, board, images, cfg) {
           pic(sharp,-336,-200,672,400)
           alpha(blur, () => pic(soft,-336,-200,672,400))
           alpha(blend, () => pic(cel(i+1).sharp,-336,-200,672,400))
-          if (i===5) halo(168,69,33,'#ffdc8c',.47+.24*sin(4*idle))
-          if (i>=7) halo(-119,122,96,'#ffcb49',.25+.09*sin(idle*5))
-          if (i===8) at(-284,146,0,.54, () => stickerLight(0,0,bump(time,leave-.64,leave-.18,leave,leave+.35)))
+          if (i===3) halo(168,69,33,'#ffdc8c',.47+.24*sin(4*idle))
+          if (i>=4) halo(-119,122,96,'#ffcb49',.25+.09*sin(idle*5))
+          if (i===5) at(-284,146,0,.54, () => stickerLight(0,0,bump(time,leave-.64,leave-.18,leave,leave+.35)))
         })
       })
     }
@@ -2133,13 +2138,11 @@ export function createIntroArt(master, board, images, cfg) {
       show(-1,x,y,size,angle,smooth(time/.55),.4*(1-lock))
       return
     }
-    // Only the image changes during projection. The whole reel leaves together.
-    const p = onStream(1470+1120*depart,view)
-    const x = mix(360,p.x,smooth(depart*2)), y = 640+578*depart
+    // The final print enlarges in place while the parcel approaches behind it.
     const i = floor(pose)
     if (i>=0) film[i] = null
-    halo(x,y,478,'#ffd578',.3*(1-depart))
-    show(i,x,y,1+.1*depart,-.07*depart,1-smooth(depart),.74*depart,pose-i)
+    halo(360,640,478,'#ffd578',.3*(1-depart))
+    show(i,360,640,mix(1,cfg.filmExit.zoom,depart),0,1-depart,.28*depart,pose-i)
   }
   const compactView = window.matchMedia('(max-width: 540px)')
   let lastMemory = 0, riverBackground, backdropAt = -Infinity
@@ -2212,11 +2215,9 @@ export function createIntroArt(master, board, images, cfg) {
       drawMemoryBackground(memory,view)
       if (memory < 1) driftFog(true)
       else {
-        if (reel && !reel.done) {
-          driftFog(true)
-          familyMemory(reel,view)
-        }
-        if (!reel || reel.time >= reel.parcelAt) dream(cut, view, !!family)
+        if (reel && !reel.done) driftFog(true)
+        if (!reel || reel.time >= reel.parcelAt) dream(cut, view, !!family, reel)
+        if (reel && !reel.done) familyMemory(reel,view)
       }
     })
   }

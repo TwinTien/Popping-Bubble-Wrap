@@ -484,7 +484,7 @@ test('the default intro includes the family reel in playback order', () => {
   assert.equal(tuning.gameplayOnly, false)
   assert.deepEqual(tuning.dream.family, [
     'intro/family-box.png', 'intro/family-wrap.png',
-    'intro/family-curiosity.png', 'intro/family-secret.png',
+    'intro/family-secret.png',
   ])
   for (const name of tuning.dream.family) {
     const image = readFileSync(new URL('../public/assets/' + name, import.meta.url))
@@ -492,8 +492,8 @@ test('the default intro includes the family reel in playback order', () => {
   }
 })
 
-test('one black frame arrives before the nine pictures dissolve in order', () => {
-  const reel = new FilmReel()
+test('one black frame arrives before the six pictures dissolve in order', () => {
+  const reel = new FilmReel(tuning.dream)
   assert.equal(reel.pose, -1)
   reel.time = reel.arrive
   assert.equal(reel.pose, -1)
@@ -505,8 +505,8 @@ test('one black frame arrives before the nine pictures dissolve in order', () =>
   }
 })
 
-test('nine film frames overlap the arriving parcel without a blank interval', () => {
-  const reel = new FilmReel()
+test('six film frames overlap the arriving parcel without a blank interval', () => {
+  const reel = new FilmReel(tuning.dream)
   const seen = new Set()
   for (let i=0; i<240 && !reel.done; i++) {
     reel.advance(i === 24 ? 8 : 1/15)
@@ -514,14 +514,27 @@ test('nine film frames overlap the arriving parcel without a blank interval', ()
       if (reel.time >= stop && reel.time < stop + .2) seen.add(stop)
     }
   }
-  assert.equal(seen.size, 9)
+  assert.equal(seen.size, 6)
   assert.ok(reel.stops.at(-1) < reel.parcelAt && reel.parcelAt < reel.leave)
-  const overlap = new FilmReel()
+  const overlap = new FilmReel(tuning.dream)
   let travel = 0
   while (overlap.time < overlap.leave) travel += overlap.advance(1/60)
   assert.ok(travel > .4 && !overlap.done)
   assert.ok(reel.done)
   assert.equal(reel.time, reel.duration)
+})
+test('the box reaches the overhead pose one second after the last photo dissolves', () => {
+  const reel = new FilmReel(tuning.dream)
+  assert.ok(tuning.dream.filmExit.zoom > 1)
+  assert.ok(reel.parcelAt < reel.leave && reel.leave < reel.duration)
+  const atFadeEnd = reel.parcelStart + reel.duration - reel.parcelAt
+  assert.ok(Math.abs(tuning.dream.overheadAtMs / 1000 - atFadeEnd - 1) < 1e-6)
+  for (const fps of [15, 30, 60]) {
+    const playback = new FilmReel(tuning.dream)
+    let clock = playback.insertAt
+    while (!playback.done) clock += playback.advance(1/fps)
+    assert.ok(Math.abs(clock-atFadeEnd) <= 1/fps + 1e-6)
+  }
 })
 import { deskWrapPose } from '../public/intro-art.js'
 
@@ -621,6 +634,25 @@ test('the centered film maps every displayed pocket to its touch center across a
       assert.ok(Math.hypot(u - cell.x, v - cell.y) < 0.001)
     }
   }
+})
+
+test('a settled tear lets the sheet rest while charged pockets still animate', () => {
+  const game = trial()
+  const [a,b] = game.cells
+  assert.equal(game.canReuseSheet(500),true)
+  game.down(500,a.x,a.y,1)
+  assert.equal(game.hasSheetMotion(520),true)
+  const pop = 500 + tuning.pressMs
+  game.update(pop)
+  game.up(pop+1,1)
+  assert.ok(game.isFlat(a.i))
+  assert.equal(game.hasSheetMotion(pop+100),true)
+  const end = pop+3000
+  game.update(end)
+  assert.equal(game.hasSheetMotion(end),false)
+  assert.equal(game.canReuseSheet(end),true)
+  game.charge[b.i]=3
+  assert.equal(game.canReuseSheet(end),false)
 })
 
 test('magnifier follows the last hold, closes on release and lingers after a pop', () => {

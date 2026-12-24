@@ -144,7 +144,6 @@ async function boot() {
       controls.forEach(id => { el(id).inert = false })
       stage.classList.remove('between')
       enterBoard()
-      lastPaint = -Infinity
       return false
     }
     stream.interlude(now, sequence)
@@ -371,7 +370,6 @@ async function boot() {
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     if (!paused && !sequence) game.up(clock(), e.pointerId, true)
   }
-  let lastPaint = -Infinity
   function frame() {
     if (!paused && el('outOfMoves').hidden) {
       const t = clock()
@@ -402,13 +400,10 @@ async function boot() {
       }
       const active =
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
-        (scene && (game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
+        (scene && game.hasSheetMotion(t)) ||
         (game.mode === 'ready' && game.preview(t))
-      if (active || t - lastPaint > 48 || game.mode !== canvas.dataset.mode) {
-        render(t, stream)
-        fps?.(active ? 'Chơi' : 'Nghỉ')
-        lastPaint = t
-      }
+      render(t, stream, !active)
+      fps?.(active ? 'Chơi' : 'Nghỉ')
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
       if (status !== lastStatus) {
         lastStatus = status

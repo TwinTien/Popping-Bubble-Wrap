@@ -242,6 +242,8 @@ body:has(.scenery) #stage { box-shadow: none; }
     mask-image: linear-gradient(to right,transparent,#000 2.5%,#000 97.5%,transparent);
   }
 }
+#streamBackdrop { position: absolute; inset: 0; pointer-events: none; }
+#streamBackdrop + #board { position: relative; }
 #intro { position: absolute; inset: 0; background: #0d1d30; }
 #intro > button {
   border: 0;

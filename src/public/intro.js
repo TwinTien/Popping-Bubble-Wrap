@@ -122,7 +122,7 @@ export class ParcelSequence {
 export class FilmReel {
   time = 0
   arrive = 2.55
-  stops = [2.95, 3.91, 4.88, 5.83, 6.78, 7.58, 8.67, 9.63, 10.67]
+  stops = [2.95, 3.91, 4.88, 5.83, 6.78, 7.82]
   get pose() {
     // The unexposed frame stays black until it settles at center.
     if (this.time < this.stops[0]) return Math.max(-1, (this.time-this.stops[0])/.28)
@@ -134,13 +134,25 @@ export class FilmReel {
   }
   leave = this.stops.at(-1) + .83
   parcelAt = this.leave - .43
-  duration = this.leave + .95
+  constructor(cfg, insertAt = 4.84) {
+    this.insertAt = insertAt
+    this.duration = this.leave + cfg.filmExit.fadeMs / 1000
+    // Enter the parcel clock late enough to land one approach after the dissolve.
+    this.parcelStart = (cfg.overheadAtMs - cfg.filmExit.approachMs) / 1000 -
+      (this.duration - this.parcelAt)
+  }
   get done() { return this.time >= this.duration }
   advance(dt) {
     const previous = this.time
     const step = Math.min(dt, .1)
     this.time = Math.min(this.duration, previous + step)
-    return Math.max(0, step - Math.max(0, this.parcelAt - previous))
+    // Ease the scenery clock forward during projection. At the first
+    // visible parcel frame it is already synchronized with the approach.
+    const lead = time => {
+      const u = Math.min(1, Math.max(0,(time-this.arrive)/(this.parcelAt-this.arrive)))
+      return (this.parcelStart-this.insertAt)*u*u*(3-2*u)
+    }
+    return lead(this.time)-lead(previous) + Math.max(0, step - Math.max(0, this.parcelAt - previous))
   }
 }
 
@@ -173,7 +185,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
   const cutAt = cfg.cutAtMs / 1000, openAt = cfg.openAtMs / 1000
   // Keep the original parcel and tape cues on their original clock.
   const insertAt = 4.84
-  const reel = cfg.family ? new FilmReel() : null
+  const reel = cfg.family ? new FilmReel(cfg,insertAt) : null
   let progress = 0
 
   function mute() {
@@ -270,7 +282,9 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
               const before = Math.max(0, insertAt - elapsed)
               const waiting = reel.time < reel.parcelAt
               advance = before + reel.advance(step - before)
-              if (waiting && reel.time >= reel.parcelAt) playEffects(insertAt, cutAt)
+              if (waiting && reel.time >= reel.parcelAt) {
+                playEffects(reel.parcelStart, cutAt)
+              }
             }
             elapsed = Math.min(progress < 1 ? cutAt : Infinity, elapsed + advance)
             if (progress < 1 && elapsed === cutAt) cut.hidden = false
