@@ -1,6 +1,13 @@
 {
   "freePlay": true,
   "gameplayOnly": false,
+  "language": { "tapMs": 132, "holdMs": 520, "waveMs": 590,
+    "film": {
+      "vi": { "light": [255, 236, 190] },
+      "en": { "light": [255, 222, 233] },
+      "zh-Hans": { "light": [228, 210, 255] }
+    },
+    "clear": { "tapMs": 110, "holdMs": 300, "minMs": 45, "rattleMs": 30, "swell": [0.21, 0.17], "swellLarge": [0.1, 0.07], "pull": 0.06, "kick": 4.6, "stiffness": 900, "damping": 15 } },
   "magnifier": {
     "radius": 210,
     "lift": 480,

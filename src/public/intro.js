@@ -1,3 +1,4 @@
+import { tr } from './language.js'
 import { createIntroArt } from './intro-art.js'
 
 export const introImages = [
@@ -154,7 +155,18 @@ export class FilmReel {
   }
 }
 
-export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
+export async function prepareIntro(board, sound, cfg, loadImage, asset) {
+  const view = document.querySelector('#intro canvas')
+  const [images, foley, family] = await Promise.all([
+    Promise.all(introImages.map(name => loadImage(name))),
+    loadEffects(sound.ctx, asset(introFoley)),
+    cfg.family && Promise.all(cfg.family.map(name => loadImage(name))),
+  ])
+  if (family) images.push(family)
+  return {art:createIntroArt(view, board, images, cfg), foley}
+}
+
+export async function playIntro(sound, cfg, prepared, fps) {
   const root = document.getElementById('intro')
   const view = root.querySelector('canvas')
   const sleep = root.querySelector('#sleep')
@@ -165,13 +177,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
   const settings = root.querySelector('#settings')
   const toggle = root.querySelector('#toggleAudio')
   const ctx = sound.ctx
-  const [images, foley, family] = await Promise.all([
-    Promise.all(introImages.map(name => loadImage(name))),
-    loadEffects(ctx, asset(introFoley)),
-    cfg.family && Promise.all(cfg.family.map(name => loadImage(name))),
-  ])
-  if (family) images.push(family)
-  const art = createIntroArt(view, board, images, cfg)
+  const {art, foley} = prepared
   // Remove all intro controls before gameplay takes ownership of Space and audio.
   const unbind = []
   function listen(target, type, fn) {
@@ -188,7 +194,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
 
   function mute() {
     sound.mute()
-    const label = sound.muted ? 'Bật tiếng' : 'Tắt tiếng'
+    const label = sound.muted ? tr('Bật tiếng') : tr('Tắt tiếng')
     speaker.setAttribute('aria-label', label)
     toggle.textContent = label
   }
@@ -203,7 +209,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, fps) {
     playing = true
     root.classList.add('playing')
     for (const button of [gear, speaker, sleep]) button.hidden = true
-    view.setAttribute('aria-label', 'Dòng chảy ký ức')
+    view.setAttribute('aria-label', tr('Dòng chảy ký ức'))
     last = performance.now()
     sound.unlock()
     playEffects(0, reel ? insertAt : cutAt)

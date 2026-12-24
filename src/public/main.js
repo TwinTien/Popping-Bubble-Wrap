@@ -1,10 +1,11 @@
+import { tr, chooseLanguage, applyLanguage } from './language.js'
 import { Game } from './game.js'
 import { Sound, createHaptics } from './audio.js'
 import { createRenderer } from './render.js'
 import { Cascade, toyNames } from './cascade.js'
 import { toyArt, drawToy, toyLines } from './toys.js'
 import { sheetCaption } from './rewards.js'
-import { playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
+import { prepareIntro, playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
@@ -48,7 +49,7 @@ function createFpsMeter() {
   sample.setPaused = (value) => {
     stopped = value
     button.textContent = value ? '▶' : 'Ⅱ'
-    button.setAttribute('aria-label', value ? 'Tiếp tục' : 'Tạm dừng để chụp ảnh')
+    button.setAttribute('aria-label', value ? tr('Tiếp tục') : tr('Tạm dừng để chụp ảnh'))
     button.setAttribute('aria-pressed', String(value))
     if (!value) {
       start = previous = performance.now()
@@ -74,14 +75,14 @@ async function boot() {
     el('stage').classList.add('boc')
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
-    el('reset').textContent = 'Bơm lại'
   } else {
     document.title = 'Bóc Bóc! • Mở hộp cùng Vịt'
     el('stage').setAttribute('aria-label', document.title)
     canvas.setAttribute('aria-label', 'Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ.')
   }
   const sound = new Sound(cfg)
-  const [parcel, duck, domes, wrap, scene, toys] = await Promise.all([
+  const selection = cfg.freePlay && !cfg.gameplayOnly
+  const [parcel, duck, domes, wrap, scene, toys, , prepared] = await Promise.all([
     cfg.freePlay ? null : loadImage('parcel.png'),
     cfg.freePlay ? null : loadImage('duck.png'),
     loadImage('domes.webp'),
@@ -89,7 +90,13 @@ async function boot() {
     cfg.freePlay ? loadImage('board.webp') : null,
     cfg.freePlay ? loadImage('memory-toys.png') : null,
     sound.prepare(asset).catch((err) => console.warn('Audio unavailable', err)),
+    selection ? prepareIntro(canvas, sound, cfg.dream, loadImage, asset).catch(err => {
+      console.warn('Intro unavailable, continuing to the board', err)
+      return null
+    }) : null,
   ])
+  if (selection) applyLanguage(await chooseLanguage(sound, cfg, prepared?.art.drawStream, fps, asset))
+  if (cfg.freePlay) el('reset').textContent = tr('Bơm lại')
   const pulse = (pattern) => {
     if (navigator.maxTouchPoints > 0 && navigator.vibrate) {
       try { navigator.vibrate(pattern) } catch { /* Optional device feedback. */ }
@@ -131,9 +138,9 @@ async function boot() {
     stage.classList.add('between')
     el('action').classList.remove('next')
     el('chest').classList.remove('earned')
-    const names = game.prizes.map(p => toyNames[p.toy]).join(' và ')
-    canvas.setAttribute('aria-label', 'Ký ức vừa mở • ' + names)
-    el('status').textContent = 'Đã mở ký ức ' + names
+    const names = game.prizes.map(p => tr(toyNames[p.toy])).join(tr(' và '))
+    canvas.setAttribute('aria-label', tr('Ký ức vừa mở • ') + names)
+    el('status').textContent = tr('Đã mở ký ức ') + names
     // Render just the transparent carton, without the backdrop.
     render(now)
     sound.play('postcard')
@@ -142,7 +149,7 @@ async function boot() {
   function betweenFrames(now) {
     if (sequence.done(now)) {
       sequence = null
-      canvas.setAttribute('aria-label', game.cells.length + ' bóng. Nhấn giữ để bóp.')
+      canvas.setAttribute('aria-label', game.cells.length + tr(' bóng. Nhấn giữ để bóp.'))
       controls.forEach(id => { el(id).inert = false })
       stage.classList.remove('between')
       enterBoard()
@@ -163,7 +170,7 @@ async function boot() {
   }
   function updateSoundButton() {
     el('sound').classList.toggle('muted', sound.muted)
-    el('sound').setAttribute('aria-label', sound.muted ? 'Bật tiếng' : 'Tắt tiếng')
+    el('sound').setAttribute('aria-label', sound.muted ? tr('Bật tiếng') : tr('Tắt tiếng'))
   }
   const basicHelp=el('airHelp').textContent
   function newSheet(first) {
@@ -171,12 +178,12 @@ async function boot() {
     refreshSheet()
   }
   function refreshSheet() {
-    el('parcelMode').textContent=['Easy','Normal','Hard'][game.difficulty]+' '+(game.level+1)+'/8 ▾'
-    el('goalText').textContent=game.second?'18 ô của hai món':'9 ô'
-    el('airHelp').textContent=game.difficulty?'Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.':basicHelp
-    el('limitText').textContent=game.limit+' lượt'
+    el('parcelMode').textContent=[tr('Dễ'),tr('Thường'),tr('Khó')][game.difficulty]+' '+(game.level+1)+'/8 ▾'
+    el('goalText').textContent=game.second?tr('18 ô của hai món'):tr('9 ô')
+    el('airHelp').textContent=game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
+    el('limitText').textContent=game.limit+tr(' lượt')
     canvas.dataset.level = game.level
-    canvas.setAttribute('aria-label', game.cells.length + ' bóng. Nhấn giữ để bóp.')
+    canvas.setAttribute('aria-label', game.cells.length + tr(' bóng. Nhấn giữ để bóp.'))
     el('chest').textContent = game.chestLabel(clock())
     lastStatus = ''
   }
@@ -184,11 +191,11 @@ async function boot() {
     // Render one real sheet for the opening flaps. Start its clock and input only after the dream.
     paused = true
     newSheet(true)
-    if (!cfg.gameplayOnly) {
+    if (prepared) {
       render(frozen)
       canvas.hidden = true
       try {
-        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, fps)
+        stream = await playIntro(sound, cfg.dream, prepared, fps)
       } catch (err) {
         console.warn('Intro unavailable, continuing to the board', err)
       }
@@ -213,8 +220,8 @@ async function boot() {
         // Reuse this exact board when the flaps open. Do not roll a second layout.
         render(now)
         stream.prepareParcel()
-        canvas.setAttribute('aria-label', 'Hộp ký ức tiếp theo')
-        el('status').textContent = 'Màn ' + (game.level + 1) + ' • Kéo dao sang phải để mở hộp'
+        canvas.setAttribute('aria-label', tr('Hộp ký ức tiếp theo'))
+        el('status').textContent = tr('Màn ') + (game.level + 1) + tr(' • Kéo dao sang phải để mở hộp')
         betweenFrames(now)
       }
     }
@@ -247,18 +254,19 @@ async function boot() {
       const list = el('toys')
       list.replaceChildren()
       const complete=game.found.size===toyNames.length
-      el('roomCount').textContent=game.found.size+'/7  •  '+(complete?'Đủ bộ rồi!':'Chạm đồ chơi để nghe tiếng')
+      el('roomCount').textContent=game.found.size+'/7  •  '+(complete?tr('Đủ bộ rồi!'):tr('Chạm đồ chơi để nghe tiếng'))
       el('shelf').classList.toggle('full',complete)
       sound.unlock()
       sound.play('shelfOpen')
 
-      toyNames.forEach((name,i) => {
+      toyNames.forEach((key,i) => {
+        const name = tr(key)
         if (i === 6 && game.found.size < 6 && !game.found.has(i)) return
         const button = document.createElement('button')
         button.disabled = !game.found.has(i)
         if(button.disabled){
           button.textContent='?'
-          button.setAttribute('aria-label','Ch\u01b0a m\u1edf')
+          button.setAttribute('aria-label',tr('Chưa mở'))
           list.append(button)
           return
         }
@@ -279,7 +287,7 @@ async function boot() {
         button.onclick = () => {
           sound.unlock()
           sound.play('listen',i)
-          el('roomCount').textContent=game.found.size+'/7  \u2022  '+toyLines[i]
+          el('roomCount').textContent=game.found.size+'/7  \u2022  '+tr(toyLines[i])
           if(reduced) return
           const birth=button.birth=performance.now()
           function animate(now){
@@ -310,8 +318,8 @@ async function boot() {
       return
     }
     el('overlay').hidden = false
-    el('overlay').querySelector('h1').textContent = help ? 'Cách chơi' : 'Tạm dừng'
-    el('resume').textContent = game.mode === 'ready' ? 'Đã hiểu' : 'Tiếp tục'
+    el('overlay').querySelector('h1').textContent = help ? tr('Cách chơi') : tr('Tạm dừng')
+    el('resume').textContent = game.mode === 'ready' ? tr('Đã hiểu') : tr('Tiếp tục')
     el('reset').hidden = game.mode === 'ready'
     el('resume').focus()
   }
@@ -416,7 +424,7 @@ async function boot() {
         if (stream && t >= game.arrival + 180) beginMemory(t)
       }
       if (sequence && betweenFrames(t)) {
-        fps?.('Chuyển cảnh')
+        fps?.(tr('Chuyển cảnh'))
         requestAnimationFrame(frame)
         return
       }
@@ -426,13 +434,13 @@ async function boot() {
         el('action').disabled=spreading || Number.isFinite(game.claimAt)
         const caption = sheetCaption(game,t)
         const showTurns=!spreading && !Number.isFinite(game.claimAt) && !game.exhausted
-        const turns=showTurns ? game.remaining+' lượt' : ''
+        const turns=showTurns ? (game.remaining===1?tr('1 lượt'):game.remaining+tr(' lượt')) : ''
         if (el('turns').textContent!==turns) el('turns').textContent=turns
         if (el('hint').textContent!==caption) el('hint').textContent=caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level)
         el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
         if(game.exhausted && t>=game.retryAt) {
-          el('retryScore').textContent='Bạn đã mở '+game.progressCount+'/'+game.total+' ô trong '+game.limit+' lượt.'
+          el('retryScore').textContent=tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong ')+game.limit+tr(' lượt.')
           controls.forEach(id=>{el(id).inert=true})
           sound.play('emptySheet')
           el('outOfMoves').hidden=false
@@ -447,7 +455,7 @@ async function boot() {
         (scene && (game.spreadProgress(t)<1 || game.hasSheetMotion(t))) ||
         (game.mode === 'ready' && game.preview(t))
       render(t, stream, !active)
-      fps?.(active ? 'Chơi' : 'Nghỉ')
+      fps?.(active ? tr('Chơi') : tr('Nghỉ'))
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
       if (status !== lastStatus) {
         lastStatus = status
@@ -459,9 +467,9 @@ async function boot() {
           (game.next === game.seq.length && game.mode === 'play')
         el('action').classList.toggle('review', game.mode === 'play' || game.mode === 'free')
         el('action').textContent =
-          cfg.freePlay ? 'Bơm lại' : game.mode === 'play' ? 'Xem lại' : game.mode === 'won' ? 'Ván mới' : 'Chơi ngay'
+          cfg.freePlay ? tr('Bơm lại') : game.mode === 'play' ? 'Xem lại' : game.mode === 'won' ? tr('Ván mới') : tr('Chơi ngay')
         el('status').textContent = {
-          free: 'Bóp tự do. Còn ' + (game.popAt.length - game.count) + ' bóng phồng.',
+          free: tr('Bóp tự do. Còn ') + (game.popAt.length - game.count) + tr(' bóng phồng.'),
           ready: 'Bóc Bóc!',
           guide: 'Ghi nhớ thứ tự 5 ô',
           play: 'Đã làm vỡ đúng ' + game.next + ' trên 5 ô',
@@ -481,5 +489,7 @@ async function boot() {
 }
 boot().catch((err) => {
   console.error(err)
-  el('loading').textContent = 'Không tải được trò chơi. Hãy tải lại trang.'
+  el('language')?.remove()
+  el('stage').inert = false
+  el('loading').textContent = tr('Không tải được trò chơi. Hãy tải lại trang.')
 })

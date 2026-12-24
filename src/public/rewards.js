@@ -1,3 +1,4 @@
+import { tr } from './language.js'
 import { drawToy } from './toys.js'
 import { clamp } from './game.js'
 import { filmArea, toyNames } from './cascade.js'
@@ -153,24 +154,24 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
 }
 
 export function sheetCaption(game,t){
-  if(game.spreadProgress(t)<1) return 'Màn '+(game.level+1)+' • Đang trải tấm mới…'
-  const score=game.moves+' lượt'
-  const best='Kỷ lục '+(game.best[game.scoreKey]??'–')
-  if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+'  •  Đã mở đủ '+game.total+' ô!'
-  if(game.level===7 && t>=game.arrival) return score+' • Xong màn 8! Trở về màn 1'
-  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]:'Sắp vào màn '+(game.level+2))
-  if(game.exhausted) return game.pending.size ? 'Đang nổ lan…' : 'Hết lượt • Đã mở '+game.progressCount+'/'+game.total+' ô'
+  if(game.spreadProgress(t)<1) return tr('Màn ')+(game.level+1)+tr(' • Đang trải tấm mới…')
+  const score=game.moves===1?tr('1 lượt'):game.moves+tr(' lượt')
+  const best=tr('Kỷ lục ')+(game.best[game.scoreKey]??'–')
+  if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
+  if(game.level===7 && t>=game.arrival) return score+tr(' • Xong màn 8! Trở về màn 1')
+  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?tr(toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
+  if(game.exhausted) return game.pending.size ? tr('Đang nổ lan…') : tr('Hết lượt • Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
   if(game.difficulty){
-    if(!game.moves) return (game.second?'Tìm 2 món • Giữ đường truyền hơi':'Ô xẹp chặn đường truyền hơi')
-    if(t-game.relayAt<850) return 'Nổ cộng hưởng!'
-    if(t-game.bonusAt<950) return 'Trúng rồi! +2 hơi'
-    if(!game.progressCount && t-game.nearAt<1200) return 'Có tiếng gì gần đây…'
+    if(!game.moves) return (game.second?tr('Tìm 2 món • Giữ đường truyền hơi'):tr('Ô xẹp chặn đường truyền hơi'))
+    if(t-game.relayAt<850) return tr('Nổ cộng hưởng!')
+    if(t-game.bonusAt<950) return tr('Trúng rồi! +2 hơi')
+    if(!game.progressCount && t-game.nearAt<1200) return tr('Có tiếng gì gần đây…')
     if(game.second) return game.prizeSlots.map(p=>game.opened(p)+'/9').join('   •   ')
-    return (game.progressCount?'Đã mở '+game.progressCount+'/9 ô':'Bóp quanh một ô để dồn hơi')
+    return (game.progressCount?tr('Đã mở ')+game.progressCount+tr('/9 ô'):tr('Bóp quanh một ô để dồn hơi'))
   }
-  if(!game.moves && !game.level && !game.found.size) return 'Bóp 3 bóng quanh một ô để dồn hơi'
+  if(!game.moves && !game.level && !game.found.size) return tr('Bóp 3 bóng quanh một ô để dồn hơi')
   const opened=game.openedCover
-  if(!opened) return (t-game.nearAt<1300?'Có tiếng gì gần đây…':'Bóp quanh một ô để dồn hơi')
-  if(t-game.bonusAt<1300) return 'Trúng rồi! +2 hơi   •   '+opened+'/9 ô'
-  return best+'   •   Đã mở '+opened+'/9 ô'
+  if(!opened) return (t-game.nearAt<1300?tr('Có tiếng gì gần đây…'):tr('Bóp quanh một ô để dồn hơi'))
+  if(t-game.bonusAt<1300) return tr('Trúng rồi! +2 hơi   •   ')+opened+tr('/9 ô')
+  return best+tr('   •   Đã mở ')+opened+tr('/9 ô')
 }

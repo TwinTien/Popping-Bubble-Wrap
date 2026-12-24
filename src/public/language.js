@@ -1,0 +1,658 @@
+let locale = 'vi'
+const translations = {
+ "Bóc Bóc! • Thùng đồ chơi": ["Pop Pop! • Toy Box", "泡泡乐 • 玩具箱"],
+ "Đêm thành phố": ["City at night", "城市之夜"],
+ "Chạm Sleep để bắt đầu.": ["Tap Sleep to start.", "轻触入睡开始游戏。"],
+ "Kéo dao sang phải để rọc băng keo": ["Slide the cutter right to cut the tape", "向右拖动小刀划开胶带"],
+ "Bỏ qua": ["Skip", "跳过"],
+ "Cài đặt": ["Settings", "设置"],
+ "Tắt tiếng": ["Mute", "静音"],
+ "Bật tiếng": ["Unmute", "开启声音"],
+ "Quay lại": ["Back", "返回"],
+ "Đang tải…": ["Loading…", "加载中…"],
+ "Chọn độ khó": ["Choose difficulty", "选择难度"],
+ "Chọn kiện hàng": ["Choose a parcel", "选择包裹"],
+ "Easy · 12 lượt · 1 món": ["Easy · 12 moves · 1 toy", "简单 · 12 步 · 1 件玩具"],
+ "Normal · 11 lượt · 1 món": ["Normal · 11 moves · 1 toy", "普通 · 11 步 · 1 件玩具"],
+ "Hard · 16 lượt · 2 món": ["Hard · 16 moves · 2 toys", "困难 · 16 步 · 2 件玩具"],
+ "Ô xẹp chặn hơi. Giữ lại bóng nối hai cụm để tạo chuỗi nổ.": ["Flat bubbles block air. Keep a bridge between the groups for chain pops.", "扁泡会阻断气流。保留连接两组的气泡来触发连爆。"],
+ "Đổi kiện sẽ bắt đầu ván mới và giữ đồ chơi đã nhận.": ["Changing parcels restarts the board. You keep your toys.", "切换包裹会重新开始，已收集的玩具会保留。"],
+ "Tạm dừng": ["Paused", "暂停"],
+ "Cách chơi": ["How to play", "玩法说明"],
+ "Chơi ngay": ["Play", "开始"],
+ "Thùng đồ chơi": ["Toy box", "玩具箱"],
+ "Hết lượt!": ["Out of moves!", "步数用完了！"],
+ "Bóp 3 bóng quanh cùng một ô để tạo bóng vàng và mở thêm nhiều ô trong một lượt.": ["Pop three neighbors of one bubble to turn it gold and pop several at once.", "戳破同一气泡旁的三个泡泡，生成金色气泡，一次引爆多个气泡。"],
+ "Chơi lại": ["Retry", "重试"],
+ "Chơi tiếp": ["Keep playing", "继续游戏"],
+ "Tiếp tục": ["Resume", "继续"],
+ "Ván mới": ["New game", "新游戏"],
+ "Bơm lại": ["Refill", "重新充气"],
+ "Đã hiểu": ["Got it", "知道了"],
+ "Chưa mở": ["Locked", "未解锁"],
+ "Đủ bộ rồi!": ["All collected!", "已集齐！"],
+ "Chạm đồ chơi để nghe tiếng": ["Tap a toy to hear it", "轻触玩具听声音"],
+ "Dòng chảy ký ức": ["Memory stream", "记忆之河"],
+ "Kéo dao sang phải để mở hộp": ["Slide right to open", "向右拖动小刀开箱"],
+ "Hộp ký ức tiếp theo": ["Next memory box", "下一个回忆盒"],
+ "Không tải được trò chơi. Hãy tải lại trang.": ["Game failed to load. Reload the page.", "加载失败，请刷新页面。"],
+ "Ngủ": ["Sleep", "入睡"],
+ "Tiếp": ["Next", "下一关"],
+ "Dễ": ["Easy", "简单"],
+ "Thường": ["Normal", "普通"],
+ "Khó": ["Hard", "困难"],
+ "Vịt cao su": ["Rubber duck", "橡皮鸭"],
+ "Điện thoại": ["Toy phone", "玩具电话"],
+ "Kèn bóp": ["Squeeze horn", "气囊喇叭"],
+ "Đàn piano": ["Toy piano", "玩具钢琴"],
+ "Máy ảnh": ["Camera", "照相机"],
+ "Búp bê": ["Doll", "布娃娃"],
+ "Xúc xắc vịt": ["Duck rattle", "小鸭摇铃"],
+ "Quạc quạc! Đến giờ tắm rồi!": ["Quack! Bath time!", "嘎嘎！洗澡啦！"],
+ "A lô, mẹ nghe đây!": ["Hello, it’s Mom!", "喂，妈妈在听！"],
+ "Bóp một cái, cả nhà cùng cười!": ["One honk makes us all laugh!", "捏一下，全家都笑了！"],
+ "Con đàn cho mẹ nghe nhé!": ["Let me play for you, Mom!", "妈妈，我弹给你听！"],
+ "Cả nhà cười nào!": ["Everyone smile!", "大家笑一个！"],
+ "Ôm tớ ngủ nhé!": ["Snuggle up with me!", "抱着我睡吧！"],
+ "Đến lượt con chơi rồi!": ["Your turn to play!", "轮到你玩啦！"],
+ "Màn ": ["Level ", "关卡 "],
+ "1 lượt": ["1 move", "1 步"],
+ " lượt": [" moves", " 步"],
+ "Kỷ lục ": ["Best ", "最佳 "],
+ " • Đang trải tấm mới…": [" • Unrolling…", " • 展开中…"],
+ " • Xong màn 8! Trở về màn 1": [" • Back to level 1", " • 回到第 1 关"],
+ "  •  Đã mở đủ ": [" • Cleared ", " • 已打开 "],
+ " ô!": [" bubbles!", " 个气泡！"],
+ "Sắp vào màn ": ["Next level ", "下一关 "],
+ "Đang nổ lan…": ["Chain reaction…", "连爆中…"],
+ "Hết lượt • Đã mở ": ["No moves • ", "步数用完 • "],
+ " ô": [" bubbles", " 个气泡"],
+ "Tìm 2 món • Giữ đường truyền hơi": ["Find both toys • Keep a bridge", "找两件玩具 • 保持气流畅通"],
+ "Ô xẹp chặn đường truyền hơi": ["Flat bubbles block air", "扁泡阻断气流"],
+ "Nổ cộng hưởng!": ["Chain pop!", "连爆！"],
+ "Trúng rồi! +2 hơi": ["Got it! +2 air", "命中！气量 +2"],
+ "Có tiếng gì gần đây…": ["A sound nearby…", "附近有声音…"],
+ "Đã mở ": ["Found ", "已打开 "],
+ "/9 ô": ["/9", "/9"],
+ "Bóp quanh một ô để dồn hơi": ["Pop neighbors to add air", "戳破周围气泡来充气"],
+ "Bóp 3 bóng quanh một ô để dồn hơi": ["Pop 3 neighbors to add air", "戳破相邻的 3 个泡泡来充气"],
+ "Trúng rồi! +2 hơi   •   ": ["Hit! +2 air • ", "命中！气量 +2 • "],
+ "   •   Đã mở ": [" • Found ", " • 已打开 "],
+ " và ": [" and ", "和"],
+ "Ký ức vừa mở • ": ["Memory • ", "回忆 • "],
+ "Đã mở ký ức ": ["Memory unlocked • ", "已解锁回忆 • "],
+ " bóng. Nhấn giữ để bóp.": [" bubbles. Hold to pop.", " 个气泡。长按戳破。"],
+ " • Kéo dao sang phải để mở hộp": [" • Slide right to open", " • 向右拖动开箱"],
+ "18 ô của hai món": ["18 bubbles across both toys", "两件玩具的 18 个气泡"],
+ "9 ô": ["9 bubbles", "9 个气泡"],
+ "Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.": ["Gold, orange and red bubbles hold 3, 4 and 5 air units. They pop up to 5, 7 and 8 more. Flat bubbles block air and count once you hit the toy area.", "金、橙、红泡可储存 3、4、5 格气，最多连爆 5、7、8 个泡。扁泡会阻断气流，命中玩具区域后才计入其中的扁泡。"],
+ "Bạn đã mở ": ["You opened ", "已打开 "],
+ " ô trong ": [" bubbles in ", " 个气泡，共用 "],
+ " lượt.": [" moves.", " 步。"],
+ "Bóp tự do. Còn ": ["Free play. ", "自由模式。剩余 "],
+ " bóng phồng.": [" bubbles left.", " 个气泡。"],
+ "Chuyển cảnh": ["Transition", "转场"],
+ "Chơi": ["Playing", "游戏中"],
+ "Nghỉ": ["Idle", "待机"],
+ "Tạm dừng để chụp ảnh": ["Pause for screenshot", "暂停截图"]
+}
+export function tr(text, language = locale) {
+  if (language === 'vi') return text
+  return translations[text]?.[language === 'en' ? 0 : 1] ?? text
+}
+
+export function applyLanguage(language) {
+  locale = language
+  document.documentElement.lang = language
+  document.title = tr(document.title)
+  const stage = document.querySelector('#stage')
+  for(const node of [stage,...stage.querySelectorAll('[aria-label]')])
+    node.setAttribute('aria-label',tr(node.getAttribute('aria-label')))
+  const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT)
+  while(walker.nextNode()) {
+    const node = walker.currentNode
+    const label = node.data.trim()
+    if(label) node.data = node.data.replace(label,tr(label))
+  }
+  document.querySelector('#intro canvas').setAttribute('aria-label',tr('Ngủ'))
+  document.querySelector('#sleep').setAttribute('aria-label',tr('Ngủ'))
+  document.querySelector('#nextParcel').firstChild.data = tr('Tiếp')+' '
+  const help = document.querySelectorAll('#freeHelp p')
+  if(language === 'vi') {
+    help[3].textContent = 'Bóp gần quà để nghe gợi ý. Bóp trúng để thấy bóng mờ. Bóng thường do bạn bóp trúng đầu tiên truyền 2 phần hơi. Chạm lại vùng bóng đã xẹp để nghe tiếng đồ chơi.'
+    help[4].textContent = 'Bơm lại để thử lại. Khi bưu thiếp hiện rõ, bấm Tiếp rồi kéo dao sang phải để mở hộp mới.'
+    return
+  }
+  const lines = language === 'en' ? [
+    'Hold a bubble until it pops. Release early to let it spring back.',
+    'Pop three neighbors, even diagonally, to turn a bubble gold. Pop it to burst up to five more.',
+    'Uncover <span id="goalText"></span> in <b id="limitText"></b>. Each manual pop costs one move. Chain pops are free.',
+    'Listen for nearby toys. A hit reveals a shadow. A first hit with a regular bubble sends 2 air units. Tap a flat bubble on the shadow to hear the toy.',
+    'Refill to retry. When the postcard appears, tap Next and slide the cutter right.'
+  ] : [
+    '长按直到气泡破裂。提前松开，气泡就会回弹。',
+    '戳破相邻的三个气泡（包括斜角），让中间的气泡变成金色。戳破金色气泡最多可再引爆五个。',
+    '目标为 <span id="goalText"></span>，限 <b id="limitText"></b>。手动戳破消耗一步，连爆免费。',
+    '靠近玩具时会听到提示音，命中后会看到剪影。首次手动用普通气泡命中可传递两格气。轻触剪影上已破的气泡可以听到玩具声。',
+    '点重新充气再试一次。明信片出现后，点下一关，向右拖动小刀开箱。'
+  ]
+  help.forEach((node,i)=>{node.innerHTML=lines[i]})
+}
+
+// Real wrap staggers its rows, so each pocket nests between two in the next row.
+// A large dome replaces one pocket and its six neighbors. Positions are pixels from the center.
+export function languageGrid(width, height) {
+  const wide = width > height
+  const size = Math.min(110, wide ? width/10.6 : width/6, wide ? height/5 : height/10)
+  const line = size*Math.sqrt(3)/2
+  const radius = size*.4, large = size*1.1
+  const choices = [-4,0,4].map(step => ({x:wide ? step*size : 0, y:wide ? 0 : step*line}))
+  const cells = []
+  const rows = Math.ceil((height/2+radius)/line), cols = Math.ceil((width/2+radius)/size)
+  for(let row=-rows;row<=rows;row++) for(let col=-cols-1;col<=cols;col++) {
+    const x = (col+(row&1 ? .5 : 0))*size, y = row*line
+    if (Math.abs(x) >= width/2+radius || Math.abs(y) >= height/2+radius) continue
+    if (choices.some(c => Math.hypot(x-c.x,y-c.y) < size*1.1)) continue
+    cells.push({x,y,col,row})
+  }
+  return {size,radius,large,choices,cells}
+}
+
+// Clear bubbles give way quickly, resist, then strain until the film tears.
+export function squeezeDepth(u) {
+  if (u <= 0) return 0
+  if (u >= 1) return 1
+  return u < .35 ? .62*(1-(1-u/.35)**2) : .62+.38*((u-.35)/.65)**1.6
+}
+
+// Air escapes away from the finger. A centered touch falls back to the lit lower right.
+export function bulgeDirection(px, py) {
+  const x = (50-px)/20+.2, y = (50-py)/20+.23, length = Math.hypot(x,y) || 1
+  return [x/length,y/length]
+}
+
+// One damped spring step for a pocket tugged or kicked by its neighbor.
+export function springStep(body, tx, ty, dt, {stiffness,damping}) {
+  body.vx += ((tx-body.x)*stiffness-body.vx*damping)*dt
+  body.vy += ((ty-body.y)*stiffness-body.vy*damping)*dt
+  body.x += body.vx*dt
+  body.y += body.vy*dt
+  return Math.abs(body.x-tx)+Math.abs(body.y-ty) > .05 || Math.abs(body.vx)+Math.abs(body.vy) > 2
+}
+
+const filmClamp = v => Math.max(0,Math.min(1,v))
+const filmStep = (a,b,v) => { const k = filmClamp((v-a)/(b-a)); return k*k*(3-2*k) }
+function filmNoise(seed) {
+  const grid = (x,y) => {
+    let n = Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1442695041)|0
+    n = Math.imul(n^n>>>13,1274126177)
+    return ((n^n>>>16)>>>0)/4294967296
+  }
+  return (x,y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x-ix, fy = y-iy
+    const u = fx*fx*(3-2*fx), v = fy*fy*(3-2*fy)
+    const top = grid(ix,iy)*(1-u)+grid(ix+1,iy)*u, low = grid(ix,iy+1)*(1-u)+grid(ix+1,iy+1)*u
+    return top*(1-v)+low*v
+  }
+}
+
+// Burst domes come from a film simulation. Rebuild them with: node tools/bake-film.mjs
+export const huskCount = 7
+export const huskImages = [
+  ...Array.from({length:huskCount},(_,i) => 'film/husk'+i+'.png'),
+  ...['vi','en','zh-Hans'].map(lang => 'film/husk-'+lang+'.png'),
+]
+
+// Escaping air: torn, soft streaks that thin out from the middle. No outline anywhere.
+export function airPixels(size, seed, tint = [255,255,255]) {
+  const noise = filmNoise(seed), data = new Uint8ClampedArray(size*size*4)
+  for(let j=0;j<size;j++) for(let i=0;i<size;i++) {
+    const x = (i+.5)/size*2-1, y = (j+.5)/size*2-1, r = Math.hypot(x,y) || .001
+    if (r >= 1) continue
+    const ux = x/r, uy = y/r, twist = .5*(noise(x*2.5+11,y*2.5)-.5)
+    const jets = noise((ux+uy*twist)*4.4+30,(uy-ux*twist)*4.4+r*.9)
+    const cloud = .6*noise(x*3.4+5,y*3.4+17)+.28*noise(x*7.2,y*7.2+3)+.12*noise(x*15,y*15)
+    // Each jet reaches its own distance, which keeps the front ragged.
+    const reach = .62+.36*jets
+    const body = filmStep(.02,.3,r)*(1-filmStep(reach*.4,reach,r))
+    const k = (j*size+i)*4
+    data[k] = tint[0]; data[k+1] = tint[1]; data[k+2] = tint[2]
+    data[k+3] = 255*filmClamp(body*filmStep(.24,.72,cloud*.65+jets*.35)*1.15)
+  }
+  return data
+}
+
+export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'assets/'+name) {
+  const root = document.querySelector('#language')
+  const wrap = root.querySelector('.bubbleField')
+  const stage = document.querySelector('#stage')
+  const keys = [...wrap.querySelectorAll('button')]
+  const abort = new AbortController()
+  const on = (node, event, fn) => node.addEventListener(event, fn, {signal:abort.signal})
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const {holdMs,tapMs,waveMs,clear} = cfg.language
+  root.style.setProperty('--wave',waveMs+'ms')
+  stage.inert = true
+  // Bake the burst textures once. Afterwards the GPU only moves and fades them.
+  const textures = []
+  async function useTexture(name, url) {
+    const image = new Image()
+    image.src = url
+    // Decode before the first pop needs it.
+    await image.decode().catch(()=>{})
+    root.style.setProperty(name,'url("'+url+'")')
+  }
+  // The offline build hands out data URLs. Short blob URLs keep style updates cheap.
+  function loadHusk(name, file) {
+    const url = asset(file)
+    if (!url.startsWith('data:')) return useTexture(name,new URL(url,document.baseURI).href)
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),c => c.charCodeAt(0))
+    const link = URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+    textures.push(link)
+    return useTexture(name,link)
+  }
+  function bake(name, size, pixels) {
+    const sheet = document.createElement('canvas')
+    sheet.width = sheet.height = size
+    sheet.getContext('2d').putImageData(new ImageData(pixels,size,size),0,0)
+    sheet.toBlob(blob => {
+      if (!blob) return
+      const url = URL.createObjectURL(blob)
+      textures.push(url)
+      useTexture(name,url)
+    })
+  }
+  for(let i=0;i<huskCount;i++) loadHusk('--husk'+i,huskImages[i])
+  for(let i=0;i<2;i++) bake('--air'+i,144,airPixels(144,3+i*5))
+  keys.forEach((key,i) => {
+    const {light} = cfg.language.film[key.lang]
+    loadHusk('--husk-'+key.lang,huskImages[huskCount+i])
+    for(let k=0;k<2;k++) bake('--air'+k+'-'+key.lang,144,airPixels(144,3+k*5,light))
+    key.style.setProperty('--husk','var(--husk-'+key.lang+')')
+  })
+  const bg = root.querySelector('canvas').getContext('2d', {alpha:false})
+  const started = performance.now()
+  // Diffuse the stream by shrinking it in steps. A full-screen CSS blur of a live canvas
+  // costs phones a blur pass on every frame.
+  const soft = [90,45,30,60].map(width => {
+    const sheet = document.createElement('canvas')
+    sheet.width = width
+    sheet.height = Math.round(width*16/9)
+    const ctx = sheet.getContext('2d',{alpha:false})
+    ctx.imageSmoothingQuality = 'high'
+    return ctx
+  })
+  bg.imageSmoothingQuality = 'high'
+  function paintStream(seconds) {
+    const {width,height} = bg.canvas
+    bg.save()
+    bg.scale(width/720,height/1280)
+    drawStream(bg, seconds)
+    bg.restore()
+    let from = bg.canvas
+    for(const ctx of soft) {
+      ctx.drawImage(from,0,0,ctx.canvas.width,ctx.canvas.height)
+      from = ctx.canvas
+    }
+    bg.drawImage(from,0,0,width,height)
+    bg.save()
+    bg.globalCompositeOperation = 'saturation'
+    bg.fillStyle = '#80808026'
+    bg.fillRect(0,0,width,height)
+    bg.restore()
+  }
+  let animation, painted = -Infinity
+  function animate(now) {
+    fps?.('Language')
+    // The slow mist needs half the frames. Leave the rest to the fingers.
+    if (now-painted > 30) {
+      painted = now
+      paintStream((now-started)/1000)
+    }
+    if (!reduced) animation = requestAnimationFrame(animate)
+  }
+  if (drawStream) animate(started)
+  else bg.canvas.hidden = true
+  root.hidden = false
+  let active, chosen = false, grid
+  // Pocket centers, squeezes in progress, and pockets moving on their springs.
+  let spots = new Map(), squeezeFrame = 0, squeezeTime = 0, crinkled = 0, popped = 0
+  const squeezes = new Map(), bodies = new Map()
+  const effects = document.createElement('div')
+  effects.className = 'bubbleFx'
+  effects.setAttribute('aria-hidden','true')
+  wrap.after(effects)
+  function fill() {
+    squeezes.clear()
+    bodies.clear()
+    spots = new Map()
+    grid = languageGrid(innerWidth, innerHeight)
+    wrap.style.setProperty('--cell',grid.size+'px')
+    function place(node,x,y,r,seed) {
+      node.style.left = 'calc(50% + '+(x-r)+'px)'
+      node.style.top = 'calc(50% + '+(y-r)+'px)'
+      node.classList.add('dome')
+      node.style.removeProperty('transform')
+      spots.set(node,{x,y,r,seed})
+    }
+    grid.choices.forEach(({x,y},i)=>place(keys[i],x,y,grid.large,.15+.3*i))
+    for(const {x,y,col,row} of grid.cells) {
+      const cell = document.createElement('i')
+      cell.setAttribute('aria-hidden','true')
+      const mix = Math.abs(Math.sin(col*12.99+row*78.23)*437.5)%1
+      cell.style.setProperty('--husk','var(--husk'+Math.floor(mix*huskCount)+')')
+      place(cell,x,y,grid.radius,mix)
+    }
+    wrap.replaceChildren(...spots.keys())
+  }
+  function wake() {
+    if (sound.ctx?.state !== 'running') sound.ctx?.resume().catch(()=>{})
+  }
+  const strokes = new Map()
+  function buzz(ms) {
+    if (!(navigator.maxTouchPoints > 0) || !navigator.vibrate) return
+    try { navigator.vibrate(ms) } catch { /* Optional device feedback. */ }
+  }
+  // The nearest dome edge wins, which also catches touches in the gaps.
+  function pick(x,y) {
+    let best, nearest = Infinity
+    for(const [cell,spot] of spots) {
+      const gap = Math.hypot(x-innerWidth/2-spot.x,y-innerHeight/2-spot.y)-spot.r
+      if (gap < nearest) { nearest = gap; best = cell }
+    }
+    return best
+  }
+  // The film joins every pocket, so each squeeze reaches the pockets around it.
+  function around(cell, visit, reach = 2.1) {
+    const c = spots.get(cell)
+    for(const [other,o] of spots) {
+      if (other===cell) continue
+      const dx = o.x-c.x, dy = o.y-c.y, px = Math.hypot(dx,dy), d = px/grid.size
+      if (d > reach) continue
+      const loose = other.tagName==='BUTTON' ? .45 : other.classList.contains('flat') ? .6 : 1
+      visit(other, dx/px, dy/px, loose/(d*d))
+    }
+  }
+  function bodyOf(cell) {
+    let body = bodies.get(cell)
+    if (!body) bodies.set(cell, body = {x:0,y:0,vx:0,vy:0,tx:0,ty:0,p:0})
+    return body
+  }
+  function pop(cell, squeeze) {
+    squeezes.delete(cell)
+    cell.classList.remove('pinch')
+    cell.classList.add('flat')
+    // A longer squeeze stores more air, so it bursts harder.
+    const force = Math.min(1, (performance.now()-squeeze.start)/clear.holdMs)
+    if (squeeze.voiced) sound.play('snap',cell)
+    sound.play('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/innerWidth)))
+    buzz(cfg.haptics.popMs)
+    if (reduced) return
+    around(cell,(other,dx,dy,near)=>{
+      const body = bodyOf(other), speed = clear.kick*grid.size*near*(.75+.45*force)
+      body.vx += dx*speed
+      body.vy += dy*speed
+    })
+    burstFx(cell, squeeze.seed, force, !squeeze.voiced)
+  }
+  function burstFx(cell, seed, force, light) {
+    const c = spots.get(cell), large = cell.tagName==='BUTTON'
+    const width = large ? c.r*2 : grid.size
+    const blast = document.createElement('b')
+    blast.style.cssText += 'left:'+(innerWidth/2+c.x)+'px;top:'+
+      (innerHeight/2+c.y)+'px;width:'+width+'px;font-size:'+width+'px;--turn:'+
+      Math.round(seed*360)+'deg;--reach:'+(2.1+.6*force).toFixed(2)
+    if (large) for(const k of [0,1]) blast.style.setProperty('--air'+k,'var(--air'+k+'-'+cell.lang+')')
+    // Swipes stack many bursts, so each one gets a layer less.
+    if (!light) blast.append(document.createElement('i'))
+    effects.append(blast)
+    setTimeout(()=>blast.remove(),680)
+  }
+  function runSqueezes(now) {
+    squeezeFrame = 0
+    if (chosen) return
+    const dt = Math.min(.032, Math.max(.001,(now-squeezeTime)/1000))
+    squeezeTime = now
+    for(const body of bodies.values()) body.tx = body.ty = body.p = 0
+    for(const [cell,squeeze] of [...squeezes]) {
+      const time = performance.now()
+      let depth = squeezeDepth((time-squeeze.start)/clear.holdMs)
+      if (squeeze.released) {
+        const left = Math.max(clear.minMs, clear.tapMs-(squeeze.released-squeeze.start))
+        depth = Math.max(depth, squeeze.depth+(1-squeeze.depth)*(time-squeeze.released)/left)
+      }
+      // A fast swipe rattles off one pop after another instead of a single merged bang.
+      if (depth >= 1 && (squeeze.voiced || time-popped >= clear.rattleMs)) {
+        popped = time
+        pop(cell,squeeze)
+        continue
+      }
+      depth = Math.min(1,depth)
+      cell.style.setProperty('--p',depth.toFixed(3))
+      // Overfilled film trembles just before it gives way.
+      const shake = Math.max(0,depth-.72)*.055*grid.size
+      const body = bodyOf(cell)
+      body.p = depth
+      body.x = Math.sin(time*.19)*shake
+      body.y = Math.cos(time*.23)*shake
+      if (squeeze.voiced) sound.play('stretch',cell,depth)
+      around(cell,(other,dx,dy,near)=>{
+        const pulled = bodyOf(other)
+        pulled.tx -= dx*depth*near*clear.pull*grid.size
+        pulled.ty -= dy*depth*near*clear.pull*grid.size
+      })
+    }
+    if (active) {
+      // A large dome holds four pockets of air, so it drags a wider patch of film.
+      const {button,pressure} = active, shake = Math.max(0,pressure-.72)*.075*grid.size
+      const body = bodyOf(button)
+      body.p = pressure
+      body.x = Math.sin(now*.17)*shake
+      body.y = Math.cos(now*.21)*shake
+      around(button,(other,dx,dy,near)=>{
+        const pulled = bodyOf(other)
+        pulled.tx -= dx*pressure*near*3*clear.pull*grid.size
+        pulled.ty -= dy*pressure*near*3*clear.pull*grid.size
+      },3.2)
+    }
+    for(const [cell,body] of bodies) {
+      let moving = true
+      if (!squeezes.has(cell) && active?.button!==cell) {
+        // Two short steps keep the spring stable after a dropped frame.
+        springStep(body,body.tx,body.ty,dt/2,clear)
+        moving = springStep(body,body.tx,body.ty,dt/2,clear) || body.tx || body.ty
+      }
+      // Transforms only: every pocket is its own layer, so nothing repaints while it moves.
+      const swell = cell.tagName==='BUTTON' ? clear.swellLarge : clear.swell
+      if (moving) cell.style.transform = 'translate3d('+body.x.toFixed(2)+'px,'+body.y.toFixed(2)+'px,0) scale('+
+        (1+swell[0]*body.p).toFixed(4)+','+(1+swell[1]*body.p).toFixed(4)+')'
+      else { cell.style.removeProperty('transform'); bodies.delete(cell) }
+    }
+    if (squeezes.size || bodies.size || active) squeezeFrame = requestAnimationFrame(runSqueezes)
+  }
+  function wakeFilm() {
+    if (squeezeFrame || reduced) return
+    squeezeTime = performance.now()
+    squeezeFrame = requestAnimationFrame(runSqueezes)
+  }
+  // The dent starts under the fingertip and keeps clear of the welded rim.
+  function placeDent(cell, x, y) {
+    const c = spots.get(cell)
+    const spot = off => Math.round(50+100*Math.max(-.2,Math.min(.2,off/(c.r*2))))
+    const px = spot(x-innerWidth/2-c.x), py = spot(y-innerHeight/2-c.y)
+    cell.style.setProperty('--px',px+'%')
+    cell.style.setProperty('--py',py+'%')
+    const [ux,uy] = bulgeDirection(px,py)
+    cell.style.setProperty('--ux',ux.toFixed(3))
+    cell.style.setProperty('--uy',uy.toFixed(3))
+  }
+  function crinkle(cell) {
+    const now = performance.now()
+    if (now-crinkled < 70) return
+    crinkled = now
+    sound.play('crumple')
+    buzz(cfg.haptics.crumpleMs)
+    if (!reduced) cell.animate([{transform:'scale(1)'},{transform:'scale(.86,.9)',offset:.3},
+      {transform:'scale(1.03)',offset:.7},{transform:'scale(1)'}],{duration:190,easing:'ease-out'})
+  }
+  function pinch(cell, x, y, swipe) {
+    if (chosen || cell?.tagName !== 'I' || squeezes.has(cell)) return
+    if (cell.classList.contains('flat')) return crinkle(cell)
+    const squeeze = {start:performance.now(),released:0,depth:0,voiced:!swipe,seed:spots.get(cell).seed}
+    if (reduced) { pop(cell,squeeze); return }
+    placeDent(cell,x,y)
+    cell.style.setProperty('--p',0)
+    cell.classList.add('pinch')
+    if (squeeze.voiced) sound.play('press',cell)
+    buzz(cfg.haptics.touchMs)
+    squeezes.set(cell,squeeze)
+    wakeFilm()
+    return () => {
+      if (squeeze.released) return
+      squeeze.released = performance.now()
+      squeeze.depth = squeezeDepth((squeeze.released-squeeze.start)/clear.holdMs)
+    }
+  }
+  function cancel() {
+    if (!active || active.released) return
+    cancelAnimationFrame(active.frame)
+    active.button.style.removeProperty('--depth')
+    active.button.classList.remove('pressing')
+    sound.play('release',-1,Math.max(.2,active.pressure))
+    // Trapped air pushes the dome back up when the finger slides away.
+    if (!reduced) active.button.animate([{transform:'scale('+(1+clear.swellLarge[0]*active.pressure)+')'},{transform:'scale(.95)',offset:.35},
+      {transform:'scale(1.03)',offset:.68},{transform:'scale(1)'}],{duration:260,easing:'ease-out'})
+    active = null
+  }
+  function ripple(button) {
+    const center = spots.get(button)
+    for(const [cell,spot] of spots) {
+      if(cell===button || cell.classList.contains('flat')) continue
+      const dx = (spot.x-center.x)/grid.size
+      const dy = (spot.y-center.y)/grid.size
+      const d = Math.hypot(dx,dy)
+      if(d>4.5) continue
+      const shift = grid.size*.22/d
+      cell.style.setProperty('--dx',dx/d*shift+'px')
+      cell.style.setProperty('--dy',dy/d*shift+'px')
+      cell.style.animationDelay = ((d-1.3)*waveMs*.13)+'ms'
+      cell.classList.add('wave')
+    }
+  }
+  fill()
+  on(window,'resize',()=>{ cancel(); if(!active) fill() })
+  on(window,'blur',cancel)
+  on(document,'visibilitychange',cancel)
+  on(root,'contextmenu',e=>e.preventDefault())
+  on(wrap,'pointerdown',e=>{
+    if(e.button!==0 || e.target.closest('button')) return
+    wake()
+    wrap.setPointerCapture(e.pointerId)
+    const cell = pick(e.clientX,e.clientY)
+    strokes.set(e.pointerId,{x:e.clientX,y:e.clientY,cell,release:pinch(cell,e.clientX,e.clientY)})
+  })
+  function trace(e) {
+    const stroke = strokes.get(e.pointerId)
+    if (!stroke || chosen) return
+    const dx=e.clientX-stroke.x, dy=e.clientY-stroke.y
+    // Sample across gaps between pointer events during fast swipes.
+    const steps=Math.ceil(Math.hypot(dx,dy)/(grid.size*.35))
+    for(let i=1;i<=steps;i++) {
+      const x=stroke.x+dx*i/steps, y=stroke.y+dy*i/steps
+      const cell=pick(x,y)
+      if (stroke.cell===cell) continue
+      stroke.release?.()
+      stroke.cell=cell
+      stroke.release=pinch(cell,x,y,true)
+    }
+    stroke.x=e.clientX
+    stroke.y=e.clientY
+  }
+  on(wrap,'pointermove',trace)
+  on(wrap,'pointerup',trace)
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+    on(wrap,event,e=>{
+      strokes.get(e.pointerId)?.release?.()
+      strokes.delete(e.pointerId)
+    })
+  return new Promise(resolve=>{
+    function burst(button) {
+      const force = Math.min(1,(performance.now()-active.start)/holdMs)
+      chosen = true
+      abort.abort()
+      cancelAnimationFrame(squeezeFrame)
+      for(const [cell,squeeze] of squeezes) if(squeeze.voiced) sound.play('snap',cell)
+      for(const cell of bodies.keys()) cell.style.removeProperty('transform')
+      sound.play('snap',-1)
+      sound.play('squeezePop',0,false,2)
+      sound.play('wrapPop',.3,force,0,'large')
+      buzz(cfg.haptics.clearMs)
+      button.classList.remove('pressing')
+      button.classList.add('flat')
+      if(!reduced) {
+        burstFx(button,spots.get(button).seed,force)
+        ripple(button)
+      }
+      root.classList.add('leaving')
+      setTimeout(()=>{
+        cancelAnimationFrame(animation)
+        root.remove()
+        textures.forEach(url => URL.revokeObjectURL(url))
+        stage.inert = false
+        resolve(button.lang)
+      },reduced ? 100 : waveMs)
+    }
+    function begin(button,id,x,y) {
+      if(active || chosen) return
+      wake()
+      sound.play('press',-1)
+      button.classList.add('pressing')
+      buzz(cfg.haptics.touchMs)
+      if (x===undefined) for(const name of ['--px','--py','--ux','--uy']) button.style.removeProperty(name)
+      else placeDent(button,x,y)
+      active = {button,id,start:performance.now(),depth:0,pressure:0}
+      wakeFilm()
+      function press(now) {
+        const held = squeezeDepth((now-active.start)/holdMs)
+        const fast = active.released ? active.depth+(1-active.depth)*(now-active.released)/tapMs : 0
+        const depth = Math.min(1,Math.max(held,fast))
+        active.pressure = depth
+        button.style.setProperty('--depth',depth.toFixed(3))
+        sound.play('stretch',-1,depth)
+        if(depth>=1) burst(button)
+        else active.frame=requestAnimationFrame(press)
+      }
+      active.frame=requestAnimationFrame(press)
+    }
+    function release(id) {
+      if(active?.id!==id || active.released) return
+      active.released = performance.now()
+      active.depth = squeezeDepth((active.released-active.start)/holdMs)
+    }
+    for(const button of keys) {
+      on(button,'pointerdown',e=>{
+        if(e.button!==0 || active) return
+        button.setPointerCapture(e.pointerId)
+        begin(button,e.pointerId,e.clientX,e.clientY)
+      })
+      on(button,'pointermove',e=>{
+        if(active?.id!==e.pointerId) return
+        const r=button.getBoundingClientRect()
+        if(Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>r.width/2) cancel()
+      })
+      on(button,'pointerup',e=>release(e.pointerId))
+      for(const event of ['pointercancel','lostpointercapture'])
+        on(button,event,e=>{if(active?.id===e.pointerId) cancel()})
+      on(button,'keydown',e=>{
+        if(e.key!==' ' && e.key!=='Enter') return
+        e.preventDefault()
+        if(!e.repeat) begin(button,e.key)
+      })
+      on(button,'keyup',e=>release(e.key))
+      on(button,'blur',()=>{if(active?.button===button) cancel()})
+      on(button,'click',e=>{
+        if(e.detail===0 && !active){begin(button,'assist');release('assist')}
+      })
+    }
+  })
+}

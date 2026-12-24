@@ -1,3 +1,4 @@
+import { tr } from './language.js'
 import { parcelScale } from './cascade.js'
 
 // The desk is an idle loop. Use the pausable scene clock, never the board state.
@@ -1676,7 +1677,7 @@ export function createIntroArt(master, board, images, cfg) {
     if (t < overheadAt) return
     cutScene(cut)
     alpha(go(overheadAt, cutAt) * (1 - go(openAt, openAt + 0.19)), () =>
-      hint('Kéo dao sang phải để mở hộp'))
+      hint(tr('Kéo dao sang phải để mở hộp')))
   }
 
   function overlay() {
@@ -1701,6 +1702,11 @@ export function createIntroArt(master, board, images, cfg) {
       p.roundRect(200, 1455, 539, 164, 81)
       g.clip(p)
       pic(menu, 0, 0, 941, 1672)
+      if (tr('Ngủ') !== 'Sleep') {
+        rect(218,1468,502,123,lin(0,1468,0,1591,'#ffdb76','#ffc13d','#f9aa22'),null,0,62)
+        paint('M371 1487A46 46 0 1 0 409 1550A40 40 0 0 1 371 1487Z','#562c15')
+        caption(tr('Ngủ'), 515, 1530, 84, '#562c15')
+      }
       const shine = (idle + 1.85) % 8.1
       if (shine < 1.75) {
         let u = 80 + shine * 488
@@ -1979,8 +1985,21 @@ export function createIntroArt(master, board, images, cfg) {
   const resize = new ResizeObserver(resizeScenery)
   resize.observe(stage)
   resize.observe(document.body)
-  // Transfer the same animation clock to the game canvas.
-  // The game clock already excludes Space, pause menus and background time.
+  // The language sheet and live board share the same mist, lanes and light pulses.
+  function drawStream(ctx, seconds, glow = 0, redraw = true) {
+    const output = g
+    t = cfg.durationMs / 1000
+    idle = seconds
+    if (!redraw) return
+    g = ctx
+    pic(memoryBackdrop, 0, 0, 720, 1280)
+    streamLight(overhead)
+    alpha(glow * .76, () => {
+      g.globalCompositeOperation = 'lighter'
+      pic(lightLayer, 0, 0, 720, 1280)
+    })
+    g = output
+  }
   function continueStream(start) {
     night.remove()
     releaseRoom()
@@ -2015,20 +2034,8 @@ export function createIntroArt(master, board, images, cfg) {
       })
     }
     function background(ms, glow = 0) {
-      t = cfg.durationMs / 1000
-      idle = start + ms / 1000
-      if (!reduced.matches || lastGlow !== glow) {
-        const output = g
-        g = bg
-        pic(memoryBackdrop, 0, 0, 720, 1280)
-        streamLight(overhead)
-        alpha(glow * .76, () => {
-          g.globalCompositeOperation = 'lighter'
-          pic(lightLayer, 0, 0, 720, 1280)
-        })
-        g = output
-        lastGlow = glow
-      }
+      drawStream(bg, start + ms / 1000, glow, !reduced.matches || lastGlow !== glow)
+      lastGlow = glow
     }
     return {
       background,
@@ -2219,5 +2226,5 @@ export function createIntroArt(master, board, images, cfg) {
     })
   }
 
-  return { frame, continueStream }
+  return { frame, drawStream, continueStream }
 }

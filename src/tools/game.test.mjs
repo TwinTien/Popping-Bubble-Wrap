@@ -1,3 +1,6 @@
+import { tr, languageGrid, squeezeDepth, springStep, bulgeDirection, huskImages, huskCount, airPixels } from '../public/language.js'
+import { toyNames } from '../public/cascade.js'
+import { toyLines } from '../public/toys.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -8,6 +11,86 @@ import { createHaptics, duckCue, Sound } from '../public/audio.js'
 import { sheetMotion, magnifierPose } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
 const cfg = { ...tuning, freePlay: false }
+
+test('the language sheet staggers its rows and seats three large domes without overlap', () => {
+  for (const [w,h] of [[320,568],[390,844],[844,390],[600,600],[1200,900],[1920,1080]]) {
+    const {size,radius,large,choices,cells} = languageGrid(w,h)
+    for (const {x,y} of choices)
+      assert.ok(Math.abs(x)+large <= w/2 && Math.abs(y)+large <= h/2)
+    const domes = [...choices.map(c=>({...c,r:large})),...cells.map(c=>({...c,r:radius}))]
+    domes.forEach((a,i)=>domes.slice(i+1).forEach(b=>
+      assert.ok(Math.hypot(a.x-b.x,a.y-b.y)-a.r-b.r > size*.15)))
+    for (const c of cells) {
+      const phase = Math.abs(c.x/size)%1
+      assert.ok(Math.abs(phase-(c.row&1 ? .5 : 0)) < 1e-6 || Math.abs(phase-1) < 1e-6)
+    }
+    // No bare patches: every point is close to some dome.
+    for (let x=-w/2;x<=w/2;x+=w/17) for (let y=-h/2;y<=h/2;y+=h/17)
+      assert.ok(domes.some(d=>Math.hypot(x-d.x,y-d.y)-d.r < size*.62))
+  }
+})
+
+test('clear bubbles give, resist, then tear, and kicked neighbors settle', () => {
+  let last = 0
+  for (let i=1;i<=100;i++) {
+    const depth = squeezeDepth(i/100)
+    assert.ok(depth >= last && depth <= 1)
+    last = depth
+  }
+  assert.equal(last, 1)
+  assert.ok(squeezeDepth(.2)-squeezeDepth(0) > 3*(squeezeDepth(.6)-squeezeDepth(.4)))
+  for (const dt of [1/240,1/120,.016]) {
+    const body = {x:0,y:0,vx:300,vy:-300}
+    let peak = 0, steps = 0
+    while (springStep(body,0,0,dt,tuning.language.clear)) {
+      peak = Math.max(peak,body.x)
+      assert.ok(++steps*dt < 1.2, 'spring settles')
+    }
+    assert.ok(peak > 3 && peak < 15)
+  }
+})
+
+test('escaping air fades before its edge and every burst dome has its picture', () => {
+  const size = 96, ring = (data,r) => {
+    let sum = 0
+    for (let a=0;a<360;a++) {
+      const x = Math.floor(size/2*(1+r*Math.cos(a/57.3))), y = Math.floor(size/2*(1+r*Math.sin(a/57.3)))
+      sum += data[(Math.min(size-1,y)*size+Math.min(size-1,x))*4+3]
+    }
+    return sum/360
+  }
+  for (const seed of [3,8]) {
+    const air = airPixels(size,seed)
+    assert.ok(ring(air,.99) < 3)
+    assert.ok(ring(air,.3) > ring(air,.6) && ring(air,.6) > ring(air,.85))
+  }
+  assert.equal(huskImages.length, huskCount+3)
+  for (const name of huskImages) {
+    const png = readFileSync(new URL('../public/assets/'+name, import.meta.url))
+    assert.equal(png.toString('latin1',1,4), 'PNG')
+    assert.equal(png.readUInt32BE(16), png.readUInt32BE(20))
+  }
+})
+
+test('a dome bulges on the side opposite the finger', () => {
+  for (const [px,py] of [[30,50],[70,50],[50,30],[50,70],[66,64],[34,38]]) {
+    const [x,y] = bulgeDirection(px,py)
+    assert.ok(x*(50-px)+y*(50-py) > 0)
+    assert.ok(Math.abs(Math.hypot(x,y)-1) < 1e-9)
+  }
+  const [x,y] = bulgeDirection(50,50)
+  assert.ok(x > 0 && y > 0)
+})
+
+test('the picker locales cover the desk, collection, toy replies and move counter', () => {
+  for (const source of ['Ngủ', 'Tiếp', 'Thùng đồ chơi', 'Bơm lại', ...toyNames, ...toyLines]) {
+    assert.equal(tr(source, 'vi'), source)
+    assert.notEqual(tr(source, 'en'), source)
+    assert.match(tr(source, 'zh-Hans'), /[\u4e00-\u9fff]/u)
+  }
+  assert.equal(tr('1 lượt','en'), '1 move')
+  assert.equal(tr(' lượt','zh-Hans'), ' 步')
+})
 
 test('music loops once through the master gain without restarting on mute or resume', () => {
   const sound = new Sound(tuning)
