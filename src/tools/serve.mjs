@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { introImages, introFoley } from '../public/intro.js'
+import { introImages, deskImages, introFoley } from '../public/intro.js'
 import { huskImages } from '../public/language.js'
 import { backgroundMusic, duckSound, rattleSound, popSound } from '../public/audio.js'
 const lan = process.argv.includes('--lan')
@@ -32,7 +32,7 @@ const allow = new Set([
   'language.js',
   'intro-art.js',
   'intro.js',
-  ...introImages.map(name => 'assets/' + name),
+  ...[...introImages, ...deskImages].map(name => 'assets/' + name),
   ...huskImages.map(name => 'assets/' + name),
   ...(dream.family ?? []).map(name => 'assets/' + name),
   'assets/' + introFoley,

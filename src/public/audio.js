@@ -296,6 +296,14 @@ export class Sound {
         this.sample(this.buffers[0], .52, .58)
         this.sample(this.buffers[5], .26, .82)
         break
+      case 'sheetFall':
+        // Loose film: a tug, a long rustling slide and a soft landing.
+        this.sample(this.buffers[5], .5, .72)
+        this.sample(this.film, .2, .62, .1, .12)
+        this.sample(this.buffers[5], .42, .9, 0, .2)
+        this.sample(this.buffers[5], .36, .66, 0, .42)
+        this.sample(this.buffers[5], .24, .5, 0, .68)
+        break
       case 'emptySheet':
         this.sample(this.buffers[5], .38, .58)
         this.sample(this.buffers[0], .28, .52, 0, .15)

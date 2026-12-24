@@ -165,6 +165,101 @@ export function squeezeDepth(u) {
   return u < .35 ? .62*(1-(1-u/.35)**2) : .62+.38*((u-.35)/.65)**1.6
 }
 
+// A hanging sheet of film as a small cloth. The top edge unzips from one side, then it all falls.
+// Units are pixels from the center of the screen, z points at the viewer.
+export class FallingSheet {
+  constructor(width, height, from, cfg) {
+    this.cfg = cfg
+    this.from = from
+    this.time = 0
+    this.width = width*1.05
+    this.height = height*1.04
+    this.nx = 8
+    this.ny = Math.max(5,Math.min(18,Math.round(this.nx*height/width)))
+    this.gravity = cfg.gravity*height
+    const {nx,ny} = this, count = (nx+1)*(ny+1)
+    this.now = new Float64Array(count*3)
+    this.held = new Uint8Array(count)
+    this.links = []
+    for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++) {
+      const k = this.at(i,j)
+      this.now[k*3] = (i/nx-.5)*this.width
+      this.now[k*3+1] = (j/ny-.5)*this.height
+      this.held[k] = j === 0 ? 1 : 0
+      for(const [di,dj,stiff] of [[1,0,1],[0,1,1],[1,1,.35],[-1,1,.35],[2,0,.06],[0,2,.06]]) {
+        const a = i+di, b = j+dj
+        if (a < 0 || a > nx || b > ny) continue
+        const length = Math.hypot(di*this.width/nx,dj*this.height/ny)
+        this.links.push([k,this.at(a,b),length,stiff])
+      }
+    }
+    this.before = this.now.slice()
+  }
+  at(i, j) { return j*(this.nx+1)+i }
+  // The burst shoves the film around it toward the viewer.
+  kick(x, y, force) {
+    const {now,before} = this
+    for(let k=0;k<this.held.length;k++) {
+      if (this.held[k]) continue
+      const dx = now[k*3]-x, dy = now[k*3+1]-y, near = Math.exp(-(dx*dx+dy*dy)/(2*(this.width*.3)**2))
+      before[k*3+2] -= force*near
+      before[k*3] -= Math.sign(dx)*force*.18*near
+    }
+  }
+  step(dt) {
+    const {now,before,held,links,nx} = this
+    this.time += dt
+    for(let i=0;i<=nx;i++) {
+      const u = this.from > 0 ? 1-i/nx : i/nx
+      if (this.time > this.cfg.unzipMs/1000*u) held[i] = 0
+    }
+    const pull = this.gravity*dt*dt, air = this.gravity*.3*dt*dt
+    for(let k=0;k<held.length;k++) {
+      if (held[k]) continue
+      const x = now[k*3], y = now[k*3+1], z = now[k*3+2]
+      now[k*3] += (x-before[k*3])*.995
+      now[k*3+1] += (y-before[k*3+1])*.998+pull
+      // Air rolls under the film in slow waves and gives it folds.
+      now[k*3+2] += (z-before[k*3+2])*.985+
+        air*Math.sin(x/this.width*7+y/this.height*9-this.time*7)
+      before[k*3] = x
+      before[k*3+1] = y
+      before[k*3+2] = z
+    }
+    for(let pass=0;pass<7;pass++) for(const [a,b,length,stiff] of links) {
+      const share = 2-held[a]-held[b]
+      if (!share) continue
+      const dx = now[a*3]-now[b*3], dy = now[a*3+1]-now[b*3+1], dz = now[a*3+2]-now[b*3+2]
+      const d = Math.hypot(dx,dy,dz) || 1e-6
+      // Film folds easily but does not stretch.
+      const f = (d-length)/d*stiff*(d < length ? .35 : 1)/share
+      if (!held[a]) { now[a*3] -= dx*f; now[a*3+1] -= dy*f; now[a*3+2] -= dz*f }
+      if (!held[b]) { now[b*3] += dx*f; now[b*3+1] += dy*f; now[b*3+2] += dz*f }
+    }
+  }
+  // Screen position of a grid point, with a little perspective.
+  point(k) {
+    const near = 1500/(1500-Math.max(-700,Math.min(700,this.now[k*3+2])))
+    return [this.now[k*3]*near,this.now[k*3+1]*near]
+  }
+  // Where a spot of the flat sheet is now: a CSS matrix without its translation reference.
+  place(x, y) {
+    const {nx,ny} = this
+    const u = (x/this.width+.5)*nx, v = (y/this.height+.5)*ny
+    const i = Math.max(0,Math.min(nx-1,Math.floor(u))), j = Math.max(0,Math.min(ny-1,Math.floor(v)))
+    const s = u-i, t = v-j
+    const a = this.point(this.at(i,j)), b = this.point(this.at(i+1,j)), c = this.point(this.at(i,j+1)), e = this.point(this.at(i+1,j+1))
+    const w = this.width/nx, h = this.height/ny
+    const mix = q => (a[q]*(1-s)+b[q]*s)*(1-t)+(c[q]*(1-s)+e[q]*s)*t
+    const across = q => ((b[q]-a[q])*(1-t)+(e[q]-c[q])*t)/w, down = q => ((c[q]-a[q])*(1-s)+(e[q]-b[q])*s)/h
+    return [across(0),across(1),down(0),down(1),mix(0)-x,mix(1)-y]
+  }
+  gone(height) {
+    for(let k=0;k<this.held.length;k++) if (this.now[k*3+1] < height/2+80) return false
+    return true
+  }
+}
+
 // Air escapes away from the finger. A centered touch falls back to the lit lower right.
 export function bulgeDirection(px, py) {
   const x = (50-px)/20+.2, y = (50-py)/20+.23, length = Math.hypot(x,y) || 1
@@ -553,6 +648,110 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
       cell.classList.add('wave')
     }
   }
+  // The film loses its upper edge, sags, folds over itself and drops off the screen.
+  function fallAway(button) {
+    if (reduced) return root.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}).finished
+    const from = spots.get(button).x > 0 ? -1 : 1, W = innerWidth, H = innerHeight
+    const film = new FallingSheet(W,H,from,cfg.dream.sheet), {nx,ny} = film
+    const at = spots.get(button)
+    film.kick(at.x,at.y,3.2)
+    root.classList.add('falling')
+    for(const cell of spots.keys()) {
+      cell.classList.remove('wave')
+      cell.style.transformOrigin = '50% 50%'
+    }
+    const sharp = Math.min(1.5,devicePixelRatio || 1)
+    const plate = document.createElement('canvas'), shade = document.createElement('canvas')
+    plate.className = 'plate'
+    plate.width = Math.round(W*sharp)
+    plate.height = Math.round(H*sharp)
+    // Fold shading is painted small and scaled up, which also hides the seams between patches.
+    shade.width = Math.ceil(W/20)
+    shade.height = Math.ceil(H/20)
+    const ctx = plate.getContext('2d'), tone = shade.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    root.prepend(plate)
+    const rim = []
+    for(let i=0;i<=nx;i++) rim.push(film.at(i,0))
+    for(let j=1;j<=ny;j++) rim.push(film.at(nx,j))
+    for(let i=nx-1;i>=0;i--) rim.push(film.at(i,ny))
+    for(let j=ny-1;j>0;j--) rim.push(film.at(0,j))
+    function outline() {
+      const points = rim.map(k => film.point(k)), path = new Path2D(), last = points.at(-1)
+      path.moveTo((last[0]+points[0][0])/2,(last[1]+points[0][1])/2)
+      points.forEach((q,i) => {
+        const next = points[(i+1)%points.length]
+        path.quadraticCurveTo(q[0],q[1],(q[0]+next[0])/2,(q[1]+next[1])/2)
+      })
+      path.closePath()
+      return path
+    }
+    function paint() {
+      tone.setTransform(1,0,0,1,0,0)
+      tone.clearRect(0,0,shade.width,shade.height)
+      tone.setTransform(.05,0,0,.05,shade.width/2,shade.height/2)
+      const {now} = film
+      for(let j=0;j<ny;j++) for(let i=0;i<nx;i++) {
+        const a = film.at(i,j), b = film.at(i+1,j), c = film.at(i,j+1), e = film.at(i+1,j+1)
+        const ux = now[e*3]-now[a*3], uy = now[e*3+1]-now[a*3+1], uz = now[e*3+2]-now[a*3+2]
+        const vx = now[c*3]-now[b*3], vy = now[c*3+1]-now[b*3+1], vz = now[c*3+2]-now[b*3+2]
+        const x = uy*vz-uz*vy, y = uz*vx-ux*vz, z = ux*vy-uy*vx, side = z < 0 ? -1 : 1
+        const light = (-.42*x-.6*y)*side/(Math.hypot(x,y,z) || 1)
+        tone.fillStyle = light > 0 ? 'rgba(240,254,254,'+Math.min(.62,light*1.15)+')' : 'rgba(6,56,74,'+Math.min(.5,-light*.9)+')'
+        const [p,q,r,s] = [a,b,e,c].map(k => film.point(k))
+        tone.beginPath()
+        tone.moveTo(...p); tone.lineTo(...q); tone.lineTo(...r); tone.lineTo(...s)
+        tone.fill()
+      }
+      const path = outline()
+      ctx.setTransform(1,0,0,1,0,0)
+      ctx.clearRect(0,0,plate.width,plate.height)
+      ctx.setTransform(sharp,0,0,sharp,plate.width/2,plate.height/2)
+      // Wide faint strokes stand in for a blurred shadow, which phones cannot redraw every frame.
+      ctx.strokeStyle = '#04263a17'
+      for(const width of [22,14,7]) {
+        ctx.lineWidth = width
+        ctx.stroke(path)
+      }
+      ctx.save()
+      ctx.clip(path)
+      // Frosted film keeps blurring whatever is behind it, so this picture stays with the screen.
+      ctx.save()
+      ctx.globalAlpha = .82
+      if (W > H) ctx.rotate(-Math.PI/2)
+      const wide = 1.14*(W > H ? H : W), tall = 1.14*(W > H ? W : H)
+      ctx.drawImage(bg.canvas,-wide/2,-tall/2,wide,tall)
+      ctx.restore()
+      ctx.drawImage(shade,-shade.width*10,-shade.height*10,shade.width*20,shade.height*20)
+      ctx.restore()
+      ctx.strokeStyle = '#f4ffffb8'
+      ctx.lineWidth = 1.4
+      ctx.stroke(path)
+      for(const [cell,spot] of spots) {
+        const m = film.place(spot.x,spot.y)
+        cell.style.transform = 'matrix('+m.map((v,i) => v.toFixed(i < 4 ? 4 : 1)).join(',')+')'
+      }
+    }
+    paint()
+    bg.canvas.hidden = true
+    return new Promise(done => {
+      let last = performance.now(), owed = 0
+      const began = last
+      function tick(now) {
+        // A slow frame drops time instead of exploding the cloth.
+        owed = Math.min(.05,owed+(now-last)/1000)
+        last = now
+        while (owed >= 1/120) {
+          film.step(1/120)
+          owed -= 1/120
+        }
+        paint()
+        if (film.gone(H) || now-began > 3500) done()
+        else requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  }
   fill()
   on(window,'resize',()=>{ cancel(); if(!active) fill() })
   on(window,'blur',cancel)
@@ -606,15 +805,26 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
         burstFx(button,spots.get(button).seed,force)
         ripple(button)
       }
-      root.classList.add('leaving')
-      setTimeout(()=>{
-        cancelAnimationFrame(animation)
-        root.remove()
-        for(const event of wakeEvents) window.removeEventListener(event,wake,true)
-        textures.forEach(url => URL.revokeObjectURL(url))
-        stage.inert = false
-        resolve(button.lang)
-      },reduced ? 100 : waveMs)
+      // The sheet stays up while the game prepares the scene behind it.
+      root.classList.add('spent')
+      const burstAt = performance.now()
+      let dropped = false
+      resolve({
+        language:button.lang,
+        age:() => performance.now()-burstAt,
+        seconds:() => (performance.now()-started)/1000,
+        drop() {
+          if (dropped) return
+          dropped = true
+          cancelAnimationFrame(animation)
+          stage.inert = false
+          fallAway(button).then(()=>{
+            root.remove()
+            for(const event of wakeEvents) window.removeEventListener(event,wake,true)
+            textures.forEach(url => URL.revokeObjectURL(url))
+          })
+        },
+      })
     }
     function begin(button,id,x,y) {
       if(active || chosen) return

@@ -622,7 +622,12 @@ body:has(.scenery) #stage { box-shadow: none; }
   33%{transform:translate(var(--dx),var(--dy)) scale(.87)}
   68%{transform:scale(1.045)}
 }
-#language.leaving{opacity:0;transition:opacity .16s calc(var(--wave) - .16s)}
+/* The popped sheet is frosted film. fallAway() paints it as cloth and carries the pockets along. */
+#language.spent{pointer-events:none}
+#language.falling{background:none}
+#language.falling .dome{animation:none!important}
+#language canvas.plate{transform:none;inset:0;width:100%;height:100%}
+#language canvas[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#language *,#language *::after{transition:none!important;animation:none!important}}
 html[lang=en] #turns{flex-basis:24%}
 html[lang=en] #toys button:enabled{font-size:2.98cqw}

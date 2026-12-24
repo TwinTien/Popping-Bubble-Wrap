@@ -1,12 +1,15 @@
 import { tr } from './language.js'
 import { createIntroArt } from './intro-art.js'
 
-export const introImages = [
+// The night desk only plays with dream.desk. The default intro goes from the falling sheet to the stream.
+export const deskImages = [
   'intro/midnight.png',
   'intro/midnight-wrap.png',
   'intro/midnight-wrap-nod.png',
   'intro/midnight-wrap-rest.png',
   'intro/menu.png',
+]
+export const introImages = [
   'intro/memory-mist.png',
   'intro/closed-ref.png',
 ]
@@ -157,16 +160,19 @@ export class FilmReel {
 
 export async function prepareIntro(board, sound, cfg, loadImage, asset) {
   const view = document.querySelector('#intro canvas')
-  const [images, foley, family] = await Promise.all([
+  const [desk, images, foley, family] = await Promise.all([
+    cfg.desk ? Promise.all(deskImages.map(name => loadImage(name))) : deskImages.map(() => null),
     Promise.all(introImages.map(name => loadImage(name))),
     loadEffects(sound.ctx, asset(introFoley)),
     cfg.family && Promise.all(cfg.family.map(name => loadImage(name))),
   ])
+  images.unshift(...desk)
   if (family) images.push(family)
   return {art:createIntroArt(view, board, images, cfg), foley}
 }
 
-export async function playIntro(sound, cfg, prepared, fps) {
+// sheet is the popped language screen. It keeps covering the stage until the stream is painted behind it.
+export async function playIntro(sound, cfg, prepared, fps, sheet) {
   const root = document.getElementById('intro')
   const view = root.querySelector('canvas')
   const sleep = root.querySelector('#sleep')
@@ -185,12 +191,16 @@ export async function playIntro(sound, cfg, prepared, fps) {
     unbind.push(() => target.removeEventListener(type, fn))
   }
   let effects, effectsLevel
-  let playing = false, elapsed = 0, idle = 0, last = performance.now()
+  let playing = false, elapsed = 0, idle = sheet?.seconds() ?? 0, last = performance.now()
   const cutAt = cfg.cutAtMs / 1000, openAt = cfg.openAtMs / 1000
   // Keep the original parcel and tape cues on their original clock.
   const insertAt = 4.84
   const reel = cfg.family ? new FilmReel(cfg,insertAt) : null
   let progress = 0
+  // Without the desk the scene clock starts where the stream already fills the screen.
+  // Let the player look at it for a moment before the film arrives.
+  let look = 0
+  if (!cfg.desk) elapsed = insertAt - .04
 
   function mute() {
     sound.mute()
@@ -212,7 +222,7 @@ export async function playIntro(sound, cfg, prepared, fps) {
     view.setAttribute('aria-label', tr('Dòng chảy ký ức'))
     last = performance.now()
     sound.unlock()
-    playEffects(0, reel ? insertAt : cutAt)
+    if (cfg.desk) playEffects(0, reel ? insertAt : cutAt)
   }
   // Only scene effects follow the cut points. The music belongs to Sound.
   function playEffects(from, until) {
@@ -240,7 +250,20 @@ export async function playIntro(sound, cfg, prepared, fps) {
     last = performance.now()
     playEffects(openAt, cfg.durationMs / 1000)
   }, listen)
+  async function dropSheet() {
+    const {settleMs, streamMs} = cfg.sheet
+    await new Promise(done => setTimeout(done, Math.max(0, settleMs - (sheet?.age() ?? settleMs))))
+    look = streamMs / 1000
+    dream()
+    if (sheet) sound.play('sheetFall')
+    sheet?.drop()
+  }
   listen(sleep, 'click', dream)
+  // A dome that burst under a held finger leaves iPhone audio asleep until that finger lifts.
+  for (const event of ['touchend', 'pointerup', 'click'])
+    listen(window, event, () => {
+      if (playing && !root.inert && ctx && ctx.state !== 'running') sound.unlock()
+    })
   listen(speaker, 'click', mute)
   listen(gear, 'click', () => showSettings(true))
   listen(toggle, 'click', mute)
@@ -266,12 +289,14 @@ export async function playIntro(sound, cfg, prepared, fps) {
 
   let animationId
   try {
-    art.frame(0, 0, sound.muted)
+    if (!cfg.desk) for (const button of [gear, speaker, sleep]) button.hidden = true
+    skip.hidden = false
+    art.frame(elapsed, idle, sound.muted, 0, reel)
     root.hidden = false
     document.getElementById('loading').hidden = true
     await new Promise((resolve, reject) => {
       listen(skip, 'click', () => {
-        if (!playing && !sound.muted) sound.mute()
+        if (cfg.desk && !playing && !sound.muted) sound.mute()
         resolve()
       })
       function tick(now) {
@@ -279,7 +304,8 @@ export async function playIntro(sound, cfg, prepared, fps) {
         last = now
         if (!document.hidden && !root.inert) {
           idle += dt
-          if (playing) {
+          if (look > 0) look -= Math.min(dt, .1)
+          else if (playing) {
             // Keep both poses visible even if the first desk frames stall.
             const step = elapsed < cfg.sleepPose.visibleUntilMs / 1000
               ? Math.min(dt, cfg.sleepPose.maxStepMs / 1000) : dt
@@ -308,6 +334,7 @@ export async function playIntro(sound, cfg, prepared, fps) {
         animationId = requestAnimationFrame(tick)
       }
       animationId = requestAnimationFrame(tick)
+      if (!cfg.desk) dropSheet()
     })
     return art.continueStream(idle)
   } finally {

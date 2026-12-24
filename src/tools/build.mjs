@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { introImages, introFoley } from '../public/intro.js'
+import { introImages, deskImages, introFoley } from '../public/intro.js'
 import { huskImages } from '../public/language.js'
 import { backgroundMusic, duckSound, rattleSound, popSound } from '../public/audio.js'
 const root = new URL('../public/', import.meta.url)
@@ -10,7 +10,7 @@ const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
 const preview = process.argv.includes('--sunlit')
 const modeAssets = packed.config.freePlay
-  ? ['board.webp', 'memory-toys.png', duckSound, rattleSound, popSound, ...(packed.config.gameplayOnly ? [] : [...introImages, introFoley, ...huskImages]), backgroundMusic]
+  ? ['board.webp', 'memory-toys.png', duckSound, rattleSound, popSound, ...(packed.config.gameplayOnly ? [] : [...introImages, ...(packed.config.dream.desk ? deskImages : []), introFoley, ...huskImages]), backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
 if (packed.config.freePlay && !packed.config.gameplayOnly) modeAssets.push(...(packed.config.dream.family ?? []))
 for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {

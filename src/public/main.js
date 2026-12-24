@@ -95,8 +95,6 @@ async function boot() {
       return null
     }) : null,
   ])
-  if (selection) applyLanguage(await chooseLanguage(sound, cfg, prepared?.art.drawStream, fps, asset))
-  if (cfg.freePlay) el('reset').textContent = tr('Bơm lại')
   const pulse = (pattern) => {
     if (navigator.maxTouchPoints > 0 && navigator.vibrate) {
       try { navigator.vibrate(pattern) } catch { /* Optional device feedback. */ }
@@ -109,12 +107,33 @@ async function boot() {
   try { storage = window.localStorage } catch { /* private browsing */ }
   const reload = scene && performance.getEntriesByType('navigation')[0]?.type === 'reload'
   const Engine = scene ? Cascade : Game
+  let warming = true
   const game = new Engine(cfg, (event, ...args) => {
+    if (warming) return
     sound.play(event, ...args)
     haptics(event, ...args)
   }, storage, reload)
   const art = scene ? toyArt(toys) : []
   const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
+  // Deal and paint the first board and the stream while the loading text is up. Doing it after the
+  // language dome bursts would freeze the sheet just as it should start to fall.
+  if (scene) {
+    game.sheet(0, true)
+    if (prepared) {
+      render(0)
+      prepared.art.frame(4.8, 0, sound.muted)
+      // Browsers upload a scene's pictures to the GPU only once it is on the page. Show it now,
+      // underneath the opaque language sheet, so the upload does not stall the fall.
+      if (selection && !cfg.dream.desk) {
+        for (const button of document.querySelectorAll('#intro > button')) button.hidden = true
+        el('intro').hidden = false
+      }
+    }
+  }
+  warming = false
+  const sheet = selection ? await chooseLanguage(sound, cfg, prepared?.art.drawStream, fps, asset) : null
+  if (sheet) applyLanguage(sheet.language)
+  if (cfg.freePlay) el('reset').textContent = tr('Bơm lại')
   const controls = ['parcelMode', 'pause', 'sound', 'help', 'action', 'chest', 'caption']
   let stream, paused = false,
     frozen = 0,
@@ -190,16 +209,16 @@ async function boot() {
   if (scene) {
     // Render one real sheet for the opening flaps. Start its clock and input only after the dream.
     paused = true
-    newSheet(true)
+    refreshSheet()
     if (prepared) {
-      render(frozen)
       canvas.hidden = true
       try {
-        stream = await playIntro(sound, cfg.dream, prepared, fps)
+        stream = await playIntro(sound, cfg.dream, prepared, fps, sheet)
       } catch (err) {
         console.warn('Intro unavailable, continuing to the board', err)
       }
     }
+    sheet?.drop()
     offset = performance.now()
     paused = false
     canvas.hidden = false

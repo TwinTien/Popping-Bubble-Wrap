@@ -2215,7 +2215,8 @@ export function createIntroArt(master, board, images, cfg) {
           alpha(blur * 0.63, () => rect(0, 0, 720, 1280, '#031828'))
         }
       }
-      const view = flowView(cam, smooth((t + (reel?.time ?? 0) - 4.74) / 1.61))
+      // Behind the falling sheet the stream is already open, exactly as the sheet showed it.
+      const view = cfg.desk ? flowView(cam, smooth((t + (reel?.time ?? 0) - 4.74) / 1.61)) : overhead
       drawMemoryBackground(memory,view)
       if (memory < 1) driftFog(true)
       else {

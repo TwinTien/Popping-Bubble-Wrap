@@ -16,6 +16,8 @@
     "closeMs": 100
   },
   "dream": {
+    "desk": false,
+    "sheet": { "settleMs": 460, "unzipMs": 520, "gravity": 2.7, "streamMs": 1900 },
     "family": [
       "intro/family-box.png", "intro/family-wrap.png",
       "intro/family-secret.png"

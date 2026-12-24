@@ -1,4 +1,4 @@
-import { tr, languageGrid, squeezeDepth, springStep, bulgeDirection, huskImages, huskCount, airPixels } from '../public/language.js'
+import { tr, languageGrid, squeezeDepth, springStep, bulgeDirection, huskImages, huskCount, airPixels, FallingSheet } from '../public/language.js'
 import { toyNames } from '../public/cascade.js'
 import { toyLines } from '../public/toys.js'
 import { test } from 'node:test'
@@ -663,7 +663,7 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
 })
 
 import { Cascade, filmArea, parcels } from '../public/cascade.js'
-import { ParcelSequence, bindTape, FilmReel } from '../public/intro.js'
+import { ParcelSequence, bindTape, FilmReel, introImages, deskImages } from '../public/intro.js'
 
 test('the default intro includes the family reel in playback order', () => {
   assert.equal(tuning.gameplayOnly, false)
@@ -675,6 +675,24 @@ test('the default intro includes the family reel in playback order', () => {
     const image = readFileSync(new URL('../public/assets/' + name, import.meta.url))
     assert.equal(image.toString('ascii', 1, 4), 'PNG')
   }
+})
+
+test('the falling sheet leads straight to the stream and the film, without the desk', () => {
+  const {desk, sheet} = tuning.dream
+  assert.equal(desk, false)
+  assert.ok(sheet.settleMs >= 340, 'the burst dome finishes collapsing first')
+  for (const [w,h] of [[390,844],[320,568],[1200,800]]) {
+    const film = new FallingSheet(w,h,1,sheet)
+    // At rest every pocket stays exactly where the screen drew it.
+    film.place(w*.3,-h*.2).forEach((v,i) => assert.ok(Math.abs(v-[1,0,0,1,0,0][i]) < 1e-9))
+    film.kick(0,0,3.2)
+    let steps = 0
+    while (!film.gone(h) && steps < 480) { film.step(1/120); steps++ }
+    assert.ok(film.now.every(Number.isFinite))
+    assert.ok(steps/120 > .8 && steps/120*1000 < sheet.streamMs, 'falls in '+steps/120+' s')
+  }
+  assert.ok(!introImages.some(name => deskImages.includes(name)))
+  assert.ok(introImages.includes('intro/memory-mist.png') && introImages.includes('intro/closed-ref.png'))
 })
 
 test('one black frame arrives before the six pictures dissolve in order', () => {
