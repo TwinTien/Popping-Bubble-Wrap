@@ -1,6 +1,6 @@
 import { filmArea, parcelScale } from './cascade.js'
 
-// The sheet and the phone share one painted cell, including its pressure pose.
+// The sheet and the magnifier share one painted cell, including its pressure pose.
 const skins=[
   ['#d4c2a9','#285b76','#e8ffff','#9de3ed','#58bad8','#a6ccce'],
   ['#d6c198','#337c79','#edfff6','#89eaca','#47b5ac','#8cc8b8'],

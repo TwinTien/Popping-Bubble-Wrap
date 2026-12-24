@@ -60,7 +60,6 @@ export class Cascade extends Game {
     if (advancing) this.level=(this.level+1)%parcels.length
     this.difficulty=this.level<2?0:this.level<5?1:2
     this.moves=0
-    this.lastPocket=null
     this.arrival=Infinity
     this.rollAt=this.revealAt=this.liftAt=Infinity
     this.prizePending=false
@@ -70,7 +69,6 @@ export class Cascade extends Game {
     this.streams=[]
     this.secondPending=false
     this.reactAt=this.hintAt=this.bonusAt=this.nearAt=-Infinity
-    this.highlights=null
     this.relayAt=-Infinity
     this.maxAir=this.difficulty ? 5 : 3
     this.cols=5+this.difficulty
@@ -104,7 +102,7 @@ export class Cascade extends Game {
     Object.assign(this,place(firstToy,left))
     this.second=hard?place(other,!left):null
     this.prizes=this.second?[this,this.second]:[this]
-    // Match the phone and counters to the board without changing the reward sequence.
+    // Match the counters to the board without changing the reward sequence.
     this.prizeSlots=hard && !left ? [this.second,this] : this.prizes
     this.total=this.prizes.length*9
     this.scoreKey=this.level
@@ -182,6 +180,16 @@ export class Cascade extends Game {
   isGold(i) {
     return this.charge[i]>=3 && !this.isFlat(i)
   }
+  hasSheetMotion(t) {
+    // A popped press remains as a record of the tear after its preview expires.
+    return !!this.preview(t) || this.rubs.size > 0 || t-this.waveAt < 1200 ||
+      t-this.lastSnap < 1600 || this.pending.size > 0 || this.rings.length > 0 ||
+      this.streams.length > 0 || (Number.isFinite(this.claimAt) && t<this.arrival+60)
+  }
+  canReuseSheet(t) {
+    return !Number.isFinite(this.claimAt) && !this.charge.some(n=>n>=3) &&
+      this.prizes.every(p=>t-p.noteAt>=650 && t-p.reactAt>=390)
+  }
   transfer(i,t,amount=1) {
     let highest=0
     for(const j of this.neighbors(i)){
@@ -213,7 +221,6 @@ export class Cascade extends Game {
     const bonus=press && !gold && hit && !this.opened(target)
     this.charge[i]=0
     this.pending.delete(i)
-    this.lastPocket=i
     if (press && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press)
     const left=this.cells.length-this.count

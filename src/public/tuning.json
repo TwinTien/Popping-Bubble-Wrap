@@ -1,6 +1,6 @@
 {
   "freePlay": true,
-  "gameplayOnly": true,
+  "gameplayOnly": false,
   "magnifier": {
     "radius": 210,
     "lift": 480,
@@ -9,23 +9,43 @@
     "closeMs": 100
   },
   "dream": {
+    "family": [
+      "intro/family-box.png", "intro/family-wrap.png",
+      "intro/family-secret.png"
+    ],
     "durationMs": 15600,
-    "recordAtMs": 11500,
-    "cutAtMs": 12460,
+    "overheadAtMs": 10330,
+    "filmExit": { "zoom": 1.85, "fadeMs": 1050, "approachMs": 1000 },
+    "cutAtMs": 11290,
     "openAtMs": 12500,
     "memoryReadyMs": 2250,
     "nextParcelMs": 4300,
-    "roomFadeMs": 300,
     "skyHaze": 0.32,
     "cityLights": 0.4,
     "trafficLights": 0.52,
+    "idleCache": { "windowsMs": 80, "trailsMs": 130, "photosMs": 66 },
     "flowSpeed": [182, -147],
     "flowBrightness": 0.83,
     "memoryColors": ["#9be3b7", "#7cd0b2", "#43abaf", "#2a8ca4"],
     "cloudSpeed": [12, 15],
     "cloudOpacity": [0.35, 0.46],
     "starCount": 7,
-    "keyTravel": 4.2
+    "codeLoopSeconds": 6,
+    "sleepPose": {
+      "nodMs": 520,
+      "restMs": 1190,
+      "blendMs": 140,
+      "visibleUntilMs": 2250,
+      "maxStepMs": 100
+    },
+    "deskWrap": {
+      "columns": 9,
+      "rows": 8,
+      "beatMs": 1100,
+      "pressMs": 350,
+      "liftPx": 19,
+      "route": [32, 33, 42, 41, 40, 49, 50, 51, 52, 43, 34, 25, 24, 23, 22, 31]
+    }
   },
   "colors": ["blue", "red", "blue", "red", "red"],
   "introMs": 1100,

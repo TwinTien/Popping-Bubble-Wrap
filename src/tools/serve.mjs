@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { readFile, watch } from 'node:fs'
+import { readFile, readFileSync, watch } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { introImages, introFoley } from '../public/intro.js'
 import { backgroundMusic } from '../public/audio.js'
 const lan = process.argv.includes('--lan')
+const preview = process.argv.includes('--sunlit')
 const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const port = Number(process.env.PORT || (lan ? 5174 : 5173))
@@ -22,6 +23,7 @@ const types = {
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
 }
+const { dream } = JSON.parse(readFileSync(new URL('tuning.json',root),'utf8'))
 const allow = new Set([
   'index.html',
   'game.css',
@@ -29,6 +31,7 @@ const allow = new Set([
   'intro-art.js',
   'intro.js',
   ...introImages.map(name => 'assets/' + name),
+  ...(dream.family ?? []).map(name => 'assets/' + name),
   'assets/' + introFoley,
   'assets/' + backgroundMusic,
   'game.js',
@@ -66,7 +69,7 @@ const server = createServer((req, res) => {
   }
   const name = path === '/' ? 'index.html' : path.slice(1)
   if (lan ? path !== token : !allow.has(name)) return reject()
-  const file = lan ? new URL('Bup-Bup.html', output) : new URL(name, root)
+  const file = lan ? new URL(preview ? 'Sunlit.html' : 'Bup-Bup.html', output) : new URL(name, root)
   readFile(file, (err, data) => {
     if (err) return reject()
     const mime = types[lan ? 'html' : name.split('.').pop()]
@@ -109,7 +112,7 @@ server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', async () => {
     console.log('LAN: ' + url)
     try {
       const qr = createRequire(new URL('unboxing-web-tools/package.json', output))('qrcode')
-      const file = fileURLToPath(new URL('Bup-Bup-QR' + (i || '') + '.png', output))
+      const file = fileURLToPath(new URL((preview ? 'Sunlit-QR' : 'Bup-Bup-QR') + (i || '') + '.png', output))
       await qr.toFile(file, url, { width: 440, margin: 3 })
       console.log('QR: ' + file)
       console.log(await qr.toString(url, { type: 'terminal', small: true }))

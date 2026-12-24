@@ -140,7 +140,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   const output = display.getContext('2d', { alpha: Boolean(scene) })
   // Float over the level selector without intercepting any pointer events.
   let lensContext
-  if (scene && game.cfg.gameplayOnly && game.cfg.magnifier) {
+  if (scene && game.cfg.magnifier) {
     const layer = document.createElement('canvas')
     layer.width = layer.height = 2 * (game.cfg.magnifier.radius + 60)
     layer.hidden = true
@@ -839,7 +839,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       rings.ellipse(x, y, rx + pad, ry + pad, 0, 0, tau)
     }
   }
-  return function render(t, stream) {
+  let restingCells = null
+  return function render(t, stream, idle = false) {
+    if (scene && stream) stream.background(t)
+    const rest = scene && stream && idle && game.canReuseSheet(t)
+    if (rest && restingCells === game.cells) return
+    restingCells = rest ? game.cells : null
     const cols = game.cols || 5
     if (scene && game.cells !== cells) {
       cells = game.cells
@@ -1000,8 +1005,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     if (scene) {
       const incoming=1-game.spreadProgress(t)
       const rolled=incoming || game.rollProgress(t)
-      if (stream) stream.background(t)
-      else output.clearRect(0, 0, display.width, display.height)
+      output.clearRect(0, 0, display.width, display.height)
       const pad=(1-parcelScale)/2
       output.drawImage(empty, display.width*pad, display.height*pad,
         display.width*parcelScale, display.height*parcelScale)
@@ -1028,30 +1032,6 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
         output.fillRect(0,0,1530,2720)
       }
-      // Keep live touches in focus. Only auto-zoom a fully charged pocket while idle.
-      const full = game.highlights
-      const zoom = full && preview?.id == null && t - full.t > 120 &&
-        t - full.t < 1500 && game.charge[full.i] === 5
-      const sample = cells[zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
-      const profile=filmPose(game,sample.i,t,reduced)
-      if(!reduced && !game.isFlat(sample.i) && !game.waveSkipped.has(sample.i)){
-        const wave=clamp((t-game.waveAt-game.refillDelay(sample.row))/motion.inflateMs)
-        if(wave<1) profile.collapse=(1-wave)**3
-      }
-      const feed = {
-        profile, material:game.material,
-        sheet: canvas, x: sample.x, y: sample.y + kick,
-        toys: game.prizeSlots.map(prize => game.opened(prize) ? art[prize.toy] : null),
-        revealed: t >= game.revealAt,
-        // Screen slots follow location, while reveal order follows the parcel.
-        performances: !reduced && t>=game.revealAt && t<game.arrival
-          ? game.prizeSlots.map(prize=>({id:prize.toy,age:t-game.revealAt-(prize===game.second?650:0)}))
-          : null,
-      }
-      output.restore()
-      stream?.monitor(feed)
-      output.save()
-      output.scale(display.width / 1530, display.height / 2720)
       prizeConfetti(output,game,t,reduced)
       if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
@@ -1060,7 +1040,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
       }
       output.restore()
-      return feed
+      return
     }
     monitor(t, frames)
     if (mode === 'won') confetti(t)

@@ -8,6 +8,59 @@ import { playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
+function createFpsMeter() {
+  const panel = document.createElement('div')
+  panel.id = 'debugPanel'
+  panel.hidden = true
+  const hud = document.createElement('span')
+  hud.id = 'fps'
+  const version = document.createElement('small')
+  version.textContent = window.packed?.version || 'DEV'
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.id = 'debugPause'
+  panel.append(hud, version, button)
+  document.body.append(panel)
+  let stopped = false
+  let phase, start, previous, frames, peak
+  function sample(next) {
+    if (stopped) return
+    const now = performance.now()
+    if (phase !== next) {
+      phase = next
+      start = previous = now
+      frames = peak = 0
+      panel.hidden = !phase
+      hud.textContent = phase ? phase + ' · … FPS' : ''
+      return
+    }
+    if (!phase) return
+    peak = Math.max(peak, now - previous)
+    previous = now
+    frames++
+    const duration = now - start
+    if (duration < 500) return
+    hud.textContent = phase + ' · ' + Math.round(frames * 1000 / duration) +
+      ' FPS · max ' + Math.round(peak) + ' ms'
+    start = now
+    frames = peak = 0
+  }
+  sample.setPaused = (value) => {
+    stopped = value
+    button.textContent = value ? '▶' : 'Ⅱ'
+    button.setAttribute('aria-label', value ? 'Tiếp tục' : 'Tạm dừng để chụp ảnh')
+    button.setAttribute('aria-pressed', String(value))
+    if (!value) {
+      start = previous = performance.now()
+      frames = peak = 0
+    }
+  }
+  sample.setPaused(false)
+  button.onclick = () => sample.toggle?.()
+  document.addEventListener('visibilitychange', () => sample(null))
+  return sample
+}
+const fps = new URLSearchParams(location.search).get('debug') === 'fps' ? createFpsMeter() : null
 const asset = (name) => window.packed?.assets[name] || 'assets/' + name
 async function loadImage(name) {
   const img = new Image()
@@ -80,9 +133,9 @@ async function boot() {
     const names = game.prizes.map(p => toyNames[p.toy]).join(' và ')
     canvas.setAttribute('aria-label', 'Ký ức vừa mở • ' + names)
     el('status').textContent = 'Đã mở ký ức ' + names
-    // Render just the transparent carton, without the backdrop or phone.
-    const feed = render(now)
-    stream.remember(feed, game.prizes.map(p => p.toy), art, names, game.level + 1)
+    // Render just the transparent carton, without the backdrop.
+    render(now)
+    stream.remember(game.prizes.map(p => p.toy), art, names, game.level + 1)
   }
   function betweenFrames(now) {
     if (sequence.done(now)) {
@@ -91,7 +144,6 @@ async function boot() {
       controls.forEach(id => { el(id).inert = false })
       stage.classList.remove('between')
       enterBoard()
-      lastPaint = -Infinity
       return false
     }
     stream.interlude(now, sequence)
@@ -130,10 +182,10 @@ async function boot() {
     paused = true
     newSheet(true)
     if (!cfg.gameplayOnly) {
-      const firstFeed = render(frozen)
+      render(frozen)
       canvas.hidden = true
       try {
-        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, firstFeed)
+        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, fps)
       } catch (err) {
         console.warn('Intro unavailable, continuing to the board', err)
       }
@@ -156,7 +208,8 @@ async function boot() {
         sound.play('turn')
         newSheet(false)
         // Reuse this exact board when the flaps open. Do not roll a second layout.
-        stream.prepareParcel(render(now))
+        render(now)
+        stream.prepareParcel()
         canvas.setAttribute('aria-label', 'Hộp ký ức tiếp theo')
         el('status').textContent = 'Màn ' + (game.level + 1) + ' • Kéo dao sang phải để mở hộp'
         betweenFrames(now)
@@ -249,6 +302,7 @@ async function boot() {
     sound.ctx?.suspend().catch(() => {})
     if (capture || sequence) {
       el('stage').inert = true
+      if (capture && !autoPaused) fps?.setPaused(true)
       return
     }
     el('overlay').hidden = false
@@ -258,6 +312,7 @@ async function boot() {
     el('resume').focus()
   }
   function resume() {
+    fps?.setPaused(false)
     el('stage').inert = false
     el('packages').hidden=true
     el('shelf').hidden = true
@@ -274,6 +329,11 @@ async function boot() {
     else game.start(clock())
     el('action').hidden = !cfg.freePlay
   }
+  function toggleCapture() {
+    if (!paused) pause(false, true)
+    else if (stage.inert) resume()
+  }
+  if (fps) fps.toggle = toggleCapture
   el('pause').onclick = () => pause()
   el('retrySheet').onclick = () => {
     el('outOfMoves').hidden=true
@@ -291,8 +351,8 @@ async function boot() {
     else start()
   }
   el('sound').onclick = () => {
-    sound.unlock()
     sound.mute()
+    if (!sound.muted) sound.unlock()
     if (sound.muted) pulse(0)
     updateSoundButton()
     if (!sound.muted) sound.play('turn')
@@ -316,7 +376,7 @@ async function boot() {
   document.addEventListener('keydown', (e) => {
     if (!el('outOfMoves').hidden) return
     if ((!paused || el('stage').inert) && framePauseKey(e)) {
-      paused ? resume() : pause(false, true)
+      toggleCapture()
     } else if (e.key === 'Escape') paused ? resume() : pause()
   })
   document.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -344,7 +404,6 @@ async function boot() {
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     if (!paused && !sequence) game.up(clock(), e.pointerId, true)
   }
-  let lastPaint = -Infinity
   function frame() {
     if (!paused && el('outOfMoves').hidden) {
       const t = clock()
@@ -353,6 +412,7 @@ async function boot() {
         if (stream && t >= game.arrival + 180) beginMemory(t)
       }
       if (sequence && betweenFrames(t)) {
+        fps?.('Chuyển cảnh')
         requestAnimationFrame(frame)
         return
       }
@@ -377,16 +437,12 @@ async function boot() {
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
       }
-      if (
+      const active =
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
-        (scene && (t-game.startAt<game.spreadMs+60 || game.presses.size || game.rubs.size || t - game.waveAt < 1200 || t - game.lastSnap < 1600 || (Number.isFinite(game.claimAt) && t<game.arrival+60))) ||
-        (game.mode === 'ready' && game.preview(t)) ||
-        t - lastPaint > 48 ||
-        game.mode !== canvas.dataset.mode
-      ) {
-        render(t, stream)
-        lastPaint = t
-      }
+        (scene && (game.spreadProgress(t)<1 || game.hasSheetMotion(t))) ||
+        (game.mode === 'ready' && game.preview(t))
+      render(t, stream, !active)
+      fps?.(active ? 'Chơi' : 'Nghỉ')
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
       if (status !== lastStatus) {
         lastStatus = status
@@ -409,7 +465,7 @@ async function boot() {
           won: 'Bạn đã nhận được Vịt!',
         }[game.mode]
       }
-    }
+    } else fps?.(null)
     requestAnimationFrame(frame)
   }
   for (const id of ['pause', 'sound', 'help']) el(id).hidden = false

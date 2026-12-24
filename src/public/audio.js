@@ -40,8 +40,8 @@ export class Sound {
     if (this.cfg.freePlay) {
       const response = await fetch(asset(backgroundMusic))
       if (!response.ok) throw new Error('Music HTTP ' + response.status)
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-      this.startMusic(buffer)
+      // Decode ahead of time, but wait for the Sleep gesture even on browsers allowing autoplay.
+      this.musicBuffer = await ctx.decodeAudioData(await response.arrayBuffer())
       return
     }
     await Promise.all(
@@ -175,6 +175,7 @@ export class Sound {
   }
   unlock() {
     this.ctx?.resume().catch(() => {})
+    if (this.musicBuffer && !this.muted) this.startMusic(this.musicBuffer)
   }
   mute() {
     this.muted = !this.muted
