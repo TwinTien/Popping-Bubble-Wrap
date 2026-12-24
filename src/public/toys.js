@@ -1,4 +1,4 @@
-// Original toy stickers, shared by the film, phone and shelf.
+// Original toy stickers, shared by the film and shelf.
 // The toys share molded plastic finishes and small painted details.
 const finishes={
   honey:['fff9a1','ffca35','d77a12'], blue:['9dedff','399ce2','225297'],

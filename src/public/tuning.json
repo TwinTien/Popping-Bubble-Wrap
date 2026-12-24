@@ -1,6 +1,6 @@
 {
   "freePlay": true,
-  "gameplayOnly": true,
+  "gameplayOnly": false,
   "magnifier": {
     "radius": 210,
     "lift": 480,
@@ -10,8 +10,8 @@
   },
   "dream": {
     "durationMs": 15600,
-    "recordAtMs": 11500,
-    "cutAtMs": 12460,
+    "overheadAtMs": 10330,
+    "cutAtMs": 11290,
     "openAtMs": 12500,
     "memoryReadyMs": 2250,
     "nextParcelMs": 4300,
@@ -25,7 +25,22 @@
     "cloudSpeed": [12, 15],
     "cloudOpacity": [0.35, 0.46],
     "starCount": 7,
-    "keyTravel": 4.2
+    "codeLoopSeconds": 6,
+    "sleepPose": {
+      "nodMs": 520,
+      "restMs": 1190,
+      "blendMs": 140,
+      "visibleUntilMs": 2250,
+      "maxStepMs": 100
+    },
+    "deskWrap": {
+      "columns": 9,
+      "rows": 8,
+      "beatMs": 1100,
+      "pressMs": 350,
+      "liftPx": 19,
+      "route": [32, 33, 42, 41, 40, 49, 50, 51, 52, 43, 34, 25, 24, 23, 22, 31]
+    }
   },
   "colors": ["blue", "red", "blue", "red", "red"],
   "introMs": 1100,

@@ -15,7 +15,9 @@ this project and apply to every AI working here.
   them into project files, handoffs or reports.
 
 ## Ownership
-- Bao controls commits. Only Codex may use /codex-summary-commit under studio Ownership 3.
-- Codex must receive Bao’s exact Approve reply and revalidate before staging and committing only approved changes locally. Never push.
+- Bao controls commits under studio Ownership 3. Invoking `codex-summary-commit` authorizes Codex
+  to stage the session's finished work and make one local commit without further confirmation.
+- Codex checks the changes, writes the commit message, respects Git hooks and reports the commit hash.
+  Only Bao may push, merge or switch branches.
 - All other AI staging and commits require a separate explicit project grant allowed by studio Ownership 3.
 - Bao exclusively owns `.gitignore` management: never create, edit or delete one.

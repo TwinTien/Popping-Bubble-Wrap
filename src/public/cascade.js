@@ -42,7 +42,6 @@ export class Cascade extends Game {
     if (advancing) this.level=(this.level+1)%parcels.length
     this.difficulty=this.level<2?0:this.level<5?1:2
     this.moves=0
-    this.lastPocket=null
     this.arrival=Infinity
     this.rollAt=this.revealAt=this.liftAt=Infinity
     this.prizePending=false
@@ -52,7 +51,6 @@ export class Cascade extends Game {
     this.streams=[]
     this.secondPending=false
     this.reactAt=this.hintAt=this.bonusAt=this.nearAt=-Infinity
-    this.highlights=null
     this.relayAt=-Infinity
     this.maxAir=this.difficulty ? 5 : 3
     this.cols=5+this.difficulty
@@ -86,7 +84,7 @@ export class Cascade extends Game {
     Object.assign(this,place(firstToy,left))
     this.second=hard?place(other,!left):null
     this.prizes=this.second?[this,this.second]:[this]
-    // Match the phone and counters to the board without changing the reward sequence.
+    // Match the counters to the board without changing the reward sequence.
     this.prizeSlots=hard && !left ? [this.second,this] : this.prizes
     this.total=this.prizes.length*9
     this.scoreKey=this.level
@@ -195,7 +193,6 @@ export class Cascade extends Game {
     const bonus=press && !gold && hit && !this.opened(target)
     this.charge[i]=0
     this.pending.delete(i)
-    this.lastPocket=i
     if (press && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press)
     const left=this.cells.length-this.count

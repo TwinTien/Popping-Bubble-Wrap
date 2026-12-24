@@ -3,8 +3,9 @@ import { createIntroArt } from './intro-art.js'
 const duckMemory = 'intro/duck-memory.png'
 export const introImages = [
   'intro/midnight.png',
-  'intro/midnight-nod.png',
-  'intro/midnight-asleep.png',
+  'intro/midnight-wrap.png',
+  'intro/midnight-wrap-nod.png',
+  'intro/midnight-wrap-rest.png',
   'intro/menu.png',
   'intro/memory-mist.png',
   'intro/closed-ref.png',
@@ -87,7 +88,7 @@ export function bindTape(cut, view, sound, blocked, onSlice, listen = (target, t
 }
 
 // The interlude uses the pause-aware gameplay clock. Waiting for Next or a
-// complete swipe holds only the parcel animation, never the recording clock.
+// complete swipe holds only the parcel animation, while the backdrop continues.
 export class ParcelSequence {
   constructor(cfg, now) {
     this.cfg = cfg
@@ -117,11 +118,10 @@ export class ParcelSequence {
   }
 }
 
-export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) {
+export async function playIntro(board, sound, cfg, loadImage, asset) {
   const root = document.getElementById('intro')
   const view = root.querySelector('canvas')
   const sleep = root.querySelector('#sleep')
-  const record = root.querySelector('#record')
   const cut = root.querySelector('#cutTape')
   const skip = root.querySelector('#skip')
   const gear = root.querySelector('#gear')
@@ -133,7 +133,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) 
     Promise.all(introImages.map(name => name === duckMemory ? loadImage(name).catch(() => null) : loadImage(name))),
     loadEffects(ctx, asset(introFoley)),
   ])
-  const art = createIntroArt(view, board, images, cfg, firstFeed)
+  const art = createIntroArt(view, board, images, cfg)
   // Remove all intro controls before gameplay takes ownership of Space and audio.
   const unbind = []
   function listen(target, type, fn) {
@@ -142,8 +142,8 @@ export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) 
   }
   let room, level, effects, effectsLevel, roomStart
   let playing = false, elapsed = 0, idle = 0, last = performance.now()
-  const recordAt = cfg.recordAtMs / 1000, cutAt = cfg.cutAtMs / 1000, openAt = cfg.openAtMs / 1000
-  let recordedAt = null, progress = 0
+  const cutAt = cfg.cutAtMs / 1000, openAt = cfg.openAtMs / 1000
+  let progress = 0
 
   function hearRoom() {
     sound.unlock()
@@ -186,7 +186,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) 
       level.gain.linearRampToValueAtTime(0, end)
       room.stop(end)
     }
-    playEffects(0, recordAt)
+    playEffects(0, cutAt)
   }
   // Only scene effects follow the cut points. The music belongs to Sound.
   function playEffects(from, until) {
@@ -205,17 +205,6 @@ export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) 
     effects.connect(effectsLevel)
     effects.start(now, from, until - from)
   }
-  listen(record, 'click', () => {
-    if (record.hidden || root.inert) return
-    record.hidden = true
-    recordedAt = idle
-    last = performance.now()
-    sound.unlock()
-    if (ctx) {
-      sound.chime(740, 0.12, 0.13)
-      sound.chime(1108, 0.12, 0.2, 0.09)
-    }
-  })
   const tape = bindTape(cut, view, sound, () => root.inert, value => {
     progress = value
     if (progress < 1) return
@@ -263,19 +252,17 @@ export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) 
         if (!document.hidden && !root.inert) {
           idle += dt
           if (playing) {
-            // Hold the scene clock at each interaction. Ambient motion and REC run on idle.
-            const limit = recordedAt === null ? recordAt : progress < 1 ? cutAt : Infinity
-            elapsed = Math.min(limit, elapsed + dt)
-            if (elapsed === limit) {
-              if (recordedAt === null) record.hidden = false
-              else cut.hidden = false
-            }
+            // Keep both poses visible even if the first desk frames stall.
+            const step = elapsed < cfg.sleepPose.visibleUntilMs / 1000
+              ? Math.min(dt, cfg.sleepPose.maxStepMs / 1000) : dt
+            elapsed = Math.min(progress < 1 ? cutAt : Infinity, elapsed + step)
+            if (progress < 1 && elapsed === cutAt) cut.hidden = false
             if (elapsed * 1000 >= cfg.durationMs) return resolve()
           } else if (room && ctx.state === 'running') {
             idle = ctx.currentTime - roomStart
           }
           try {
-            art.frame(elapsed, idle, sound.muted, recordedAt === null ? null : idle - recordedAt, progress)
+            art.frame(elapsed, idle, sound.muted, progress)
           } catch (err) {
             return reject(err)
           }
@@ -284,7 +271,7 @@ export async function playIntro(board, sound, cfg, loadImage, asset, firstFeed) 
       }
       animationId = requestAnimationFrame(tick)
     })
-    return art.continueStream(idle, recordedAt ?? idle)
+    return art.continueStream(idle)
   } finally {
     cancelAnimationFrame(animationId)
     for (const remove of unbind) remove()

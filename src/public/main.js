@@ -80,9 +80,9 @@ async function boot() {
     const names = game.prizes.map(p => toyNames[p.toy]).join(' và ')
     canvas.setAttribute('aria-label', 'Ký ức vừa mở • ' + names)
     el('status').textContent = 'Đã mở ký ức ' + names
-    // Render just the transparent carton, without the backdrop or phone.
-    const feed = render(now)
-    stream.remember(feed, game.prizes.map(p => p.toy), art, names, game.level + 1)
+    // Render just the transparent carton, without the backdrop.
+    render(now)
+    stream.remember(game.prizes.map(p => p.toy), art, names, game.level + 1)
   }
   function betweenFrames(now) {
     if (sequence.done(now)) {
@@ -127,10 +127,10 @@ async function boot() {
     paused = true
     newSheet(true)
     if (!cfg.gameplayOnly) {
-      const firstFeed = render(frozen)
+      render(frozen)
       canvas.hidden = true
       try {
-        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset, firstFeed)
+        stream = await playIntro(canvas, sound, cfg.dream, loadImage, asset)
       } catch (err) {
         console.warn('Intro unavailable, continuing to the board', err)
       }
@@ -153,7 +153,8 @@ async function boot() {
         sound.play('turn')
         newSheet(false)
         // Reuse this exact board when the flaps open. Do not roll a second layout.
-        stream.prepareParcel(render(now))
+        render(now)
+        stream.prepareParcel()
         canvas.setAttribute('aria-label', 'Hộp ký ức tiếp theo')
         el('status').textContent = 'Màn ' + (game.level + 1) + ' • Kéo dao sang phải để mở hộp'
         betweenFrames(now)

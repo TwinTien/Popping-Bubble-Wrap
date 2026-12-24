@@ -1,6 +1,28 @@
-// The animated stream and phone continue on the gameplay canvas.
-export function createIntroArt(master, board, images, cfg, firstFeed) {
-  let [desk, nod, sleeping, menu, mist, parcelArt, childhoodDuck] = images
+// The desk is an idle loop. Use the pausable scene clock, never the board state.
+export function deskWrapPose(seconds, cfg) {
+  const {route, beatMs, pressMs, liftPx} = cfg
+  const beats = seconds * 1000 / beatMs
+  const step = Math.floor(beats)
+  const index = step % route.length
+  const phase = beats - step
+  const ease = x => {
+    const u = Math.max(0, Math.min(1, x))
+    return u*u*(3-2*u)
+  }
+  const contact = .18
+  const sincePop = (phase-contact)*beatMs-pressMs
+  const travel = ease((phase-.62)/.38)
+  return {
+    index, cell: route[index], next: route[(index+1)%route.length],
+    travel, sincePop, step,
+    pressure: ease((phase-contact)*beatMs/pressMs),
+    lift: liftPx*(1-ease(phase/contact)+ease((phase-.54)/.22)*(1+.3*Math.sin(Math.PI*travel))),
+  }
+}
+
+// The animated stream continues on the gameplay canvas.
+export function createIntroArt(master, board, images, cfg) {
+  let [skyline, desk, nod, rest, menu, mist, parcelArt, childhoodDuck] = images
   let idle = 0, muted = false
   const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
     TAU = PI * 2
@@ -128,265 +150,149 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     pic(parcelArt, 0, 0, 566, 1006)
     label(285, 572, 66, 60, -0.48, false)
   })
-  // Desk animation in camera space. One contact timeline drives finger joints,
-  // the editor, and the switches in the ambient sound track.
-  const phrase = [
-    [0.21, 2],
-    [0.33, 5],
-    [0.48, 1],
-    [0.65, 4],
-    [0.81, 3],
-    [0.98, 1],
-    [1.15, 6],
-    [1.39, 2],
-    [1.86, 5],
-    [2.0, 4],
-    [2.13, 2],
-    [2.26, 0],
-    [2.43, 6],
-    [2.61, 1],
-    [2.73, 4],
-    [2.89, 2],
-    [3.18, 7],
-    [4.69, 3],
-    [4.88, 1],
-    [5.08, 5],
-    [5.22, 2],
-    [5.35, 4],
-    [5.51, 0],
-    [5.68, 1],
-    [5.87, 6],
-    [6.16, 7],
-    [6.66, 2],
-    [6.81, 4],
-    [6.98, 3],
-    [7.12, 1],
-    [7.24, 6],
-    [7.42, 2],
-    [7.61, 5],
-    [7.93, 3],
-    [8.36, 1],
-    [8.5, 5],
-    [8.62, 0],
-    [8.76, 4],
-    [8.91, 2],
-    [9.07, 6],
-    [9.29, 3],
-    [9.64, 7],
-  ]
   const phraseTime = 12
   function bump(s, a, b, c, d) {
     return smooth((s - a) / (b - a)) * (1 - smooth((s - c) / (d - c)))
   }
-  function rhythm(clock) {
-    const s = clock % phraseTime
-    const keys = [0, 0, 0, 0, 0, 0, 0, 0]
-    let typed = 0,
-      enter = -1
-    for (let [hit, k] of phrase) {
-      const a = s - hit
-      if (a >= 0) {
-        typed++
-        if (k === 7) enter = hit
-      }
-      if (a < -0.2 || a > 0.24) continue
-      const push = bump(a, -0.096, -0.004, 0.015, 0.104)
-      const lift = bump(a, -0.157, -0.11, -0.084, -0.032)
-      keys[k] = push - 0.36 * lift
-    }
-    const read = bump(s, 3.19, 3.7, 4.07, 4.67)
-    const think = bump(s, 9.58, 10.63, 11.05, 11.92)
-    return { s, keys, typed, enter, read, think }
-  }
-  // Syntax in the monitor's local perspective. Return advances the viewport by
-  // one baseline. Completed lines and the cursor cross the loop boundary together.
-  const syntax = ['#fe77d3', '#52d3ff', '#ffbe54', '#a9de72', '#b892f8']
-  function editor(r) {
-    const firstRow = floor((idle - max(0, t - 0.18)) / phraseTime) * 3
-    let rows = firstRow,
-      chars = 0
-    for (let i = 0; i < r.typed; i++) {
-      if (phrase[i][1] === 7) {
-        rows++
-        chars = 0
-      } else chars++
-    }
-    const motion = r.enter < 0 ? 0 : 1 - smooth((r.s - r.enter) / 0.26)
+  // Reveal the existing syntax strokes in monitor coordinates.
+  const rows = [[25,76],[34,36],[40,95],[42,127],[33,7],[38,87],[47,103],
+    [48,69],[34,7],[34,99],[47,150],[44,24],[36,5]]
+  function editor() {
     save(() => {
-      g.transform(1, -0.13, 0.191, 1, 371, 747)
-      g.beginPath()
-      g.rect(0, 0, 195, 148)
-      g.clip()
-      rect(0, 0, 195, 149, lin(0, 0, 190, 140, '#163659', '#102943', '#11263d'))
-      g.translate(0, 14 * motion)
-      for (let j = -11; j <= 0; j++) {
-        const row = rows + j
-        let x = 9 + (row % 3 === 0 ? 0 : row % 3 === 1 ? 14 : 27)
-        const y = 133 + j * 14
-        if (j === 0) rect(0, y - 4, 198, 14, '#50698655')
-        const length = j === 0 ? chars : row >= 0 ? [16, 8, 15][row % 3] : 6 + abs((27 * row + 4) % 12)
-        let i = 0,
-          c = 0
-        while (i < length) {
-          const chunk = min(length - i, 2 + abs((c * 7 + row * 3 + 2) % 4))
-          const width = chunk * 7
-          rect(x, y, width, 5.1, syntax[abs((row * 7 + c * 3) % 5)], null, 1, 2)
-          line(x + 2, y + 0.85, x + width - 2, y + 0.85, '#ffffff52', 0.9)
-          x += width + 4
-          i += chunk
-          c++
+      g.transform(1,-.031,.035,1,685,721)
+      const progress = (idle % cfg.codeLoopSeconds) / cfg.codeLoopSeconds
+      const cursor = progress * (rows.length + 3)
+      for (const [i,[start,width]] of rows.entries()) {
+        const x = start + width * sat(cursor-i)
+        const y = 8 + i*10.75
+        if (cursor < i+1) {
+          rect(x-2,y-6,222-x,11,'#0e233b')
+          if (cursor >= i) rect(x,y-5,2.5,10,'#c9fff9')
         }
-        if (j === 0 && (idle % 0.94 < 0.56 || (r.typed && r.s - phrase[r.typed - 1][0] < 0.24)))
-          rect(x, y - 3, 2.9, 11, '#fff2c7')
       }
+      halo(205,1,18,'#67e7ff',.32+.19*sin(idle*5))
+      g.font='bold 20px sans-serif'
+      g.fillStyle='#a6f5ff'
+      g.fillText('AI',163,9)
+      rect(25,154,180*progress,3,'#65deee')
     })
   }
-  let shoulderCel, headCel
-  function deskLayers() {
-    // The chair stays in front of the character. Feather the shirt into the
-    // immobile lower arm; its upper edge is free to follow the rib cage.
-    shoulderCel = still(
-      422,
-      296,
-      () => {
-        g.translate(-530, -781)
-        g.clip(
-          new Path2D(
-            'M538 1074 Q561 1030 572 995 Q597 902 623 880 Q645 864 702 849 Q742 823 824 813 Q833 807 862 817 Q916 822 950 846 V915 Q749 936 728 1033 L703 1079Z',
-          ),
-        )
-        pic(desk, 0, 0, 941, 1672)
-        g.globalCompositeOperation = 'destination-in'
-        rect(520, 760, 460, 330, lin(0, 888, 0, 1040, '#000', '#000b', '#0000'))
-      },
-      1,
-    )
-    headCel = still(316, 304, () => {
-      g.translate(-547, -563)
-      g.clip(
-        new Path2D(
-          'M580 675 Q563 672 560 657 C577 674 589 643 606 643 Q579 655 583 616 Q590 632 614 621 C602 584 642 569 665 577 Q644 579 639 602 Q653 578 675 587 Q659 589 654 596 Q665 600 683 589 Q716 563 750 581 L737 570 Q760 572 764 605 Q785 593 811 624 L792 619 Q819 625 825 662 L840 674 Q839 681 828 680 Q834 703 818 724 Q817 751 805 764 L801 784 Q807 807 827 814 Q742 822 701 851 L696 837 Q676 844 663 831 Q639 810 620 751 Q592 747 592 722 C579 721 568 704 580 675Z',
-        ),
-      )
-      pic(desk, 0, 0, 941, 1672)
-    })
-  }
-  function posture(r) {
-    if (!headCel) deskLayers()
-    const breath = sin(idle * 1.67 + 0.34 * sin(0.93 * idle))
-    const settling = go(0.07, 0.98)
-    const down = bump(r.s, 7.75, 8.11, 8.23, 8.86)
-    const raise = (r.read * 0.62 + r.think) * (1 - settling)
-    const drop = down * (1 - settling) + settling * 1.85
-    const sy = -3.7 * breath - 5.3 * raise + drop * 4.5
-    const sx = raise * 6 - 1.5 * breath - 3 * drop
-    // Reveal the previously hidden section of skyline as the head turns.
+  // The left hand and shirt use the original foreground contours. Only the
+  // tabletop behind the moving hand needs to be exposed.
+  const tablePatch = new Path2D('M99 1013L238 986L254 1024Q304 1000 337 1062L311 1139L212 1164L115 1121Z')
+  const thumbMask = new Path2D('M84 1118L88 1084Q91 1065 120 1050L127 1084Q118 1048 131 1048Q139 1046 147 1068L164 1097L174 1138L222 1185L180 1218L97 1143Z')
+  const armEdge = new Path2D('M56 911H454L370 991Q345 1009 329 1067L312 1134L291 1174V1235H56Z')
+  function deskWrap() {
+    const cfgWrap = cfg.deskWrap
+    // Stop pressing at Sleep while the editor and street keep moving.
+    const pose = deskWrapPose(max(0,idle-t), cfgWrap)
+    const {columns, rows, route} = cfgWrap
+    const {cell, next, travel, pressure, sincePop, lift} = pose
+    const contact = pressure * (1-smooth(sincePop/115))
+    // The left grip stays fixed. Let the free edge settle before the next reach.
+    const recoil = sincePop < 0 || sincePop >= 200 ? 0 :
+      3*sin(sincePop*.039)*exp(-sincePop/95)*(1-smooth(sincePop/200))
+    function point(col,row) {
+      const u=col/columns, v=row/rows
+      const d=Math.hypot(col-cell%columns-.5,row-floor(cell/columns)-.5)
+      const dip=contact*6*exp(-d*d*.58)
+      return [95+u*178+v*39+sin(v*TAU+u*3)*4,
+        1005+v*164-u*34+sin(u*8+v*3)*5+dip+u*recoil]
+    }
+    const center = i => point(i%columns+.5,floor(i/columns)+.5)
+    const a=center(cell), b=center(next)
+    const x=mix(a[0],b[0],travel), y=mix(a[1],b[1],travel)-lift
     save(() => {
-      g.clip(
-        new Path2D(
-          'M545 548 H905 L942 562 V903 L852 882 L740 883 L690 896 L633 891 L616 923 L604 804 L585 758 L545 688Z',
-        ),
-      )
-      pic(sleeping, 0, 0, 941, 1672)
-    })
-    pic(shoulderCel, 530 + sx, 781 + sy, 422, 296)
-
-    const tilt = 0.016 * sin(1.4 * idle) + 0.066 * raise - 0.054 * drop + 0.011 * sin(idle * 3.64)
-    at(751 + sx - 2.6 * cos(1.62 * idle), 826 + sy - 3 * raise + 3 * drop, tilt, 1, () => {
-      pic(headCel, 547 - 751, 563 - 826, 316, 304)
-
-      paint('M-52 24 Q-4 -4 73 -13 Q52 -4 38 -4 Q-2 4 -46 30 Z', '#101628')
-      paint('M-50 24 Q-3 -5 69 -12', null, '#17141a', 2.6)
-    })
-  }
-  // One continuous contour per hand. Only the distal joints follow the key;
-  // all fingers share fixed roots in the painted palm, even between strokes.
-  const keyBed = new Path2D(
-    'M421 1009 Q430 985 445 979 L454 972 Q461 962 473 968 Q485 963 493 971 L504 985 ' +
-    'L500 992 L455 1013 L446 1017 L437 1012 Q424 1017 421 1009Z ' +
-    'M513 981 Q520 958 532 949 L546 949 L561 955 L556 969 L544 970 L524 984Z M524 986 Q525 976 543 979 L551 980 L551 998 L534 996 Q521 993 524 986Z',
-  )
-  const keyCaps = [
-    [429, 1009], [442, 994], [459, 982], [480, 979], [519, 982], [537, 991],
-  ]
-  // Feather the fixed end of each silhouette into the original wrist.
-  const palms = still(164, 85, () => {
-    g.translate(-415, -939)
-    pic(desk, 0, 0, 941, 1672)
-    g.globalCompositeOperation = 'destination-in'
-    save(() => {
-      g.clip(new Path2D('M415 939H514V1024H415Z'))
-      rect(415, 939, 99, 85, lin(464, 997, 469, 1010, '#0000', '#000'))
-    })
-    g.clip(new Path2D('M514 939H579V1024H514Z'))
-    rect(514, 939, 65, 85, lin(547, 0, 563, 0, '#0000', '#000'))
-  })
-  function hands(r) {
-    const travel = cfg.keyTravel * (1 - go(0.02, 0.62))
-    const keys = r.keys
-    const press = (v) => travel * min(1, max(-0.36, v))
-    // The two inner fingertips are foreshortened behind the nearer fingers.
-    const depths = [
-      press(keys[0]), press(keys[1]) * 0.62, press(keys[2]) * 0.78, press(keys[3]),
-      press(keys[4] + keys[7]), press(keys[5] + keys[6]),
-    ]
-    const [p, a, m, i, f, b] = depths
-    // Cover the original contacts once, behind the whole silhouette. Moving
-    // the cap and fingertip together keeps the pad seated through the press.
-    save(() => {
-      g.clip(keyBed)
-      rect(420, 948, 143, 70, '#090f1b')
-      keyCaps.forEach(([x, y], k) => {
-        at(x, y + max(0, depths[k]), -0.22, 1, () =>
-          rect(-10, -2, 20, 10, k < 2 ? '#342f32' : '#192c42', '#080e19', 2, 2))
+      g.clip(armEdge)
+      save(() => {
+        g.clip(tablePatch)
+        rect(80,975,280,220,lin(118,981,317,1110,'#ab632b','#79411c','#532c18','#261920'))
+        for(let i=0;i<52;i++){
+          const v=986+i*4
+          line(96,v,334,v-38+sin(i)*4,i%3?'#ffd9940b':'#290e0b14',1.5)
+        }
+        paint('M154 1146L263 1134L298 1161L208 1189Z','#48271d')
       })
-    })
-    // Draw the left silhouette from the little finger along the knuckles.
-    // The open ends lie inside the wrist. No stroke crosses the palm.
-    const left = new Path2D(`M446 1018
-      Q441 ${1013 + p * 0.5} 436 ${1010 + p}
-      Q420 ${1017 + p} 425 ${1005 + p}
-      C435 ${984 + p} 446 ${1003 + p * 0.55} 455 1002
-      Q454 ${998 + a * 0.4} 446 ${991 + a}
-      Q433 ${994 + a * 0.5} 439 ${986 + a}
-      C452 ${968 + a} 461 ${989 + a * 0.65} 471 990
-      Q460 ${977 + m * 0.55} 454 ${974 + m}
-      C461 ${964 + m} 468 ${966 + m} 475 ${972 + m * 0.65}
-      Q484 ${965 + i * 0.8 + m * 0.26} 493 ${973 + i}
-      C500 ${980 + i * 0.8} 506 982 511 993`)
-    paint(left, lin(435, 985, 507, 1009, '#ec9c62', '#c17d56', '#85554c'), '#211823', 1.8)
-    paint(`M475 ${972 + m * 0.65} Q482 ${980 + m * 0.4} 490 985 Q485 ${978 + m * 0.5} 475 ${972 + m * 0.65}`, '#472625', '#3d2020', 1.2)
-    save(() => {
-      g.clip(left)
-      // Soft shadows below the pads, fading into the palm.
-      for (const [x, y] of [[434, 1011 + p], [444, 993 + a], [456, 976 + m]]) {
-        dot(x, y, 11, rad(x, y, 11, '#59230dbb', '#83371466', '#87371500'))
+      const outline=new Path2D()
+      for(let i=0;i<=columns;i++) outline.lineTo(...point(i,0))
+      for(let i=1;i<=rows;i++) outline.lineTo(...point(columns,i))
+      for(let i=columns-1;i>=0;i--) outline.lineTo(...point(i,rows))
+      for(let i=rows-1;i>=0;i--) outline.lineTo(...point(0,i))
+      outline.closePath()
+      paint(outline,lin(100,1010,300,1110,'#fff2d050','#bcecff33','#e4faff54','#a2caeb27'),'#ffeacc9c',1.6)
+      save(() => {
+        g.clip(outline)
+        for(let j=1;j<columns;j++){
+          const seam=new Path2D()
+          for(let k=0;k<=rows;k++)seam.lineTo(...point(j,k))
+          paint(seam,null,j%3?'#ecfaff37':'#fffce966',j%3?1:2.5)
+        }
+        for(let i=0;i<columns*rows;i++){
+          const [cx,cy]=center(i)
+          const last=route.indexOf(i)
+          const ago=(pose.index-last+route.length)%route.length
+          const spent=last>=0 && (ago===0 ? sincePop>=0 : ago<=pose.step && ago<route.length-1)
+          const squeeze=i===cell ? contact : 0
+          at(cx,cy,-.21,1,()=>{
+            const r=8.9+.35*sin(i*7)
+            const h=r*(spent ? .76 : .94-.22*squeeze)
+            oval(0,1,r,h,'#351c1930','#39212c66',1.2)
+            if(spent){
+              oval(0,0,r,h,'#abdbeb30','#e5f4ff80',1)
+              paint('M-7 -3L1 1L6 -5L2 1L3 6L0 2Z','#e8faffba')
+              return
+            }
+            oval(0,0,r,h,lin(0,-h,0,h,'#dcffff8a','#8dccff1f','#44719e44','#ccf8ff8c'),'#f6fcff98',1)
+            oval(-3,-h*.57,3.35,1.55,'#fffdf4',null,0,-.48)
+            paint('M2 6Q6 5 7 1',null,'#efffffaa',1.2)
+          })
+        }
+      })
+      save(() => {
+        g.clip(thumbMask)
+        pic(desk,0,0,941,1672)
+      })
+      // Bend the index at the knuckle as the wrist follows the target.
+      const kx=x+41, ky=y-25-5*contact
+      const wx=x+81, wy=y-23+lift*.28
+      oval(x+5,y+lift+3,16+lift*.3,6,'#301a204e')
+      // The remaining fingers curl behind the index and meet the thumb.
+      at(wx,wy,0,1,()=>{
+        paint('M-42 12 Q-38 2 -20 3 L-6 13 L-7 41 L-22 42 Q-29 42 -32 34 Q-39 34 -40 26 Q-48 24 -42 12Z',
+          lin(-37,8,-18,39,'#64301e','#a65830','#6c341f'),'#281518',2.5)
+        paint('M-41 25 Q-39 17 -30 15 L-19 20 M-33 34 Q-31 26 -25 25 L-17 29',null,'#52251b',2)
+        paint('M-38 22 Q-34 16 -30 18 M-30 31 Q-28 27 -25 28',null,'#d0844a',1.6)
+      })
+      const hand=new Path2D(`M380 ${wy+54} L${wx+8} ${wy-10}
+        Q${wx} ${wy-15} ${wx-13} ${wy-9}
+        Q${wx-24} ${wy-7} ${kx} ${ky-4} Q${kx-8} ${ky-3} ${x+15} ${y-13}
+        L${x-3} ${y-3} C${x-10} ${y+4} ${x} ${y+8} ${x+11} ${y+4}
+        Q${x+20} ${y+1} ${kx} ${ky+15}
+        Q${wx-24} ${wy+9} ${wx-15} ${wy+13} Q${wx-3} ${wy+26} ${wx-14} ${wy+38}
+        Q${wx-28} ${wy+32} ${wx-37} ${wy+26}
+        C${wx-49} ${wy+21} ${wx-54} ${wy+35} ${wx-43} ${wy+43}
+        Q${wx-9} ${wy+68} ${wx+16} ${wy+65} L371 ${wy+87}Z`)
+      paint(hand,lin(wx,wy-11,wx-19,wy+68,'#ffce94','#d88a52','#ac5f37','#733821'),'#1a1015',2.6)
+      save(()=>{
+        g.clip(hand)
+        paint(`M${x-2} ${y-2} L${kx} ${ky} L${wx} ${wy-9} L367 ${wy+47}`,null,'#ffe0ad',3)
+        oval(wx-40,wy+35,5,7,'#e4a371','#89432a',1.3,-.55)
+        line(x+20,y-11,x+23,y-9,'#aa6036',1.3)
+        line(x+23,y-13,x+25,y-11,'#aa6036',1.1)
+        paint(`M${wx-34} ${wy+29} Q${wx-19} ${wy+42} ${wx-12} ${wy+39}`,null,'#ffba72',1.9)
+        paint(`M${wx-20} ${wy+15} Q${wx-3} ${wy+21} ${wx-7} ${wy+34} L${wx-17} ${wy+29}Z`,'#713721')
+        line(wx-15,wy+14,wx-10,wy+6,'#8f4d34',1.5)
+      })
+      if(sincePop>=0 && sincePop<200){
+        const u=sincePop/200
+        alpha(1-u,()=>at(a[0],a[1],0,1,()=>{
+          for(const angle of [2.7,3.9,4.55,1.4]){
+            const r=10+u*16
+            line(r*cos(angle),r*sin(angle),(r+7)*cos(angle),(r+7)*sin(angle),'#fff7ca',2.6)
+          }
+        }))
       }
-      const rim = new Path2D(`M426 ${1004 + p} Q434 ${989 + p} 447 ${1000 + p * 0.6}
-        M439 ${987 + a} Q449 ${973 + a} 460 ${985 + a * 0.55}
-        M456 ${974 + m} Q464 ${963 + m} 475 ${974 + m * 0.65}
-        M478 ${972 + m * 0.6 + i * 0.42} Q486 ${968 + i} 494 ${976 + i}`)
-      paint(rim, null, lin(431, 1005, 490, 964, '#ffcc90dd', '#ffdfc5ce', '#b9d8ffd0'), 1.55)
     })
-    // The far hand is seen edge-on. Its index bends from a fixed knuckle
-    // while the thumb rocks independently over the space bar.
-    const right = new Path2D(`M566 954
-      C541 953 535 ${946 + f * 0.45} 529 ${955 + f * 0.5}
-      C522 ${965 + f} 509 ${983 + f} 519 ${982 + f}
-      Q524 ${982 + f} 534 ${966 + f * 0.55}
-      Q540 968 551 969 Q558 971 560 979
-      C548 ${984 + b * 0.6} 528 ${974 + b} 526 ${985 + b}
-      C523 ${998 + b} 548 ${993 + b * 0.5} 564 1000`)
-    paint(right, lin(535, 950, 543, 997, '#d79873', '#ac6949', '#8b503a'), '#281a20', 1.9)
-    save(() => {
-      g.clip(right)
-      paint(`M516 ${981 + f} Q531 ${963 + f * 0.55} 534 ${964 + f * 0.55} L552 969`,
-        null, '#713c2d91', 5)
-      paint(`M518 ${973 + f} Q530 ${950 + f * 0.5} 535 ${952 + f * 0.35} L565 955`,
-        null, '#c2dcffbf', 1.6)
-      oval(532, 987 + b, 5, 4.7, '#d4895e', '#8d4930', 1.3)
-    })
-    pic(palms, 415, 939, 164, 85)
   }
   function coffee() {
     // The plume rises in rolling curls and thins with age.
@@ -405,12 +311,6 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
         alpha(0.69, () => paint(path, null, color, 3.4))
       }
     })
-  }
-  function workAtDesk() {
-    const beat = rhythm(idle - max(0, t - 0.18))
-    posture(beat)
-    hands(beat)
-    alpha(1 - go(0.68, 1), () => editor(beat))
   }
 
   // City coordinates refer to the skyline painting at 941 x 1672.
@@ -1060,11 +960,9 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     alpha(reveal, playingBox)
   }
   const soft = createCanvas(300, 534)
-  const preview = createCanvas(864, 720)
-  const recordAt = cfg.recordAtMs / 1000
   const cutAt = cfg.cutAtMs / 1000
   const openAt = cfg.openAtMs / 1000
-  const arrival = 8.32, turnAt = arrival + 0.4, phoneAt = recordAt - 1.17
+  const arrival = 8.32, turnAt = arrival + 0.4, overheadAt = cfg.overheadAtMs / 1000
   function caption(text, x, y, size, color = cream) {
     g.textAlign = 'center'
     g.textBaseline = 'middle'
@@ -1076,100 +974,8 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     rect(118, 1074, 484, 68, '#082433ec', '#daa962', 2, 34)
     caption(text, 360, 1106, 29)
   }
-  // Both panes stay visible together. Use alpha compositing for the locked
-  // toy so browsers without canvas filters cannot reveal its paint early.
-  const silhouettes = new WeakMap()
-  function silhouetteOf(toy) {
-    if (!silhouettes.has(toy)) {
-      const silhouette = createCanvas(256, 256)
-      const ctx = silhouette.getContext('2d')
-      ctx.drawImage(toy, 0, 0, 256, 256)
-      ctx.globalCompositeOperation = 'source-in'
-      ctx.fillStyle = '#1d2331'
-      ctx.fillRect(0, 0, 256, 256)
-      silhouettes.set(toy, silhouette)
-    }
-    return silhouettes.get(toy)
-  }
-  function capturePanes(feed) {
-    rect(-197, -94, 306, 183, '#0c1e2f', null, 0, 20)
-    rect(-190, -75, 133, 144, lin(0, -75, 0, 69, '#fff6ce', '#f9ce8b'), '#a56832', 2, 18)
-    const slot = 128 / feed.toys.length
-    if (feed.toys.length > 1) line(-123, -58, -123, 52, '#ad693b66', 2)
-    feed.toys.forEach((toy, index) => {
-      const x = -187 + (index + 0.5) * slot
-      const size = slot - 6
-      if (!toy) caption('?', x, -4, slot * 0.8, '#95491c')
-      else pic(feed.revealed ? toy : silhouetteOf(toy), x - size / 2, -3 - size / 2, size, size)
-    })
-    save(() => {
-      const clip = new Path2D()
-      clip.roundRect(-42, -76, 146, 146, 18)
-      g.clip(clip)
-      g.drawImage(feed.sheet, feed.x - 78, feed.y - 78, 156, 156, -42, -76, 146, 146)
-    })
-    rect(-42, -76, 146, 146, null, '#88d6df', 2, 18)
-  }
-  // Keep the camera in the upper part of the scene as the package opens.
-  function phone(recorded, feed = firstFeed, docked = false, panes = feed ? go(14.04, 14.66) : 0) {
-    const enter = docked ? 1 : go(phoneAt, recordAt), dock = docked ? 1 : go(12.95, 14.6)
-    if (panes < 1) {
-      const k = master.width / 720
-      preview.getContext('2d').drawImage(master, 0, (430 - 90 * dock) * k,
-        master.width, 600 * k, 0, 0, preview.width, preview.height)
-    }
-    // Sweep above the lid and settle before the REC hit target is enabled.
-    const fly = 1 - enter, settle = docked ? 0 : bump(t, phoneAt + 0.46, recordAt - 0.24, recordAt - 0.24, recordAt)
-    const x = 360 + fly * fly * 710 - settle * 5
-    const y = 220 + fly * 320 - sin(PI * enter) * 113 - settle * 9 - dock * 75
-    const angle = 0.41 * fly - 0.048 * sin(PI * enter) - settle * 0.016
-    at(x, y, angle, 1 - dock * 0.16 + fly * 0.17, () => {
-      for (let i = 3; i > 0; i--)
-        rect(-250 - 6 * i, -103 - 4 * i, 500 + 12 * i, 232 + 10 * i, '#000d1826', null, 0, 54)
-      rect(-249, -109, 506, 245, '#0006', null, 0, 55)
-      rect(-253, -120, 506, 246, '#a75b27', '#492113', 5, 48)
-      rect(-253, -124, 506, 242, lin(0, -124, 0, 118, '#fff0b0', '#de8b42', '#ffc672'), '#653313', 4, 48)
-      rect(-241, -113, 482, 220, '#2c1c1b', '#ffde97', 3, 40)
-      rect(-229, -104, 458, 202, '#101e2c', '#080c11', 3, 32)
-      alpha(1 - panes, () => {
-        const mask = new Path2D()
-        mask.roundRect(-191, -99, 287, 192, 17)
-        g.clip(mask)
-        pic(preview, -191, -123, 287, 240)
-        rect(-191, -99, 287, 192, '#002e3e14')
-      })
-      alpha(panes, () => capturePanes(feed))
-      dot(-216, -45, 8, '#071c2b', '#46647b', 1.4)
-      dot(-217, -47, 3, '#84bdcb')
-      rect(-219, -29, 6, 55, '#526271', null, 0, 3)
-      const lock = docked ? 0 : bump(t, recordAt - 0.43, recordAt - 0.19, recordAt - 0.17, recordAt + 0.03)
-      const bracket = lock > 0.5 ? '#ffda77' : '#fff9dc'
-      if (panes < 0.5) for (const h of [-1, 1]) for (const v of [-1, 1]) {
-        const X = -47 + h * (125 - 16 * lock), Y = -3 + v * (78 - 10 * lock)
-        line(X, Y, X - 24 * h, Y, bracket, 3)
-        line(X, Y, X, Y - 22 * v, bracket, 3)
-      }
-      if (recorded === null) {
-        dot(170, 0, 49, '#0d1b27', '#fff9df', 4)
-        const ready = go(recordAt - 0.23, recordAt)
-        if (!ready) return
-        const pulse = (idle % 1.9) / 1.9
-        alpha(0.62 * (1 - pulse) * ready, () =>
-          oval(170, 0, 51 + 18 * pulse, 51 + 18 * pulse, null, '#ffb89d', 2.4))
-        halo(170, 0, 75, '#ff5537', ready * (0.48 + 0.24 * cos(TAU * pulse)))
-        dot(170, 0, 41 * ready, lin(170, -40, 170, 43, '#ff664b', '#de1428'))
-        alpha(smooth((ready - 0.75) * 4), () => caption('REC', 170, -1, 27, '#fff'))
-      } else {
-        dot(165, -18, 12, sin(recorded * TAU) > -0.6 ? '#ff4635' : '#ae2424')
-        caption('REC', 165, 14, 23, '#ffded0')
-        const secs = floor(recorded)
-        const stamp = [floor(secs / 60), secs % 60].map(n => String(n).padStart(2, '0')).join(':')
-        caption(stamp, 165, 49, 23, '#fff')
-      }
-    })
-  }
   function cutScene(progress) {
-    const enter = go(recordAt, cutAt), exit = go(openAt, openAt + 0.48)
+    const enter = go(overheadAt, cutAt), exit = go(openAt, openAt + 0.48)
     const start = 90 * 720 / 566, end = 720 - start, y = 574 * 1280 / 1006
     const tip = mix(start, end, progress)
     if (progress > 0) alpha(1 - exit, () => {
@@ -1472,7 +1278,7 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
   }
   const fog = makeFog()
   function driftFog(front) {
-    const amount = go(3.7, 4.97) * (1 - go(arrival, phoneAt) * 0.72)
+    const amount = go(3.7, 4.97) * (1 - go(arrival, overheadAt) * 0.72)
     const phase = idle * (front ? 0.18 : 0.107)
     alpha(amount * (front ? 0.23 : 0.27), () => {
       const offset = 165 * sin(phase)
@@ -1551,11 +1357,11 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       }
     })
   }
-  function dream(recorded, cut, view, docked = false) {
-    const d = parcelDistance(t), turn = go(turnAt, phoneAt)
+  function dream(cut, view, returning = false) {
+    const d = parcelDistance(t), turn = go(turnAt, overheadAt)
     const settle = bump(t, arrival - 0.15, arrival + 0.13, arrival + 0.13, turnAt + 0.06)
     const attention = go(6.2, arrival)
-    for (let i = docked ? 0 : 3; i >= 1; i--) {
+    for (let i = returning ? 0 : 3; i >= 1; i--) {
       const behind = d - 422 * i
       const depth = sat((behind - 300) / 1220)
       alpha((0.63 - 0.32 * attention) * smooth(depth * 3) * (1 - turn), () => {
@@ -1593,17 +1399,14 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
         stickerLight(232, 606, bump(t, 7.87, arrival + 0.08, arrival + 0.14, turnAt))
       })
     }))
-    if (!docked) alpha(1 - focus, () => driftFog(true))
-    if (t < phoneAt && !docked) return
-    if (recorded !== null) cutScene(cut)
-    phone(recorded, firstFeed, docked)
-    if (recorded === null) alpha(go(recordAt - 0.29, recordAt), () => hint('Chạm REC để ghi lại ký ức'))
-    else alpha(go(recordAt, cutAt) * (1 - go(openAt, openAt + 0.19)), () =>
+    if (!returning) alpha(1 - focus, () => driftFog(true))
+    if (t < overheadAt) return
+    cutScene(cut)
+    alpha(go(overheadAt, cutAt) * (1 - go(openAt, openAt + 0.19)), () =>
       hint('Kéo dao sang phải để mở hộp'))
   }
 
-  // The key contacts and ventilation bed share the same 12 second loop as the
-  // hands. No network, microphone access, or decoding on the first tap.
+  // Keep the room ambience while the keyboard sits idle.
   const roomRate = 24000
   function createRoomTone() {
     const bed = new Float32Array(phraseTime * roomRate)
@@ -1624,24 +1427,6 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       bed[i] =
         (0.0026 * hum + 0.034 * low + (0.006 + passing * 0.019) * (mid - low)) *
         bump(time, 0, 0.032, 11.968, 12)
-    }
-    for (let [hit, k] of phrase) {
-      const pitch = (k === 7 ? 0.75 : 1) + 0.09 * noise()
-      const weight = 0.82 + 0.18 * noise() + (k === 7 ? 0.18 : 0)
-      // A muted bottom-out, keycap resonance and a quieter release.
-      for (let up = 0; up < 2; up++) {
-        const start = round((hit + up * 0.066) * roomRate)
-        let filtered = 0
-        for (let i = 0; i < 3120; i++) {
-          let s = i / roomRate,
-            f = s * TAU * pitch * (1 + 0.29 * up)
-          filtered += 0.5 * (noise() - filtered)
-          const body = 0.117 * sin(284 * f) * exp(-s * 100) + 0.071 * sin(747 * f) * exp(-s * 138)
-          const cap = 0.037 * sin(1279 * f) * exp(-s * 168) + 0.028 * sin(3179 * f) * exp(-s * 274)
-          bed[start + i] +=
-            weight * (up ? 0.32 : 1) * min(1, s * 1900) * (body + cap + 0.23 * filtered * exp(-s * 132))
-        }
-      }
     }
     return bed
   }
@@ -1683,42 +1468,48 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       Y = 836 + 91 * lean - 310 * lift
     return { x: 360 - s * X, y: 640 - s * Y, s }
   }
+  // Match the small pockets on the held sheet to the one laid on the carton.
+  const laidWrap = still(244,112,()=>{
+    save(()=>{
+      g.transform(14.1,-4.4,12,7.4,14,44)
+      rect(0,0,9,8,lin(0,0,9,8,'#976036','#cc9154','#835337'),'#ffe6b1',.1)
+      for(let i=0;i<72;i++){
+        const x=i%9+.5, y=floor(i/9)+.5
+        dot(x,y,.45,'#b5e2ff45','#fff4dfaf',.055)
+        oval(x-.17,y-.15,.14,.07,'#fff9e3')
+      }
+    })
+  })
   function room(cam) {
     save(() => {
       g.translate(cam.x, cam.y)
       g.scale(cam.s, cam.s)
-      const h = go(0.99, 1.14),
-        rest = go(1.5, 1.7)
-      pic(desk, 0, 0, 941, 1672)
-      if (h < 1) workAtDesk()
-      // Restrict the keyframes to the actor. The city and the stickers do not move.
-      if (h > 0)
-        save(() => {
-          g.clip(
-            new Path2D(
-              'M335 954L378 930L389 831L463 703L550 680L563 545L936 550L954 584L954 1409L594 1380L503 1219L453 1152L390 1142L404 1076L335 1037Z',
-            ),
-          )
-          alpha(h, () => {
-            // Keep the same distant buildings behind the moving silhouette.
-            pic(nod, 0, 0, 941, 1672)
-            save(() => {
-              g.clip(
-                new Path2D(
-                  'M503 530 H941 V838 L738 838 L704 798 L667 748 L635 719 L592 723 L565 738 L536 736 L512 703 Z',
-                ),
-              )
-              pic(sleeping, 0, 0, 941, 1672)
-            })
-          })
-          alpha(rest, () => pic(sleeping, 0, 0, 941, 1672))
-        })
-      label(197, 1208, 82, 56, -0.315, true)
-      alpha(1 - go(2.35, 3.48), coffee)
+      const {nodMs,restMs,blendMs}=cfg.sleepPose
+      const lower=smooth((t*1000-nodMs)/blendMs)
+      const asleep=smooth((t*1000-restMs)/blendMs)
+      if(lower<1){
+        pic(desk,0,0,941,1672)
+        deskWrap()
+      }
+      if(asleep<1) alpha(lower,()=>pic(nod,0,0,941,1672))
+      alpha(asleep,()=>pic(rest,0,0,941,1672))
+      alpha(lower,()=>pic(laidWrap,11,1114,244,112))
+      // Keep the original skyline and road exactly aligned with the traffic.
+      save(() => {
+        g.clip(new Path2D('M0 0H941V540H540V620H0Z'))
+        pic(skyline, 0, 0, 941, 1672)
+      })
+      editor()
+      save(() => {
+        g.translate(24,-43)
+        alpha(1 - go(2.35, 3.48), coffee)
+      })
       sky()
-      traffic()
+      save(() => {
+        if(lower<1) g.clip(new Path2D('M0 0H941V643H340L300 703H0Z'))
+        traffic()
+      })
       alpha(1 - go(0, 0.49), overlay)
-      stickerLight(165, 1222, bump(t, 1.54, 2.06, 2.12, 2.76))
     })
   }
   // Paint a souvenir with the actual unlocked toy(s). The low-resolution
@@ -1855,28 +1646,26 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     for (let x = 1; x < 720; x += 4) line(x, 0, x, 1280, '#0756730a', 1)
     for (let y = 1; y < 1280; y += 4) line(0, y, 720, y, '#f3ffdf0c', 1)
   }, 1)
-  // Transfer the same animation clock and recorder to the game canvas.
+  // Transfer the same animation clock to the game canvas.
   // The game clock already excludes Space, pause menus and background time.
-  function continueStream(start, recordedAt) {
+  function continueStream(start) {
     master = board
     g = board.getContext('2d')
-    desk = nod = sleeping = menu = mist = parcelArt = null
-    firstFeed = null
+    skyline = desk = nod = rest = menu = mist = parcelArt = null
     t = cfg.durationMs / 1000
-    // Cache only the scenery. The camera and film must update together on
+    // Cache only the scenery. The carton and film must update together on
     // every press frame even when the display runs faster than the stream.
     const backdrop = createCanvas(720, 1280)
     const bg = backdrop.getContext('2d')
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     let lastBackground = -Infinity, lastGlow = 0, print
-    function snapshot(feed) {
+    function snapshot() {
       // The board is also our destination after the intro. Cache only the
       // transparent carton to avoid sampling previously painted frames.
       if (sheetImage === board) sheetImage = createCanvas(board.width, board.height)
       const layer = sheetImage.getContext('2d')
       layer.clearRect(0, 0, board.width, board.height)
       layer.drawImage(board, 0, 0)
-      firstFeed = feed
     }
     function stage(fn) {
       save(() => {
@@ -1905,11 +1694,8 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
     }
     return {
       background,
-      monitor(feed) {
-        stage(() => phone(idle - recordedAt, feed))
-      },
-      remember(feed, ids, art, title, level) {
-        snapshot(feed)
+      remember(ids, art, title, level) {
+        snapshot()
         print = makePrint(ids, art, title, level)
       },
       prepareParcel: snapshot,
@@ -1928,14 +1714,13 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
               at(360-85*swing,640+(quiet ? 0 : 1070*slide),-.13*swing,1-(quiet ? 0 : .23*slide),
                 () => pic(sheetImage,-360,-640,720,1280))
             })
-            phone(idle-recordedAt, firstFeed, true, 1-smooth(age/450))
             return
           }
           showPrint(print, 1, away, quiet)
           if (away === 1) print = null
-          // Reuse the original bends, lid, blade and flaps without replaying Sleep or REC.
+          // Reuse the original bends, lid, blade and flaps without replaying the desk scene.
           t = opening ? openAt+age/1000 : mix(4.84,cutAt,sat(age/cfg.nextParcelMs))
-          dream(idle-recordedAt, sequence.cut, overhead, true)
+          dream(sequence.cut, overhead, true)
         })
       },
     }
@@ -1943,11 +1728,11 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
 
   function streamLight(view) {
     driftFog(false)
-    const softness = 1 - 0.32 * go(6.24, arrival) + 0.16 * go(turnAt, phoneAt)
+    const softness = 1 - 0.32 * go(6.24, arrival) + 0.16 * go(turnAt, overheadAt)
     alpha(go(2.9, 4.35) * cfg.flowBrightness * softness, () => memoryFlow(view))
   }
   let lastMemory = 0
-  function frame(time, clock, silent, recorded = null, cut = 0) {
+  function frame(time, clock, silent, cut = 0) {
     muted = silent
     t = time
     idle = clock
@@ -1981,7 +1766,7 @@ export function createIntroArt(master, board, images, cfg, firstFeed) {
       const view = flowView(cam, go(4.74, 6.35))
       memories()
       streamLight(view)
-      if (memory === 1) dream(recorded, cut, view)
+      if (memory === 1) dream(cut, view)
       else driftFog(true)
     })
   }

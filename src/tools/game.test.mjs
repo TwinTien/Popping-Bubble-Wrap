@@ -474,6 +474,22 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
 
 import { Cascade, filmArea, parcels } from '../public/cascade.js'
 import { ParcelSequence, bindTape } from '../public/intro.js'
+import { deskWrapPose } from '../public/intro-art.js'
+
+test('idle desk presses one new bubble each beat and lifts before moving', () => {
+  const cfg = tuning.dream.deskWrap
+  const at = beat => deskWrapPose(beat*cfg.beatMs/1000,cfg)
+  assert.equal(new Set(cfg.route).size,cfg.route.length)
+  for(let i=0;i<cfg.route.length;i++){
+    const hold = at(i+.4), burst = at(i+.51), lifted = at(i+.82)
+    assert.ok(hold.cell>=0 && hold.cell<cfg.columns*cfg.rows)
+    assert.equal(hold.lift,0)
+    assert.ok(hold.sincePop<0 && burst.sincePop>=0)
+    assert.equal(burst.pressure,1)
+    assert.ok(lifted.lift>0 && lifted.travel>0)
+    assert.equal(lifted.next,at(i+1.01).cell)
+  }
+})
 
 test('a memory waits for Next, then waits for a complete cut before the next board', () => {
   const cfg = tuning.dream

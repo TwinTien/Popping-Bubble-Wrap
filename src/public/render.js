@@ -125,7 +125,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   const output = display.getContext('2d', { alpha: Boolean(scene) })
   // Float over the level selector without intercepting any pointer events.
   let lensContext
-  if (scene && game.cfg.gameplayOnly && game.cfg.magnifier) {
+  if (scene && game.cfg.magnifier) {
     const layer = document.createElement('canvas')
     layer.width = layer.height = 2 * (game.cfg.magnifier.radius + 60)
     layer.hidden = true
@@ -1011,20 +1011,6 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
         output.fillRect(0,0,1530,2720)
       }
-      // Keep live touches in focus. Only auto-zoom a fully charged pocket while idle.
-      const full = game.highlights
-      const zoom = full && preview?.id == null && t - full.t > 120 &&
-        t - full.t < 1500 && game.charge[full.i] === 5
-      const sample = cells[zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
-      const feed = {
-        sheet: canvas, x: sample.x, y: sample.y + kick,
-        toys: game.prizeSlots.map(prize => game.opened(prize) ? art[prize.toy] : null),
-        revealed: t >= game.revealAt,
-      }
-      output.restore()
-      stream?.monitor(feed)
-      output.save()
-      output.scale(display.width / 1530, display.height / 2720)
       prizeConfetti(output,game,t,reduced)
       if(rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
@@ -1033,7 +1019,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
       }
       output.restore()
-      return feed
+      return
     }
     monitor(t, frames)
     if (mode === 'won') confetti(t)
