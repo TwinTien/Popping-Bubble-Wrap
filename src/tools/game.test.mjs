@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { Game, cells } from '../public/game.js'
 import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
 import { makeToyBuffers } from '../public/toy-audio.js'
-import { createHaptics, duckCue, Sound } from '../public/audio.js'
+import { createHaptics, duckCue, Sound, popSound, popSlots, popSlot } from '../public/audio.js'
 import { sheetMotion, magnifierPose } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
 const cfg = { ...tuning, freePlay: false }
@@ -47,6 +47,22 @@ test('clear bubbles give, resist, then tear, and kicked neighbors settle', () =>
       assert.ok(++steps*dt < 1.2, 'spring settles')
     }
     assert.ok(peak > 3 && peak < 15)
+  }
+})
+
+test('every recorded pop starts at once and ends in silence', () => {
+  const wav = readFileSync(new URL('../public/assets/'+popSound, import.meta.url))
+  const rate = wav.readUInt32LE(24), slot = Math.round(popSlot*rate)
+  const at = i => wav.readInt16LE(44+i*2)/32768
+  assert.equal((wav.length-44)/2, slot*popSlots)
+  for (let k=0;k<popSlots;k++) {
+    const peak = (from,to) => {
+      let top = 0
+      for (let i=Math.round(from*rate);i<Math.round(to*rate);i++) top = Math.max(top,Math.abs(at(k*slot+i)))
+      return top
+    }
+    assert.ok(peak(0,.016) > .6, 'pop '+k+' is immediate')
+    assert.ok(peak(.126,popSlot) < .01, 'pop '+k+' does not click off')
   }
 })
 

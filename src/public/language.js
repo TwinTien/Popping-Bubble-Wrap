@@ -345,9 +345,23 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     }
     wrap.replaceChildren(...spots.keys())
   }
+  // iPhone starts audio only when a finger lifts, never when it lands. Sounds sent to a sleeping
+  // context would all fire at once later, so keep just the latest pop and drop the rest.
+  let missed
   function wake() {
-    if (sound.ctx?.state !== 'running') sound.ctx?.resume().catch(()=>{})
+    const ctx = sound.ctx
+    if (!ctx || ctx.state === 'running') return
+    ctx.resume().then(() => {
+      if (missed && performance.now()-missed.time < 260) sound.play(...missed.args)
+      missed = null
+    }).catch(()=>{})
   }
+  function voice(...args) {
+    if (!sound.ctx || sound.ctx.state === 'running') sound.play(...args)
+    else if (args[0] === 'wrapPop') missed = {args,time:performance.now()}
+  }
+  const wakeEvents = ['touchend','pointerup','click','keydown']
+  for(const event of wakeEvents) window.addEventListener(event,wake,true)
   const strokes = new Map()
   function buzz(ms) {
     if (!(navigator.maxTouchPoints > 0) || !navigator.vibrate) return
@@ -384,8 +398,8 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     cell.classList.add('flat')
     // A longer squeeze stores more air, so it bursts harder.
     const force = Math.min(1, (performance.now()-squeeze.start)/clear.holdMs)
-    if (squeeze.voiced) sound.play('snap',cell)
-    sound.play('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/innerWidth)))
+    if (squeeze.voiced) voice('snap',cell)
+    voice('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/innerWidth)))
     buzz(cfg.haptics.popMs)
     if (reduced) return
     around(cell,(other,dx,dy,near)=>{
@@ -435,7 +449,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
       body.p = depth
       body.x = Math.sin(time*.19)*shake
       body.y = Math.cos(time*.23)*shake
-      if (squeeze.voiced) sound.play('stretch',cell,depth)
+      if (squeeze.voiced) voice('stretch',cell,depth)
       around(cell,(other,dx,dy,near)=>{
         const pulled = bodyOf(other)
         pulled.tx -= dx*depth*near*clear.pull*grid.size
@@ -490,7 +504,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     const now = performance.now()
     if (now-crinkled < 70) return
     crinkled = now
-    sound.play('crumple')
+    voice('crumple')
     buzz(cfg.haptics.crumpleMs)
     if (!reduced) cell.animate([{transform:'scale(1)'},{transform:'scale(.86,.9)',offset:.3},
       {transform:'scale(1.03)',offset:.7},{transform:'scale(1)'}],{duration:190,easing:'ease-out'})
@@ -503,7 +517,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     placeDent(cell,x,y)
     cell.style.setProperty('--p',0)
     cell.classList.add('pinch')
-    if (squeeze.voiced) sound.play('press',cell)
+    if (squeeze.voiced) voice('press',cell)
     buzz(cfg.haptics.touchMs)
     squeezes.set(cell,squeeze)
     wakeFilm()
@@ -518,7 +532,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     cancelAnimationFrame(active.frame)
     active.button.style.removeProperty('--depth')
     active.button.classList.remove('pressing')
-    sound.play('release',-1,Math.max(.2,active.pressure))
+    voice('release',-1,Math.max(.2,active.pressure))
     // Trapped air pushes the dome back up when the finger slides away.
     if (!reduced) active.button.animate([{transform:'scale('+(1+clear.swellLarge[0]*active.pressure)+')'},{transform:'scale(.95)',offset:.35},
       {transform:'scale(1.03)',offset:.68},{transform:'scale(1)'}],{duration:260,easing:'ease-out'})
@@ -581,11 +595,10 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
       chosen = true
       abort.abort()
       cancelAnimationFrame(squeezeFrame)
-      for(const [cell,squeeze] of squeezes) if(squeeze.voiced) sound.play('snap',cell)
+      for(const [cell,squeeze] of squeezes) if(squeeze.voiced) voice('snap',cell)
       for(const cell of bodies.keys()) cell.style.removeProperty('transform')
-      sound.play('snap',-1)
-      sound.play('squeezePop',0,false,2)
-      sound.play('wrapPop',.3,force,0,'large')
+      voice('snap',-1)
+      voice('wrapPop',.3,force,0,'large')
       buzz(cfg.haptics.clearMs)
       button.classList.remove('pressing')
       button.classList.add('flat')
@@ -597,6 +610,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
       setTimeout(()=>{
         cancelAnimationFrame(animation)
         root.remove()
+        for(const event of wakeEvents) window.removeEventListener(event,wake,true)
         textures.forEach(url => URL.revokeObjectURL(url))
         stage.inert = false
         resolve(button.lang)
@@ -605,7 +619,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     function begin(button,id,x,y) {
       if(active || chosen) return
       wake()
-      sound.play('press',-1)
+      voice('press',-1)
       button.classList.add('pressing')
       buzz(cfg.haptics.touchMs)
       if (x===undefined) for(const name of ['--px','--py','--ux','--uy']) button.style.removeProperty(name)
@@ -618,7 +632,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
         const depth = Math.min(1,Math.max(held,fast))
         active.pressure = depth
         button.style.setProperty('--depth',depth.toFixed(3))
-        sound.play('stretch',-1,depth)
+        voice('stretch',-1,depth)
         if(depth>=1) burst(button)
         else active.frame=requestAnimationFrame(press)
       }

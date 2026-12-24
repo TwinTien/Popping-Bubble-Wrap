@@ -23,6 +23,10 @@ export function createHaptics(cfg, vibrate) {
 
 export const duckSound = 'toy-duck.mp3'
 export const rattleSound = 'rattle.wav'
+// Seven recorded bubble wrap pops, one per 5733-sample slot (130 ms at 44.1 kHz).
+// Cut from the ASMR clip Bao supplied in Docs/ (video Dqn_9C5U7s0).
+export const popSound = 'bubble-pops.wav'
+export const popSlots = 7, popSlot = .13
 
 // Keep the source MP3 intact. Remove encoder padding and lead-in for short hints.
 export function duckCue(ctx, decoded) {
@@ -36,6 +40,17 @@ export function duckCue(ctx, decoded) {
   }
   return cue
 }
+
+// The same noise on every load and device, so a phone and a desktop share one set of sounds.
+export function steadyNoise(seed) {
+  return () => {
+    seed = seed + 0x6D2B79F5 | 0
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed)
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+    return ((t ^ t >>> 14) >>> 0) / 4294967296
+  }
+}
+const filmRate = 44100
 
 export const backgroundMusic = 'intro/lullaby-loop.mp3'
 
@@ -59,6 +74,13 @@ export class Sound {
     this.prepareFilm()
     if (this.cfg.freePlay || effectsOnly) {
       this.toys = makeToyBuffers(ctx)
+      if (!effectsOnly) try {
+        const response = await fetch(asset(popSound))
+        if (!response.ok) throw new Error('HTTP ' + response.status)
+        this.wrapPops = await ctx.decodeAudioData(await response.arrayBuffer())
+      } catch (err) {
+        console.warn('Using synthesized pops', err)
+      }
       await Promise.all([[0, duckSound], [6, rattleSound]].map(async ([id, file]) => {
         try {
           const response = await fetch(asset(file))
@@ -114,15 +136,15 @@ export class Sound {
     this.sfx.connect(peak).connect(this.out)
   }
   prepareFilm() {
-    const ctx = this.ctx
+    const ctx = this.ctx, random = steadyNoise(20)
     // Original plastic Foley, precomputed to avoid audio work during the roll.
     for (let i = 0; i < 6; i++) {
-      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.21), ctx.sampleRate)
+      const buf = ctx.createBuffer(1, Math.ceil(filmRate * 0.21), filmRate)
       const samples = buf.getChannelData(0)
       let prev = 0
       for (let j = 0; j < samples.length; j++) {
-        const x = j / ctx.sampleRate,
-          n = Math.random() * 2 - 1
+        const x = j / filmRate,
+          n = random() * 2 - 1
         const tone = Math.sin(6.283 * (0.88 + 0.05 * i) * (161 * x + 1.7 * (1 - Math.exp(-340 * x))))
         samples[j] =
           i === 5
@@ -136,38 +158,17 @@ export class Sound {
       }
       this.buffers[i] = buf
     }
-    // Clear wrap: a sharp tear, a hollow pock, a puff of air and a few settling film ticks.
-    this.wrapPops = Array.from({length:5}, (_, i) => {
-      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .17), ctx.sampleRate)
-      const samples = buf.getChannelData(0)
-      const hollow = 640 + 85 * i
-      const ticks = [.038, .061, .094].map(t => t + .014 * Math.random())
-      let prev = 0, air = 0
-      for (let j = 0; j < samples.length; j++) {
-        const x = j / ctx.sampleRate, n = Math.random() * 2 - 1
-        air += (n - air) * .22
-        let tail = 0
-        for (const t of ticks) if (x > t) tail += Math.exp(-(x - t) * 1500)
-        samples[j] = .62 * (n - prev) * Math.exp(-x * 620) +
-          .5 * Math.sin(6.283 * (hollow * x + 1.5 * (1 - Math.exp(-260 * x)))) * Math.exp(-x * 105) +
-          .5 * Math.sin(6.283 * (165 * x + 1.3 * (1 - Math.exp(-120 * x)))) * Math.exp(-x * 48) +
-          .5 * air * Math.min(1, x * 700) * Math.exp(-x * 44) +
-          .07 * (n - prev) * tail
-        prev = n
-      }
-      return buf
-    })
     // Micro-creases over a soft bed of noise. Each grip gets a different starting offset.
-    this.film = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    this.film = ctx.createBuffer(1, filmRate, filmRate)
     const data = this.film.getChannelData(0)
     let crease = 0, pitch = 0
-    const decay = Math.exp(-440 / ctx.sampleRate)
+    const decay = Math.exp(-440 / filmRate)
     for (let i = 0; i < data.length; i++) {
-      if (Math.random() < 48 / ctx.sampleRate) {
-        crease = 0.25 + Math.random() * 0.6
-        pitch = (980 + 2300 * Math.random()) * 2 * Math.PI / ctx.sampleRate
+      if (random() < 48 / filmRate) {
+        crease = 0.25 + random() * 0.6
+        pitch = (980 + 2300 * random()) * 2 * Math.PI / filmRate
       }
-      data[i] = (Math.random() * 2 - 1) * (0.11 + crease * 0.6) + 0.33 * crease * Math.sin(i * pitch)
+      data[i] = (random() * 2 - 1) * (0.11 + crease * 0.6) + 0.33 * crease * Math.sin(i * pitch)
       crease *= decay
     }
   }
@@ -373,22 +374,23 @@ export class Sound {
         }
         break
       }
-      // n keeps one voice per bubble, strong is stored air, chain is stereo position.
+      // n picks the recording, strong is stored air, chain is stereo position. Pitch stays as recorded.
       case 'wrapPop': {
+        if (!this.wrapPops) { this.play('squeezePop', 0, false, 1); break }
+        let slot = color === 'large' ? 0 : Math.floor(n * popSlots) % popSlots
+        if (slot === this.lastPop) slot = (slot + 1) % popSlots
+        this.lastPop = slot
         const source = this.ctx.createBufferSource(), level = this.ctx.createGain()
-        source.buffer = this.wrapPops[Math.floor(n * 5) % 5]
-        source.playbackRate.value = 1.14 - .2 * strong + .16 * (n * 7 % 1) + .03 * Math.random()
-        level.gain.value = .8 + .3 * strong
-        // Four pockets of air tear lower and slower than one.
-        if (color === 'large') source.playbackRate.value *= .66
+        source.buffer = this.wrapPops
+        level.gain.value = (color === 'large' ? .84 : .66) + .12 * strong
         let last = source.connect(level)
         if (this.ctx.createStereoPanner) {
           const pan = this.ctx.createStereoPanner()
-          pan.pan.value = .45 * chain
+          pan.pan.value = .35 * chain
           last = last.connect(pan)
         }
         last.connect(this.sfx)
-        source.start()
+        source.start(0, slot * popSlot, popSlot)
         break
       }
       case 'rollPop':

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { introImages, introFoley } from '../public/intro.js'
 import { huskImages } from '../public/language.js'
-import { backgroundMusic, duckSound, rattleSound } from '../public/audio.js'
+import { backgroundMusic, duckSound, rattleSound, popSound } from '../public/audio.js'
 const lan = process.argv.includes('--lan')
 const preview = process.argv.includes('--sunlit')
 const root = new URL('../public/', import.meta.url)
@@ -52,6 +52,7 @@ const allow = new Set([
   'assets/memory-toys.png',
   'assets/' + duckSound,
   'assets/' + rattleSound,
+  'assets/' + popSound,
   'assets/duck.png',
   'assets/domes.webp',
   'assets/wrap.png',
