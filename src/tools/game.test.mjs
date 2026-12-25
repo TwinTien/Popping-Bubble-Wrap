@@ -1,4 +1,4 @@
-import { tr, languageGrid, squeezeDepth, springStep, bulgeDirection, huskImages, huskCount, airPixels, FallingSheet } from '../public/language.js'
+import { tr, practiceCluster, languageGrid, squeezeDepth, springStep, bulgeDirection, huskImages, huskCount, airPixels, FallingSheet } from '../public/language.js'
 import { toyNames } from '../public/cascade.js'
 import { toyLines } from '../public/toys.js'
 import { test } from 'node:test'
@@ -9,7 +9,7 @@ import { Game, cells } from '../public/game.js'
 import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
 import { makeToyBuffers } from '../public/toy-audio.js'
 import { createHaptics, duckCue, Sound, popSound, popSlots, popSlot } from '../public/audio.js'
-import { sheetMotion, magnifierPose } from '../public/render.js'
+import { cartonMotion, sheetMotion, magnifierPose } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
 const cfg = { ...tuning, freePlay: false }
 
@@ -830,7 +830,7 @@ test('a partial swipe survives pause, ignores other fingers and resets for anoth
   assert.equal(cuts.at(-1), .125)
 })
 
-test('each new parcel is fully inflated and the eighth cycles back to the duck', () => {
+test('each new parcel is fully inflated and the seventh cycles back to the duck', () => {
   const game = trial(0)
   for (let k = 0; k < parcels.length; k++) {
     assert.equal(game.level, k)
@@ -839,7 +839,13 @@ test('each new parcel is fully inflated and the eighth cycles back to the duck',
     assert.ok(Number.isFinite(game.arrival))
     if(game.moreLayers){
       game.sheet(game.arrival+1100)
-      for(const i of game.cover) game.pop(i,8000)
+      for(const p of game.prizes) for(const i of p.cover) game.pop(i,8000)
+      if(game.giant){
+        game.update(8001)
+        game.down(8800,game.giant.x,game.giant.y,1)
+        game.update(9400)
+        assert.ok(Number.isFinite(game.arrival))
+      }
     }
     game.sheet(game.arrival + 5000)
     assert.equal(game.waveAt, -Infinity)
@@ -851,7 +857,7 @@ test('each new parcel is fully inflated and the eighth cycles back to the duck',
   assert.equal(game.found.size, 7)
 })
 
-test('the centered film maps every displayed pocket to its touch center across all eight levels', () => {
+test('the centered film maps every displayed pocket to its touch center across all seven levels', () => {
   const { x, y, w, h } = filmArea
   assert.equal(x + w / 2, 1530 / 2)
   assert.equal(y + h / 2, 2720 / 2)
@@ -933,7 +939,7 @@ function squeeze(g,i,t){
 }
 
 test('running out locks the sheet, even for simultaneous presses, and retry keeps the level',()=>{
-  for(const [level,limit] of [12,12,11,11,11,16,16,16].entries()){
+  for(const [level,limit] of [12,11,10,16,15,9].entries()){
     const g=trial(level)
     assert.equal(g.remaining,limit)
     g.moves=limit-1
@@ -995,7 +1001,7 @@ test('tapping popped cover cells replays the toy without another move or pop',()
 
 test('Hard replays only the revealed toy under each finger, including visible pre-flats',()=>{
   const heard=[]
-  const g=trial(5,(event,id)=>{if(event==='toy') heard.push(id)})
+  const g=trial(3,(event,id)=>{if(event==='toy') heard.push(id)})
   const tap=(p,t)=>{
     const {x,y}=g.cells[p.cover.find(i=>g.preFlat.has(i))]
     g.down(t,x,y,1)
@@ -1007,12 +1013,12 @@ test('Hard replays only the revealed toy under each finger, including visible pr
   heard.length=0
   tap(g.second,800)
   tap(g,900)
-  assert.deepEqual(heard,[5])
+  assert.deepEqual(heard,[3])
   g.pop(g.second.center,1100)
   heard.length=0
   tap(g.second,1200)
   tap(g,1300)
-  assert.deepEqual(heard,[0,5])
+  assert.deepEqual(heard,[0,3])
   assert.equal(g.moves,0)
 })
 
@@ -1089,17 +1095,17 @@ test('spreading out costs one move per pocket, with no random full clear',()=>{
   assert.equal(g.moves,4)
 })
 
-test('eight sheets collect seven toys with separate best scores and cycle to Easy',()=>{
+test('six sheets collect seven toys with separate best scores before Expert',()=>{
   let data
   const store={getItem:()=>data,setItem:(_,s)=>{data=s}}
   const g=new Cascade(tuning,undefined,store)
-  const order=[[0],[1],[2],[3],[4],[5,0],[6,1],[5,6]]
-  for(let k=0;k<8;k++){
+  const order=[[0],[1],[2],[3,0],[4,1],[5,6]]
+  for(let k=0;k<6;k++){
     g.sheet(0)
     assert.equal(g.level,k)
-    assert.deepEqual(g.prizes.map(p=>p.toy),k===7?[5]:order[k])
-    assert.equal(g.cells.length,[30,30,42,42,42,56,56,56][k])
-    assert.equal(g.preFlat.size,[0,0,5,6,7,11,12,14][k])
+    assert.deepEqual(g.prizes.map(p=>p.toy),k===5?[5]:order[k])
+    assert.equal(g.cells.length,[30,42,42,56,56,56][k])
+    assert.equal(g.preFlat.size,[0,5,7,11,12,14][k])
     assert.equal(g.progressCount,0)
     let time=1000
     for(const p of g.prizes){
@@ -1110,11 +1116,12 @@ test('eight sheets collect seven toys with separate best scores and cycle to Eas
         for(let j=0;j<8;j++) g.update(time+=600)
       }
     }
-    if(k===7){
+    if(k===5){
       const before=g.moves
-      assert.equal(g.best[7],undefined)
+      assert.equal(g.best[5],undefined)
       g.sheet(time)
-      assert.equal(g.moves,before)
+      assert.equal(g.totalMoves,before)
+      assert.equal(g.remaining,7)
       assert.equal(g.toy,6)
       for(const i of g.cover){
         if(!g.isFlat(i)) squeeze(g,i,time)
@@ -1123,14 +1130,14 @@ test('eight sheets collect seven toys with separate best scores and cycle to Eas
     }
     assert.equal(g.progressCount,g.total)
     assert.ok(g.moves<=g.limit)
-    assert.equal(g.best[k],g.moves)
-    assert.equal(g.found.size,Math.min(k+1,7))
+    assert.equal(g.best[k],g.totalMoves)
+    assert.equal(g.found.size,k===5?7:k+1)
   }
   const saved=new Cascade(tuning,undefined,store)
   assert.equal(saved.found.size,7)
   assert.deepEqual(saved.best,g.best)
   g.sheet(0)
-  assert.equal(g.level,0)
+  assert.equal(g.level,6)
 })
 
 test('early release, rubbing and extra taps cost nothing after the ninth cover opens',()=>{
@@ -1287,7 +1294,7 @@ test('the roller pops only intact pockets once in row order, preserving score',(
 
 function parcelGame(d,sound){
   const g=new Cascade(tuning,sound)
-  g.level=[0,2,5][d]
+  g.level=[0,1,3][d]
   g.sheet(0,true)
   g.popAt.fill(Infinity); g.preFlat.clear()
   return g
@@ -1329,7 +1336,7 @@ test('a charged neighbor relays a free wave on the last turn',()=>{
 
 test('Hard keeps both toys hidden through pre-flats and gives separate prize sounds',()=>{
   const events=[]
-  const g=trial(5,(e,i)=>{if(e==='prize')events.push(i)})
+  const g=trial(3,(e,i)=>{if(e==='prize')events.push(i)})
   assert.equal(new Set([...g.cover,...g.second.cover]).size,18)
   const flat=g.cells[[...g.preFlat][0]]
   squeeze(g,flat.i,500)
@@ -1347,9 +1354,9 @@ test('Hard keeps both toys hidden through pre-flats and gives separate prize sou
   for(const i of g.second.cover) g.pop(i,1500)
   assert.equal(g.progressCount,18)
   g.update(g.revealAt)
-  assert.deepEqual(events,[5])
+  assert.deepEqual(events,[3])
   g.update(g.arrival)
-  assert.deepEqual(events,[5,0])
+  assert.deepEqual(events,[3,0])
 })
 
 test('orange and red cannot jump a closed wall but can cross an intact bridge',()=>{
@@ -1365,13 +1372,13 @@ test('orange and red cannot jump a closed wall but can cross an intact bridge',(
 })
 
 test('each Hard layout starts with exactly one usable bridge',()=>{
-  for(const level of [5,6,7]) for(let n=0;n<30;n++){
+  for(const level of [3,4,5]) for(let n=0;n<30;n++){
     const g=trial(level)
     const path=g.cells.filter(c=>c.col===3 && !g.isFlat(c.i))
     assert.equal(path.length,1)
     assert.ok(!g.isFlat(path[0].i-1) && !g.isFlat(path[0].i+1))
     assert.equal(g.progressCount,0)
-    assert.equal(g.preFlat.size,[11,12,14][level-5])
+    assert.equal(g.preFlat.size,[11,12,14][level-3])
   }
 })
 
@@ -1404,13 +1411,13 @@ test('pressure drops sharply, recoils once and leaves a flat seal',()=>{
   assert.equal(g.moves,1)
 })
 
-test('all eight parcels advance once after the last delivery, keeping prizes and blocking touches during spread',()=>{
-  for(let level=0;level<8;level++){
+test('the first six parcels advance once after the last delivery, keeping prizes and blocking touches during spread',()=>{
+  for(let level=0;level<6;level++){
     const g=trial(level)
     for(const p of g.prizes) for(const i of p.cover) g.pop(i,500)
-    if(level===7){
+    if(level===5){
       assert.equal(g.advanceIfReady(g.arrival+1100),true)
-      assert.equal(g.level,7)
+      assert.equal(g.level,5)
       for(const i of g.cover) g.pop(i,9000)
     }
     const end=g.arrival, won=g.prizes.map(p=>p.toy)
@@ -1419,7 +1426,7 @@ test('all eight parcels advance once after the last delivery, keeping prizes and
     assert.equal(g.advanceIfReady(end+1099),false)
     const start=end+1100
     assert.equal(g.advanceIfReady(start),true)
-    assert.equal(g.level,(level+1)%8)
+    assert.equal(g.level,level+1)
     assert.equal(g.advanceIfReady(start+1),false)
     assert.ok(won.every(toy=>g.found.has(toy)))
     assert.equal(g.moves,0)
@@ -1463,7 +1470,7 @@ test('Easy can reach Mega Pop by charging a real pocket and spending only one mo
 })
 
 test('stickers only animate for new finds, including a mixed pair on Hard',()=>{
-  const g=trial(5)
+  const g=trial(3)
   const [a,b]=g.prizes.map(p=>p.toy)
   g.found.add(a)
   g.sheet(500,true)
@@ -1481,21 +1488,317 @@ test('stickers only animate for new finds, including a mixed pair on Hard',()=>{
 })
 
 test('special parcel hides the second toy until a new hit and retries both layers on failure',()=>{
-  const g=trial(7)
+  const g=trial(5)
   assert.equal(g.layer,1)
   assert.equal(g.second,null)
   assert.equal(g.total,9)
-  g.moves=16
+  g.moves=9
   for(const i of g.cover) g.pop(i,500)
   assert.deepEqual([...g.found],[5])
-  assert.equal(g.best[7],undefined)
+  assert.equal(g.best[5],undefined)
   const t=g.arrival+1100
+  const layout=g.underlay
+  assert.equal(layout.primary.toy,6)
   assert.ok(g.advanceIfReady(t))
   assert.equal(g.layer,2)
+  assert.equal(g.center,layout.primary.center)
+  assert.equal(g.preFlat,layout.flat)
+  assert.equal(g.spreadProgress(t),1)
+  assert.equal(g.totalMoves,9)
+  assert.equal(g.remaining,7)
+  assert.equal(g.underlay,null)
   assert.equal(g.progressCount,0)
+  assert.ok(!g.exhausted)
+  g.moves=6
+  const miss=g.cells.find(c=>!g.isFlat(c.i) && !g.cover.includes(c.i))
+  squeeze(g,miss.i,t+100)
   assert.ok(g.exhausted && Number.isFinite(g.retryAt))
   g.sheet(t+2000)
   assert.equal(g.layer,1)
-  assert.equal(g.remaining,16)
+  assert.equal(g.remaining,9)
   assert.equal(g.toy,5)
+})
+
+test('practice cluster fits the viewport and never takes a letter or a language button',()=>{
+  for(const [w,h] of [[320,568],[450,800],[390,844],[844,390],[842,900],[768,1024]]){
+    const grid=languageGrid(w,h)
+    const cluster=practiceCluster(grid,w,h)
+    assert.ok(cluster.length>=5)
+    for(const c of cluster){
+      assert.ok(c.slot<0 && grid.cells.includes(c))
+      assert.ok(Math.abs(c.x)+grid.radius<w/2 && Math.abs(c.y)+grid.radius<h/2)
+    }
+  }
+})
+test('maze guards both prizes with adjacent pre-flats without blocking the crossing',()=>{
+  for(let n=0;n<50;n++){
+    const g=trial(4)
+    for(const p of g.prizes){
+      const wall=p.cover.filter(i=>g.preFlat.has(i))
+      assert.equal(wall.length,2)
+      assert.ok(wall.every(i=>[2,4].includes(i%7)))
+    }
+  }
+})
+
+test('opening an eight-level save keeps toys and only the matching score',()=>{
+  const store={getItem:()=>JSON.stringify({rules:3,level:7,found:[0,2],best:{0:5,4:7}})}
+  const g=new Cascade(tuning,undefined,store)
+  assert.equal(g.level,0)
+  assert.deepEqual([...g.found],[0,2])
+  assert.deepEqual(g.best,{0:5})
+})
+
+test('carton impulses favour nearby flaps, settle and respect reduced motion',()=>{
+  const g=trial(0)
+  const still=cartonMotion(g,0)
+  g.pop(0,100)
+  const hit=cartonMotion(g,140)
+  assert.ok(hit.top>hit.bottom && hit.left>hit.right)
+  assert.deepEqual(cartonMotion(g,140,true),still)
+  assert.deepEqual(cartonMotion(g,550),still)
+  g.rings[0].power=5
+  assert.ok(cartonMotion(g,140).top>hit.top)
+  g.rings=Array(60).fill({i:29,t:100,power:5})
+  const bottom=cartonMotion(g,140)
+  assert.ok(bottom.bottom>bottom.top && bottom.right>bottom.left)
+  assert.ok(bottom.x<0 && hit.x>0)
+  for(let t=100;t<=550;t++){
+    const m=cartonMotion(g,t)
+    assert.ok(Math.abs(m.x)<=12 && Math.abs(m.y)<=14 && m.bottom>=-.035)
+  }
+})
+
+import { toyResponse } from '../public/rewards.js'
+test('only a hit moves its own toy, even with both shadows visible',()=>{
+  const g=trial(3)
+  const rest={x:0,y:0,turn:0,squash:0}
+  const miss=g.cells.find(c=>!g.isFlat(c.i)&&g.prizes.every(p=>!p.cover.includes(c.i)))
+  g.pop(miss.i,100,{silver:true})
+  assert.deepEqual(toyResponse(g,g,155),rest)
+  g.pop(g.second.center,300)
+  assert.notDeepEqual(toyResponse(g,g.second,360),rest)
+  assert.deepEqual(toyResponse(g,g,360),rest)
+  g.pop(g.center,900,{silver:true})
+  assert.notDeepEqual(toyResponse(g,g,965),rest)
+  assert.deepEqual(toyResponse(g,g.second,965),rest)
+  assert.deepEqual(toyResponse(g,g,965,true),rest)
+  assert.deepEqual(toyResponse(g,g,1350),rest)
+})
+test('toy moves away from the impact and chain hits are softer',()=>{
+  const g=trial(0)
+  g.pop(g.center-1,100,{silver:true})
+  const pushed=toyResponse(g,g,160)
+  assert.ok(pushed.x>0)
+  g.rings[0].manual=false
+  assert.ok(toyResponse(g,g,160).x<pushed.x)
+  g.pop(g.center+1,650)
+  assert.ok(toyResponse(g,g,710).x<0)
+})
+
+import { tapSticker } from '../public/toy-phone.js'
+import { megaAge } from '../public/render.js'
+
+test('only collected flap stickers replay a toy without spending a turn',()=>{
+  const events=[],g=trial(0,(...args)=>events.push(args))
+  assert.equal(tapSticker(g,500,300,473),false)
+  g.found.add(0)
+  assert.ok(tapSticker(g,500,300,473))
+  assert.equal(tapSticker(g,505,765,1360),false)
+  assert.deepEqual(events.filter(e=>e[0]==='listen'),[['listen',0]])
+  assert.ok(g.hasSheetMotion(600))
+  assert.equal(g.moves,0)
+  assert.equal(g.count,0)
+  assert.equal(g.presses.size,0)
+})
+
+test('full charge draws neighbours inward and the cinematic beat leaves chain timing intact',()=>{
+  const events=[],g=trial(0,(...args)=>events.push(args))
+  g.charge[12]=5
+  g.chargedAt[12]=100
+  const m=sheetMotion(g,500).offsets
+  assert.ok(m.get(11).x>0 && m.get(13).x<0)
+  assert.equal(sheetMotion(g,500,true).offsets.size,0)
+  g.pop(12,500,{silver:true})
+  assert.ok(megaAge(95)<40)
+  assert.equal(g.pending.size,8)
+  g.update(595)
+  assert.equal(g.pending.size,7)
+  g.update(690)
+  assert.deepEqual(events.filter(e=>e[0]==='pop').map(e=>e[3]),[2,3])
+  assert.equal(g.moves,1)
+  assert.equal(events.filter(e=>e[0]==='carton').length,1)
+  g.update(1400)
+  assert.deepEqual(events.filter(e=>e[0]==='pop').map(e=>e[3]),[2,3,4,5,6,7,8,9])
+})
+
+test('giant shares one reservoir, ignores early holds, refunds one move for a chain of eight',()=>{
+  const g=trial(6)
+  const {x,y,rim,tiles}=g.giant
+  g.down(500,x,y,1)
+  g.update(1200)
+  assert.equal(g.moves,0)
+  const sources=rim.filter(i=>!g.isFlat(i)).slice(0,3)
+  for(const i of sources) g.transfer(i,1300)
+  assert.equal(g.giant.air,3)
+  g.down(1400,x-70,y+70,1)
+  g.up(1470,1)
+  g.update(1900)
+  assert.equal(g.moves,0)
+  g.down(2000,x+75,y+75,2)
+  g.move(2100,x+73,y+70,2)
+  g.update(2450)
+  assert.ok(tiles.every(i=>g.isFlat(i)))
+  assert.equal(g.moves,1)
+  for(let t=2500;t<5000;t+=100)g.update(t)
+  assert.equal(g.extraTurns,1)
+  assert.equal(g.remaining,24)
+})
+test('Expert shares moves, never hides a toy under the giant, and requires a free last hold',()=>{
+  for(let k=0;k<30;k++){
+    const g=trial(6)
+    assert.equal(g.prizes.length,1)
+    for(const i of g.cover)if(!g.isFlat(i)) g.pop(i,600)
+    assert.ok(Number.isFinite(g.arrival))
+    g.moves=10
+    assert.ok(g.advanceIfReady(g.arrival+1100,true))
+    assert.equal(g.prizes.length,2)
+    assert.equal(g.remaining,14)
+    const time=g.startAt+1000
+    for(const p of g.prizes)for(const i of p.cover){
+      assert.ok(!g.giant.tiles.includes(i))
+      g.charge[i]=0 // Exercise the zero-budget case without free waves.
+      if(!g.isFlat(i))g.pop(i,time,{silver:true})
+    }
+    g.update(time+1)
+    assert.equal(g.remaining,0)
+    assert.equal(g.exhausted,false)
+    assert.ok(g.finishing)
+    assert.equal(g.arrival,Infinity)
+    assert.equal(g.best[6],undefined)
+    g.down(time+720,g.giant.x,g.giant.y,2)
+    g.update(time+1300)
+    assert.equal(g.best[6],24)
+    assert.equal(g.found.size,3)
+    assert.ok(Number.isFinite(g.arrival))
+    g.advanceIfReady(g.arrival+1100)
+    assert.equal(g.level,0)
+    assert.equal(g.remaining,12)
+  }
+})
+
+test('contact starts shallow and follows the finger before recovering without a pop',()=>{
+  const g=trial(), c=g.cells[12]
+  g.down(500,c.x-34,c.y,1)
+  const touch=filmPose(g,12,500,false)
+  assert.ok(touch.depth>0 && touch.depth<.12 && touch.dx<0)
+  g.move(570,c.x+36,c.y+19,1)
+  const held=filmPose(g,12,640,false)
+  assert.ok(held.dx>0 && held.dy>0 && held.depth>touch.depth)
+  g.up(640,1)
+  assert.equal(filmPose(g,12,640,false).depth,held.depth)
+  g.update(900)
+  assert.equal(g.moves,0)
+  assert.equal(filmPose(g,12,900,false).depth,0)
+})
+
+test('a full wave clears the lens and lands one accent, with no extra moves',()=>{
+  const events=[],g=trial(0,(...args)=>events.push(args))
+  g.charge[12]=5
+  squeeze(g,12,500)
+  const snap=500+tuning.pressMs
+  assert.equal(magnifierPose(g,g.preview(snap+120),snap+120,false),null)
+  for(let t=snap;t<=snap+1000;t+=10) g.update(t)
+  assert.equal(g.moves,1)
+  assert.equal(g.aftershock.hits,9)
+  assert.equal(g.waves.size,0)
+  assert.deepEqual(events.filter(e=>e[0]==='waveEnd'),[['waveEnd',9]])
+  const snaps=events.filter(e=>e[0]==='filmSnap')
+  assert.equal(snaps.length,9)
+  assert.ok(snaps.some(e=>e[3]<0) && snaps.some(e=>e[3]>0))
+  g.sheet(2000,true)
+  assert.equal(g.aftershock,null)
+})
+
+test('film gathers under the pad, tightens at the rim and recoils once after a pop',()=>{
+  const g=trial(),c=g.cells[12]
+  g.down(500,c.x+30,c.y,1)
+  const pose=ms=>filmPose(g,12,500+ms,false)
+  const mid=pose(165),peak=pose(330)
+  assert.ok(mid.folds>pose(0).folds && mid.folds>peak.folds)
+  assert.ok(peak.bulge>mid.bulge && peak.taut>mid.taut)
+  g.update(500+tuning.pressMs)
+  assert.ok(pose(tuning.pressMs+25).bulge<.2)
+  assert.ok(pose(tuning.pressMs).settle>0 && pose(tuning.pressMs+55).settle<0)
+  assert.equal(pose(tuning.pressMs+135).flat,true)
+  assert.equal(g.moves,1)
+})
+
+test('compact lens eases in and out and keeps a fixed size with reduced motion',()=>{
+  const g=trial(),c=g.cells[12],cfg=tuning.magnifier
+  g.down(500,c.x,c.y,1)
+  const lens=(dt,reduced=false)=>magnifierPose(g,g.presses.get(12),500+dt,reduced)
+  assert.equal(lens(cfg.openMs).radius,178)
+  assert.equal(lens(cfg.openMs/2).opacity,.5)
+  assert.ok(lens(cfg.openMs/4).opacity<.25)
+  assert.equal(lens(cfg.openMs/4,true).radius,cfg.radius)
+  g.up(650,1)
+  assert.equal(lens(150+cfg.closeMs/2).opacity,.5)
+  assert.equal(lens(150+cfg.closeMs),null)
+})
+
+test('toy takes the spotlight before a shorter flight, preserving the delivery deadline',()=>{
+  for(const level of [0,3,5]){
+    const g=trial(level)
+    g.claim(1500)
+    assert.equal(g.liftAt-g.revealAt,760)
+    assert.equal(g.arrival-g.revealAt,level===3?2110:1460)
+  }
+})
+
+test('extra play is locked until morning and free pop keeps chains without claiming a prize',()=>{
+  const g=trial(3)
+  g.playMode('relax',1000)
+  assert.equal(g.extraMode,'')
+  g.awake=true
+  g.playMode('relax',1100)
+  assert.equal(g.remaining,Infinity)
+  assert.equal(g.prizes.length,0)
+  g.charge[12]=5
+  squeeze(g,12,1600)
+  for(let t=2000;t<3000;t+=10)g.update(t)
+  assert.ok(g.count>=8)
+  for(const c of g.cells)if(!g.isFlat(c.i))g.pop(c.i,3200,{silver:true})
+  assert.equal(g.exhausted,false)
+  assert.equal(g.found.size,0)
+  assert.equal(g.claimAt,-Infinity)
+  g.update(3820)
+  assert.equal(g.count,0)
+  assert.equal(g.waveAt,3820)
+  assert.equal(g.extraMode,'relax')
+})
+test('mystery shuffles the next parcel without replacing campaign scores or saved level',()=>{
+  const g=trial(6)
+  g.awake=true
+  let json
+  g.storage={setItem:(_,value)=>{json=value}}
+  g.playMode('mystery',500)
+  for(let k=0;k<16;k++){
+    const level=g.level
+    assert.ok(level>=1 && level<=4)
+    assert.ok(g.preFlat.size>0)
+    assert.equal(new Set(g.prizes.map(p=>p.toy)).size,g.prizes.length)
+    g.moves=g.limit
+    g.claim(1000+k*5000)
+    assert.equal(g.clutch,true)
+    assert.ok(g.advanceIfReady(g.arrival+1100))
+    assert.notEqual(level,g.level)
+    assert.equal(g.extraMode,'mystery')
+    assert.equal(JSON.parse(json).level,6)
+    assert.deepEqual(g.best,{})
+  }
+  g.playMode('',90000,0)
+  assert.equal(g.limit,12)
+  assert.equal(g.toy,0)
+  assert.equal(g.clutch,false)
 })

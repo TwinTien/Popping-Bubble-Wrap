@@ -2,28 +2,39 @@
 
 Bản triển khai thử dựa trên ghi-chu-gameplay-bong-mau.md ngày 22/12/2026. Các quyết định được đánh dấu đã chốt có ưu tiên cao hơn đề xuất ở đầu ghi chú.
 
-## Lộ trình đã chốt · 8 màn, 7 món đồ chơi
+## Hướng dẫn trước khi chơi
+
+- Ngay trên màn chọn ngôn ngữ, bàn tay chỉ bóng đầu tiên. Bóp ba bóng quanh ô ba chấm để dồn hơi. Mỗi lần bóp sáng một chấm. Bóp bóng vàng để nổ lan và nghe vịt kêu. Vịt tập thử không tính vào bộ sưu tập.
+- Có thể chọn ngôn ngữ ngay. Nếu bỏ qua, màn Dễ gợi ý nhấn giữ và dồn hơi. Mở dấu hỏi để tập lại trên cụm bóng riêng, không mất lượt. Màn chọn ngôn ngữ tự bơm từ dưới lên khi khoảng 78% bóng thường đã xẹp.
+
+## Lộ trình thử nghiệm · 7 màn, 7 món đồ chơi
 
 | Màn | Độ khó | Lưới | Lượt | Xẹp sẵn | Đồ chơi |
 |---|---|---|---|---|---|
-| 1 | Easy | 5 × 6 | 12 | 0 | Vịt cao su |
-| 2 | Easy | 5 × 6 | 12 | 0 | Trống bỏi |
-| 3 | Normal | 6 × 7 | 11 | 5 | Ếch lên cót |
-| 4 | Normal | 6 × 7 | 11 | 6 | Lật đật |
-| 5 | Normal | 6 × 7 | 11 | 7 | Thú ảo |
-| 6 | Hard | 7 × 8 | 16 | 11 | Còi chim đất và Vịt cao su |
-| 7 | Hard | 7 × 8 | 16 | 12 | Máy xếp hình và Trống bỏi |
-| 8 | Hard | 7 × 8 | 16 | 14 mỗi lớp | Còi chim đất → Máy xếp hình |
+| 1 | Dễ | 5 × 6 | 12 | 0 | Vịt cao su |
+| 2 | Trung bình | 6 × 7 | 11 | 5 | Trống bỏi |
+| 3 | Trung bình | 6 × 7 | 10 | 7 | Ếch lên cót |
+| 4 | Khó | 7 × 8 | 16 | 11 | Lật đật và Vịt cao su |
+| 5 | Khó | 7 × 8 | 15 | 12 | Thú ảo và Trống bỏi |
+| 6 | Khó | 7 × 8 | 9 + 7 | 14 mỗi lớp | Còi chim đất → Máy xếp hình |
+| 7 | Siêu khó | 7 × 8 | 24 chung | Mê cung hai lớp | Ếch lên cót → Vịt cao su và Trống bỏi |
 
-Easy giới thiệu 2 món, Normal 3 món, Hard 2 món. Hard ghép một món mới và một món quen ở màn 6 và 7. Màn 8 là kiện đặc biệt gồm hai tấm xốp dùng chung 16 lượt. Mở đủ 9/9 ô lớp đầu để cuộn tấm và nhận còi chim đất. Lớp thứ hai tự trải ra với vị trí quà ngẫu nhiên mới. Chỉ khi nổ trúng vùng quà mới thấy bóng máy xếp hình. Đủ 9/9 ô lớp hai mới nhận món và ghi kỷ lục tổng. Hết lượt hoặc bơm lại sẽ bắt đầu từ lớp đầu. Mỗi loại chỉ tăng bộ đếm một lần. Ở màn 6 và 7, hai món cất tiếng và bay lên hộp lần lượt, cách nhau 650 ms.
+Màn 3 có một cặp ô xẹp kề nhau bên cạnh quà. Màn 4 có cầu nối. Màn 5 thêm các ô xẹp ở phía trong mỗi vùng quà để cản đường nổ lan. Màn 6 có 9 lượt ở lớp đầu và 7 lượt riêng ở lớp sau. Khi mở đủ 9/9 ô, lớp đầu cuộn xuống, lộ dần còi chim đất nằm trên tấm thứ hai. Tấm dưới giữ nguyên vị trí từng ô khi còi bay đi. Không để lộ đáy thùng hay trải lại tấm. Khi cuộn xong, bộ đếm hiện 7 lượt, không cộng dồn lượt thừa. Chỉ khi nổ trúng vùng quà mới thấy bóng máy xếp hình. Đủ 9/9 ô lớp hai mới nhận món và ghi kỷ lục tổng. Hết lượt hoặc bơm lại sẽ bắt đầu từ lớp đầu. Mỗi loại chỉ tăng bộ đếm một lần. Ở màn 4 và 5, hai món cất tiếng và bay lên hộp lần lượt, cách nhau 650 ms.
 
-Nút góc trái cho chọn trực tiếp từng màn. Đổi màn giữ đồ chơi và kỷ lục. Sau màn 8, trò chơi tự trở về màn 1 và giữ bộ sưu tập cùng kỷ lục. Tải lại trang xóa tiến độ. Bản lưu thử của luật cũ được bỏ qua.
+### Màn 7 · Kiện hàng khổng lồ
+
+- Mỗi lớp có một bóng lớn chiếm 2 × 2 ô. Bóp bóng thường sát mép hoặc góc để truyền hơi. Năm chấm cho biết lượng hơi. Từ 3 hơi, giữ 420 ms để nổ tối đa 7, 9 hoặc 11 bóng xung quanh tùy mức tích và số ô còn căng. Chạm khi chưa đủ hơi không mất lượt.
+- Mỗi chuỗi từ 8 bóng tính cả bóng khởi phát hoàn 1 lượt, tối đa 3 lượt cho cả kiện. Kỷ lục tính số lần bóp có tính lượt trước khi trừ thưởng. Giữ lượt và thưởng khi đổi lớp. Bơm lại hoặc chơi lại sau khi hết lượt sẽ về lớp 1.
+- Sau khoảng lặng, vùng có đồ chơi có thể cựa nhẹ và phát tiếng. Bóng đen chỉ hiện sau khi nổ trúng vùng quà. Mỗi món chiếm 9 ô. Lớp một tìm ếch, lớp hai tìm cả vịt và trống. Bộ sưu tập vẫn gồm 7 món.
+- Khi mở đủ cả hai vùng ở lớp hai, đợi chuỗi nổ dứt rồi gom hơi vào bóng lớn. Giữ 520 ms để kết thúc miễn phí kể cả khi còn 0 lượt. Pháo giấy bung ra, tấm xốp cuộn xuống, hai món bay về hộp và ảnh kỷ niệm hiện cả ba món.
+
+Nút giữa phía trên cho chọn trực tiếp từng màn. Đổi màn giữ đồ chơi và kỷ lục. Sau màn 7, bấm tiếp ở ảnh kỷ niệm rồi mở kiện để trở về màn 1 và giữ bộ sưu tập cùng kỷ lục. Tải lại trang xóa tiến độ. Khi mở bản lưu 8 màn, giữ bộ sưu tập và kỷ lục màn 1, bắt đầu từ màn 1.
 
 ### Bóng xẹp sẵn và đường truyền hơi
 
-- Easy nguyên vẹn. Normal rải ô xẹp. Hard dùng cột giữa làm vách có một ô còn căng nối hai bên. Ở màn 6 và 7 mỗi bên có một vùng quà riêng. Giữ hai ô ngay bên trái và phải điểm nối còn căng khi bắt đầu. Màu tấm lần lượt là bạc, ngọc và pha lê để phân biệt với bóng vàng.
+- Easy nguyên vẹn. Normal rải ô xẹp. Hard dùng cột giữa làm vách có một ô còn căng nối hai bên. Ở màn 4 và 5 mỗi bên có một vùng quà riêng. Giữ hai ô ngay bên trái và phải điểm nối còn căng khi bắt đầu. Màu tấm lần lượt là xanh bạc hà, xanh da trời và tím lavender để phân biệt với bóng vàng.
 - Ô xẹp sẵn và ô vừa nổ đều chặn hơi. Miết chỉ nghe sột soạt, không mất lượt. Khi cuộn, ô xẹp không phát tiếng nổ.
-- Màn 3 có 1 ô xẹp trong vùng quà. Màn 4–8 có 2 ô xẹp mỗi vùng. Tâm quà và ô phát nốt nhạc luôn còn căng. Mỗi vùng giữ dấu hỏi và tiến độ 0/9 cho tới khi một bóng còn nguyên trong vùng đó nổ. Khi ấy cộng cả ô xẹp sẵn. Màn 6 và 7 cần đủ 9/9 ở cả hai vùng trước khi cuộn.
+- Màn 2 có 1 ô xẹp trong vùng quà. Màn 3–6 có 2 ô xẹp mỗi vùng. Tâm quà và ô phát nốt nhạc luôn còn căng. Mỗi vùng giữ dấu hỏi và tiến độ 0/9 cho tới khi một bóng còn nguyên trong vùng đó nổ. Khi ấy cộng cả ô xẹp sẵn. Màn 4 và 5 cần đủ 9/9 ở cả hai vùng trước khi cuộn.
 - Mọi màn tích tối đa 5 hơi. Vàng 3, cam 4, đỏ cam 5, lần lượt nổ thêm tối đa 5, 7, 8 bóng. Cam và đỏ cam chỉ vươn tới vòng thứ hai qua một bóng kề còn nguyên tại thời điểm phát nổ. Ô giữa đã xẹp không dẫn hơi. Ưu tiên bóng gần, rồi bóng tích nhiều hơi. Ở Normal và Hard, bóng đủ hơi bị kích nổ tiếp tục tạo sóng. Các mục tiêu cách nhau 72 ms.
 - Để kiểm tra khả năng hoàn thành, nếu biết vị trí quà thì cần mở trực tiếp nhiều nhất 9 ô ở Easy, 8 ở Normal và 14 ở Hard. Nổ lan giúp tiết kiệm lượt thăm dò.
 
@@ -63,7 +74,7 @@ Bộ sưu tập gợi tuổi thơ ở Việt Nam khoảng 1999–2004. Lấy v�
 | Còi chim đất | Vỗ cánh, ngẩng mỏ | Huýt líu lo |
 | Máy xếp hình | Khối chữ T rơi xuống | Tít điện tử |
 
-Khi nhận quà, tem diễn cùng động tác với đồ chơi trong thùng. Ở màn 6 và 7, món thứ hai bắt đầu sau 650 ms dù nằm bên trái hay bên phải.
+Khi nhận quà, tem diễn cùng động tác với đồ chơi trong thùng. Ở màn 4 và 5, món thứ hai bắt đầu sau 650 ms dù nằm bên trái hay bên phải.
 
 Khi chạm món đã mở trên kệ, dòng dưới tiêu đề hiện câu nói riêng của món đó bên cạnh số món đã nhận. Câu nói chỉ hiển thị bằng chữ. Khi bật giảm chuyển động vẫn giữ câu nói và âm thanh. Ô chưa mở giữ dấu hỏi, không phát lời gợi ý.
 
@@ -86,7 +97,7 @@ Vịt giữ tiếng cũ. Sáu đồ chơi mới và Mega Pop có bảy mẫu âm
 
 ## Thử thách ít lượt nhất
 
-Giới hạn lượt theo bảng 8 màn. Ba lượt cuối có cảnh báo màu cam. Bóng vàng tốn một lượt và không hoàn lượt.
+Giới hạn lượt theo bảng 7 màn. Ba lượt cuối có cảnh báo màu đỏ. Bóp bóng vàng tốn một lượt. Riêng màn 7 có thưởng lượt cho chuỗi dài.
 
 Khi hết lượt, khóa thao tác và đợi sóng nổ cuối cùng kết thúc. Mở đủ các vùng quà vẫn thắng. Nếu chưa đủ, hiện số ô đã mở và nút **Chơi lại**. Người chơi nhận lại đủ lượt với cùng cỡ tấm, cùng món đồ ở vị trí ngẫu nhiên. Kỷ lục và các món đã nhận vẫn được giữ.
 
@@ -108,7 +119,7 @@ Mỗi bóng tự tay bóp vỡ tính một lượt. Sóng nổ, thả sớm và 
 | Bóng vàng | Người chơi tạo bằng ba lần truyền khí. Không tự xuất hiện hoặc di chuyển. |
 | Quà dưới tấm và điểm phát tiếng | Tiếng nhỏ khi bóp gần, rõ hơn khi trúng, một ô ♪ để nghe lại. Mở đủ 9 ô mỗi món để bắt đầu cuộn. |
 | Thùng đồ chơi | Ô chưa nhận chỉ hiện dấu hỏi. Chạm món đã có để nghe lại tiếng riêng. Lưu mã món và cấp tấm bằng localStorage theo trình duyệt, không lưu từng bóng đang bóp dở. |
-| Tấm tiếp theo | Theo bảng 8 màn. |
+| Tấm tiếp theo | Theo bảng 7 màn. |
 
 ## Những lựa chọn để chơi thử
 
@@ -139,3 +150,49 @@ Thùng và tấm xốp được phóng đều 37% quanh tâm so với kích thư
 - Tem có viền răng cưa và dấu bưu điện. Dấu xác nhận màu xanh đóng xuống trong 240 ms khi nhận món mới.
 - Độ căng, vệt sáng và nếp gấp thay đổi cố định theo từng ô, không báo vị trí quà. Nền có tia sáng, sao và bóng bay nhẹ. Chế độ giảm chuyển động giữ nền đứng yên và hiện ngay dấu xác nhận.
 - Phiếu giấy màu kem hiển thị hướng dẫn và số lượt. Khi sắp hết lượt, ô đếm chuyển đỏ.
+
+## Phản hồi của thùng
+
+- Mỗi bóng nổ tạo một nhịp rung tắt dần trong 450 ms. Nắp gần điểm nổ lắc mạnh hơn. Tem và sticker đi cùng nắp.
+- Bóng tích từ 3 hơi trở lên tạo lực lớn hơn. Các nhịp nổ lan cộng dồn có giới hạn. Khi cuộn tấm, hai nắp bên rung nhẹ theo từng hàng.
+- Chỉ di chuyển hình vẽ thùng và tấm xốp. Giữ nguyên tọa độ nhận chạm, phông nền và cụm nút. Tắt chuyển động thùng khi thiết bị bật giảm chuyển động.
+
+## Đồ chơi cựa dưới tấm xốp
+
+- Bóp trúng vùng quà làm bóng mờ nhúc nhích theo hướng lực đẩy rồi trở về vị trí trong 450 ms. Bóng nổ lan đẩy nhẹ hơn. Lực cộng dồn có giới hạn.
+- Vịt nhún mềm, trống bỏi xoay nhanh, ếch bật lên, lật đật nghiêng qua lại, thú ảo rung, còi chim lắc và máy xếp hình nảy nhẹ. Giữ nguyên vùng tìm quà 3 × 3.
+- Bóp gần chỉ có gợi ý. Mỗi món phản ứng riêng, không lộ màu trước khi cuộn tấm. Tắt hiệu ứng khi bật giảm chuyển động.
+
+## Cảm giác bóp và tương tác trên nắp
+
+- Khi nhấn giữ, tấm nhựa kéo các bóng kề về phía ngón tay. Vệt sáng dẫn hơi tới bóng nhận. Bóng đủ 5 hơi rung nhanh và hút nhẹ các bóng bên cạnh.
+- Mega Pop ở mức 4 và 5 hơi làm chậm hình ảnh tại điểm nổ trong 120 ms đầu, sau đó sóng lan ra xa. Giữ nguyên thời gian nhận chạm, thứ tự nổ và số lượt. Chế độ giảm chuyển động bỏ qua sóng và hiệu ứng chậm.
+- Mỗi chuỗi tăng cao độ tiếng nổ theo thứ tự, tối đa theo cấu hình âm thanh. Tiếng nắp carton sột soạt có nhịp bật lại, cách nhau ít nhất 190 ms với bóng thường.
+- Chạm sticker đã sưu tập trên nắp để nghe tiếng món đó. Sticker nhún, xoay và sáng trong 700 ms. Chế độ giảm chuyển động chỉ giữ ánh sáng và âm thanh. Không tính lượt, không truyền hơi, không làm lộ món ẩn.
+
+## Cảm giác chạm và nổ dây chuyền
+
+- Vừa chạm, màng hơi lún. Vùng tiếp xúc rộng dần, đi theo đầu ngón tay, kéo cả các ô lân cận. Thả sớm thì bóng bật lại và không mất lượt.
+- Bóng tích hơi vỡ thì kính phóng đại thu ngay trong 100 ms. Từng bóng sắp nổ phồng trước nhịp vỡ, kèm vài vệt sáng ngắn. Chế độ giảm chuyển động bỏ phần nhún và tia sáng.
+- Tiếng màng vỡ dùng lại bản thu có sẵn. Bóng nhiều hơi nghe trầm hơn, hướng âm thanh theo vị trí trái/phải. Chuỗi từ 5 bóng có một nhịp trầm kết thúc và nắp thùng nảy lại. Rung tùy hỗ trợ của thiết bị.
+- Không đổi thời gian giữ, số lượt hay phạm vi nổ. Chế độ thư giãn vô tận để sau intro thức giấc.
+
+### Cảm giác bóp màng bóng
+- Vết lõm rộng theo đầu ngón tay. Khi bóp lệch, màng phồng rõ hơn ở phía đối diện. Nếp nhăn xuất hiện lúc ép rồi mờ dần khi màng căng sát ngưỡng nổ.
+- Sau khi vỡ, màng co và bật nhẹ một lần trong 135 ms. Viền hàn nằm yên. Chế độ giảm chuyển động chuyển thẳng sang bóng xẹp.
+
+### Màng xẹp, kính và khoảnh khắc nhận đồ chơi
+- Bóng xẹp có nếp cong ngắn, lệch hướng theo ô. Mỗi ô giữ nguyên hình nếp khi vẽ lại.
+- Kính có bán kính 178 thay cho 210, mở trong 118 ms. Giảm chuyển động giữ kính ở kích thước cố định.
+- Sau khi cuộn hết, hiệu ứng quanh đồ chơi kéo dài 620 ms và tắt khi bật giảm chuyển động. Vịt có giọt nước, trống có tia chớp, ếch có tim xanh, lật đật có sao, thú ảo có tim pixel, chim có nốt nhạc, máy xếp hình có khối chữ T. Không cộng thời gian chờ trước lượt tiếp theo.
+- Nhịp nhận đồ chơi mới thay cho nhịp cũ. Khi cuộn hết, món đồ nhún, bật vào vùng sáng, diễn động tác riêng rồi mới bay về hộp. Phần biểu diễn dài 760 ms, phần bay 700 ms. Món thứ hai lệch 650 ms, có pháo giấy riêng. Tổng thời gian sau khi cuộn vẫn là 1460 ms hoặc 2110 ms với hai món.
+- Thêm âm trầm ngắn lúc bật và rung hai nhịp trên thiết bị hỗ trợ. Giữ tiếng riêng của từng món.
+
+## Góc tuổi thơ và các chế độ sau màn 7
+
+- Thắng lớp cuối màn 7 mở cảnh thức giấc. Bản đầy đủ giữ bưu thiếp ký ức cuối, bấm tiếp để mở mắt. Bản nhẹ vào thẳng cảnh này. Các món đã tìm được lần lượt nhảy lên bệ cửa sổ. Chơi lại từ màn đầu vẫn giữ bộ sưu tập. Việc tải lại trang vẫn đặt lại tiến trình theo quy tắc cũ.
+- Bóp tùy thích dùng 5 × 6 ô, giữ dồn hơi, nổ lan và Mega Pop. Không có đồ chơi ẩn hoặc giới hạn lượt. Tự bơm lại sau 620 ms khi nổ hết. Có thể bấm bơm lại bất cứ lúc nào trong khi chơi.
+- Kiện bí ẩn chọn ngẫu nhiên một cấu hình màn 2–5, đổi bố cục và món chính sau mỗi lần mở. Giữ số lượt và quy tắc chặn hơi của cấu hình đó. Không ghi đè kỷ lục các màn chính. Chọn lại hai chế độ từ menu chọn kiện sau khi mở khóa.
+- Hộp quà hé sau 6 giây nghỉ nếu đã có đồ chơi, thu lại khi bóp nổ, hé đón món tiếp theo. Ba lượt cuối nhãn nhún, lượt cuối giảm nhạc nền. Thắng sát lượt có thêm pháo giấy hai bên và rung nắp. Giảm chuyển động tắt các hiệu ứng trang trí này.
+- Màn trung bình đồ chơi xoay nhún thêm. Hai món ở màn khó bật lệch nhịp, chạm nhau trước khi bay đi. Ở màn cuối, các món đã thu thập cùng xuất hiện trong cảnh buổi sáng.
+- Trong hộp quà, giữ vịt lâu hơn cho tiếng kêu lớn hơn, vuốt trống qua lại, xoay ngón tay lên cót ếch, kéo nghiêng lật đật rồi thả, chạm cho thú ảo ăn, giữ còi chim để huýt liên tiếp, chạm máy xếp hình để đổi hướng và thả khối. Đây là tương tác ngắn, không tính lượt hay điểm.

@@ -163,7 +163,7 @@ export async function prepareIntro(board, sound, cfg, loadImage, asset) {
   const [desk, images, foley, family] = await Promise.all([
     cfg.desk ? Promise.all(deskImages.map(name => loadImage(name))) : deskImages.map(() => null),
     Promise.all(introImages.map(name => loadImage(name))),
-    loadEffects(sound.ctx, asset(introFoley)),
+    Promise.race([loadEffects(sound.ctx, asset(introFoley)), new Promise(done=>setTimeout(()=>done(null),2500))]),
     cfg.family && Promise.all(cfg.family.map(name => loadImage(name))),
   ])
   images.unshift(...desk)

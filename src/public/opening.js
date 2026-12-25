@@ -7,6 +7,10 @@ export const asset = name => window.packed?.assets[name] || 'assets/' + name
 
 async function openSheet() {
   const cfg = window.packed?.config || (await (await fetch('tuning.json')).json())
+  if(cfg.freePlay && new URLSearchParams(location.search).get('quick')==='1'){
+    cfg.gameplayOnly=true
+    cfg.quickStart=true
+  }
   const opened = {cfg, sound:new Sound(cfg), fps:null, picked:null, showStream() {}}
   if (cfg.freePlay && !cfg.gameplayOnly) {
     try {
