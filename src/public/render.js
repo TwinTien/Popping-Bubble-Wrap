@@ -179,6 +179,15 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     lensContext = layer.getContext('2d')
   }
   const empty=scene && emptyBox(scene)
+  if(scene) {
+    // The enlarged carton is wider than the stage. The same picture behind the stage
+    // shows the rest of its side flaps in the margins of a wide window.
+    empty.id='flaps'
+    empty.setAttribute('aria-hidden','true')
+    empty.style.scale=parcelScale
+    document.getElementById('stage').before(empty)
+  }
+  let flapLift=0
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
@@ -1060,6 +1069,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const pad=(1-parcelScale)/2
       output.drawImage(empty, display.width*pad, display.height*(pad-12*recoil/2720),
         display.width*parcelScale, display.height*parcelScale)
+      const lift=-1200*recoil/2720
+      if(lift!==flapLift) empty.style.translate='0 '+(flapLift=lift)+'%'
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
       output.translate(0,-8*recoil)

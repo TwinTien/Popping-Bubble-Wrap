@@ -999,11 +999,27 @@ export function createIntroArt(master, board, images, cfg) {
     new Path2D('M79 295 H488 L477 364 H89 Z'),
     new Path2D('M90 785 L476 785 L505 864 L63 864 Z'),
   ]
-  let sheetImage = board
+  // The enlarged parcel is wider than the board canvas. Keep its whole side flaps in the copy.
+  const flapRoom = 120
+  let sheetImage
+  function captureSheet() {
+    sheetImage ??= createCanvas(board.width + 2*flapRoom, board.height)
+    const layer = sheetImage.getContext('2d'), carton = document.getElementById('flaps')
+    const pad = (1 - parcelScale) / 2
+    layer.clearRect(0, 0, sheetImage.width, sheetImage.height)
+    if (carton) layer.drawImage(carton, flapRoom + board.width*pad, board.height*pad,
+      board.width*parcelScale, board.height*parcelScale)
+    layer.drawImage(board, flapRoom, 0)
+  }
+  function picSheet(x, y, w, h) {
+    const extra = w * flapRoom / board.width
+    pic(sheetImage, x - extra, y, w + 2*extra, h)
+  }
   function playingBox() {
     // The captured board already includes the enlarged parcel.
+    if (!sheetImage) captureSheet()
     const w = 566 / parcelScale, h = 1006 / parcelScale
-    pic(sheetImage, 283 - w/2, 574 - h/2, w, h)
+    picSheet(283 - w/2, 574 - h/2, w, h)
   }
   function flap(i, amount) {
     const vertical = i < 2
@@ -1355,6 +1371,13 @@ export function createIntroArt(master, board, images, cfg) {
       mask.addColorStop(1 - (78 + 20 * unfold) / (near - 425), '#fff')
       mask.addColorStop(1, '#fff0')
       rect(0, 0, 720, 1280, mask)
+      // The widest glow touches the stage edge. Let it die out there instead of ending in a line.
+      if (margins && unfold === 1) {
+        const sides = g.createLinearGradient(0, 0, 720, 0)
+        for (const [stop, color] of [[0,'#fff0'],[.012,'#fff4'],[.035,'#fff'],[.965,'#fff'],[.988,'#fff4'],[1,'#fff0']])
+          sides.addColorStop(stop, color)
+        rect(0, 0, 720, 1280, sides)
+      }
     })
     g = scene
   }
@@ -1528,7 +1551,35 @@ export function createIntroArt(master, board, images, cfg) {
     return layer
   }
   const fog = makeFog()
+  // The fog moves only inside the stage. With side margins it thins out before the join,
+  // so the wide background shows no column. Low resolution is enough for something this soft.
+  const fogLayer = createCanvas(240, 427), fogEdge = createCanvas(240, 1)
+  let margins = false
+  {
+    const ctx = fogEdge.getContext('2d'), fade = ctx.createLinearGradient(0, 0, 240, 0)
+    for (const [stop, color] of [[0,'#0000'],[.06,'#0002'],[.24,'#000'],[.76,'#000'],[.94,'#0002'],[1,'#0000']])
+      fade.addColorStop(stop, color)
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, 240, 1)
+  }
   function driftFog(front) {
+    if (!margins) return fogBanks(front)
+    const output = g
+    g = fogLayer.getContext('2d')
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, 240, 427)
+    save(() => {
+      g.scale(240 / 720, 427 / 1280)
+      fogBanks(front)
+    })
+    save(() => {
+      g.globalCompositeOperation = 'destination-in'
+      g.drawImage(fogEdge, 0, 0, 240, 427)
+    })
+    g = output
+    pic(fogLayer, 0, 0, 720, 1280)
+  }
+  function fogBanks(front) {
     const amount = go(3.7, 4.97) * (1 - go(arrival, overheadAt) * 0.72)
     const phase = idle * (front ? 0.18 : 0.107)
     alpha(amount * (front ? 0.23 : 0.27), () => {
@@ -1914,13 +1965,49 @@ export function createIntroArt(master, board, images, cfg) {
   for (const layer of [scenery,night]) {
     layer.className = layer === night ? 'scenery night' : 'scenery'
     layer.setAttribute('aria-hidden','true')
-    stage.before(layer)
+    if (layer === scenery || cfg.desk) stage.before(layer)
+  }
+  // The film, the parcel and the postcard are larger than the stage. In a wide window they move
+  // on this layer, which reaches into the side margins. The scenery behind it never needs a copy.
+  const reach = createCanvas(1, 1), reachG = reach.getContext('2d')
+  let reachSide = 0
+  reach.id = 'reach'
+  reach.setAttribute('aria-hidden','true')
+  if (master !== board) master.after(reach)
+  function moving(fn) {
+    if (!margins || cfg.desk) return fn()
+    const output = g
+    g = reachG
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, reach.width, reach.height)
+    save(() => {
+      const q = reach.height / 1280
+      g.scale(q, q)
+      g.translate(reachSide, 0)
+      g.lineCap = g.lineJoin = 'round'
+      fn()
+    })
+    g = output
+  }
+  function resizeReach(side, height) {
+    reachSide = min(280, floor(side))
+    const q = min(1.25, height * (window.devicePixelRatio || 1) / 1280)
+    const w = round((720 + 2*reachSide) * q), h = round(1280 * q)
+    // Setting a size clears the canvas, so leave a paused picture alone when nothing changed.
+    if (reach.width !== w || reach.height !== h) Object.assign(reach, {width: w, height: h})
+    reach.style.left = -reachSide / 7.2 + '%'
+    reach.style.width = 100 + reachSide / 3.6 + '%'
   }
   function resizeScenery() {
     const bounds = stage.getBoundingClientRect()
     const w = scenery.clientWidth, h = scenery.clientHeight
     const edge = Math.max(bounds.left,w-bounds.right)
-    if (edge < 1 || !bounds.height) {
+    const wide = edge >= 1 && bounds.height > 0
+    if (wide !== margins) cachedLanes = null
+    margins = wide
+    reach.hidden = !margins || !!cfg.desk
+    if (!reach.hidden) resizeReach(edge*1280/bounds.height, bounds.height)
+    if (!margins) {
       scenery.width = night.width = 1
       return
     }
@@ -1947,12 +2034,13 @@ export function createIntroArt(master, board, images, cfg) {
         }
         pic(sideMist,0,0,720,1280)
       })
-      const shade = lin(0,0,Math.max(500,side),0,'#073f5900','#0a537456','#072d51bf')
+      const shade = lin(0,0,Math.max(500,side),0,'#073f5900','#0a53742e','#072d5170')
       rect(0,0,side,1280,shade)
       for (let x=1;x<side;x+=4) line(x,0,x,1280,'#0756730a',1)
       for (let y=1;y<1280;y+=4) line(0,y,side,y,'#f3ffdf0c',1)
       for (let i=0;i<side/12;i++) {
-        const x = 12+(i*197.7)%side, y = (i*173.4+480+direction*218)%1280
+        // Golden-ratio steps scatter the lights without lining them up in rows.
+        const x = 12+(i*.618034+(direction>0 ? .37 : 0))%1*(side-12), y = (i*i*.7548777+i*.31+direction*.17+1)%1*1280
         if (i%8===3) {
           oval(x,y,13,9,'#d0fff919','#c7fff759',1,-.42)
           dot(x-6,y-2,2,'#fff9df95')
@@ -2015,18 +2103,12 @@ export function createIntroArt(master, board, images, cfg) {
     backdrop.id = 'streamBackdrop'
     backdrop.setAttribute('aria-hidden','true')
     board.before(backdrop)
+    board.after(reach)
     const bg = backdrop.getContext('2d',{alpha:false})
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     let lastGlow, print
-    function snapshot() {
-      // The board is also our destination after the intro. Cache only the
-      // transparent carton to avoid sampling previously painted frames.
-      if (sheetImage === board) sheetImage = createCanvas(board.width, board.height)
-      const layer = sheetImage.getContext('2d')
-      layer.clearRect(0, 0, board.width, board.height)
-      layer.drawImage(board, 0, 0)
-    }
     function stage(fn) {
+      if (margins && !cfg.desk) return moving(fn)
       save(() => {
         g.scale(board.width / 720, board.height / 1280)
         g.lineCap = g.lineJoin = 'round'
@@ -2040,10 +2122,12 @@ export function createIntroArt(master, board, images, cfg) {
     return {
       background,
       remember(ids, art, title, level) {
-        snapshot()
+        // The board is also our destination after the intro. Cache only the
+        // transparent carton to avoid sampling previously painted frames.
+        captureSheet()
         print = makePrint(ids, art, title, level)
       },
-      prepareParcel: snapshot,
+      prepareParcel: captureSheet,
       interlude(ms, sequence) {
         const age = sequence.age(ms), quiet = reduced.matches
         const leaving = sequence.phase === 'memory', opening = sequence.phase === 'opening'
@@ -2058,7 +2142,7 @@ export function createIntroArt(master, board, images, cfg) {
             if (slide < 1) alpha(quiet ? 1-slide : 1, () => {
               const swing = quiet ? 0 : sin(PI*slide)
               at(360-85*swing,640+(quiet ? 0 : 1070*slide),-.13*swing,1-(quiet ? 0 : .23*slide),
-                () => pic(sheetImage,-360,-640,720,1280))
+                () => picSheet(-360,-640,720,1280))
             })
             return
           }
@@ -2221,8 +2305,10 @@ export function createIntroArt(master, board, images, cfg) {
       if (memory < 1) driftFog(true)
       else {
         if (reel && !reel.done) driftFog(true)
-        if (!reel || reel.time >= reel.parcelAt) dream(cut, view, !!family, reel)
-        if (reel && !reel.done) familyMemory(reel,view)
+        moving(() => {
+          if (!reel || reel.time >= reel.parcelAt) dream(cut, view, !!family, reel)
+          if (reel && !reel.done) familyMemory(reel,view)
+        })
       }
     })
   }

@@ -236,12 +236,35 @@ body:has(.boc) { background: radial-gradient(ellipse at center, #63c4b1, #28899f
 .scenery.night { opacity: var(--night-opacity, 1); }
 body:has(.scenery) #stage { box-shadow: none; }
 @media (min-aspect-ratio: 941/1672) {
-  .scenery ~ #stage {
-    /* Blend the outer scenery before the first touch target. */
+  /* The film and the moving parcel reach past the stage. */
+  #stage { overflow: visible clip; }
+  .scenery.night ~ #stage {
+    /* Blend the desk's outer scenery before the first touch target. */
     -webkit-mask-image: linear-gradient(to right,transparent,#000 2.5%,#000 97.5%,transparent);
     mask-image: linear-gradient(to right,transparent,#000 2.5%,#000 97.5%,transparent);
   }
 }
+/* An open panel dims the whole window. The panel itself still dims the stage. */
+#stage { z-index: 1; grid-area: 1/1; }
+.scenery { z-index: -1; }
+#flaps {
+  grid-area: 1/1;
+  aspect-ratio: 941/1672;
+  width: calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.5628);
+  width: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.5628);
+  height: auto;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (max-aspect-ratio: 941/1672) { #flaps { display: none; } }
+body:not(:has(#intro:not([hidden]))):has(> .boc:not(.between)) > #flaps { opacity: 1; }
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; display: none; background: var(--dim); }
+body:has(:is(#overlay, #settings):not([hidden])) { --dim: #0d153c99; }
+body:has(:is(#shelf, #outOfMoves):not([hidden])) { --dim: #0c3d4caa; }
+body:has(#packages:not([hidden])) { --dim: #082d42aa; }
+body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))::after { display: block; }
+#reach { position: absolute; top: 0; height: 100%; pointer-events: none; }
+#stage:not(.between) > #reach { display: none; }
 #streamBackdrop { position: absolute; inset: 0; pointer-events: none; }
 #streamBackdrop + #board { position: relative; }
 #intro { position: absolute; inset: 0; background: #0d1d30; }
