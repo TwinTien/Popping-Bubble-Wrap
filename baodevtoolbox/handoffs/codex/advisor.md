@@ -1,6 +1,6 @@
 # gamejam11 / codex / advisor
 
-Project: gamejam11 · Machine: home · Updated: 2026-12-24 19:27 · Session: Toy rewards, audio and postcard / v2.0.0
+Project: gamejam11 · Machine: office · Updated: 2026-12-25 18:02 · Session: Ending and Endless backgrounds / v2.0.0
 
 ## Doing
 
@@ -11,13 +11,13 @@ Project: gamejam11 · Machine: home · Updated: 2026-12-24 19:27 · Session: Toy
 
 ## Done
 
-- Home main at f65c010701be1befa9b796dc33141d590877b211, local only. Bao confirmed src as the game source. Seven toys, eight levels, replayable shadow taps, duck and rattle recordings, revised mix and shared duck postcard.
-- 63/63 tests and both builds passed. Edge verified the sound preview and level 1 postcard through the level 2 cutter. Local evidence in baodevtoolbox/output/ includes Toy-Sounds.html, Bup-Bup.html, shadow-test.png and duck-postcard.png.
+- Office main at 3f9c3bcec1a7e3f13b30cab3db68e9aa69594215, local only. Bao accepted the full-width ending and Endless backgrounds. Source in src/. The family shots use wide artwork across portrait layouts. Landscape beyond square can repeat furniture near the edges.
+- 101/101 tests and both builds passed. Verified 9.7, 12.2 and 14.7 seconds in the review player and Quick game. Local evidence under baodevtoolbox/output/ includes Ending.html, Bup-Bup.html and ending-qa/Ending-Family-Full.png.
 
 ## Uncommitted
 
 - baodevtoolbox/handoffs/codex/advisor.md is unstaged and can sync via project Git when Bao includes it.
-- Local output under baodevtoolbox/output/ and the pre-existing src/public/assets/intro/sunlit-yard.png remain untracked.
+- Untracked local builds, QA and tooling under baodevtoolbox/output/. Other untracked files outside the task: baodevtoolbox/bao-ref/, baodevtoolbox/handoffs/codex/codex.md, Docs/ghi-chu-gameplay-bong-mau.md, Docs/image (1).png, Docs/image (2).png and Docs/source-analysis/bubble-wrap.md.
 
 ## Waiting on Bao
 
