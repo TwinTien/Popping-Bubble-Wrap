@@ -22,7 +22,8 @@ function assetFile(name) {
   console.warn(name + ' changed. Run: node tools/pack-images.mjs')
   return name
 }
-for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
+const legacySheets = packed.config.freePlay ? [] : ['domes.webp', 'wrap.png']
+for (const name of [...legacySheets, ...modeAssets]) {
   const file = assetFile(name), ext = file.split('.').pop()
   const mime = ext === 'mp3' ? 'audio/mpeg' : ext === 'wav' ? 'audio/wav' : 'image/' + ext
   packed.assets[name] =
@@ -32,6 +33,8 @@ for (const name of ['domes.webp', 'wrap.png', ...modeAssets]) {
 const bundle = names => names
   .map((name) =>
     read(name + '.js')
+      .replace(/^[ \t]+/gm, '')
+      .replace(/^[ \t]*\/\/[^\n]*$/gm, '')
       .replace(/^import .* from ['"].*['"];?\s*$/gm, '')
       .replace(/^export /gm, ''),
   )
@@ -40,27 +43,37 @@ const bundle = names => names
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
 const first = bundle(['language', 'toy-audio', 'audio', 'opening'])
-const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'main'])
+const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'main'])
 const template = read('index.html')
-  .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css') + '</style>')
+  .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
+    .replace('assets/gift.svg', 'data:image/svg+xml,' + read('assets/gift.svg').trim().replace(/>\s+</g,'><').replaceAll('"',"'").replaceAll('#','%23').replaceAll('<','%3C').replaceAll('>','%3E'))
+    .replace(/^[ \t]+/gm,'').replace(/;\s*}/g,'}').replace(/;[ \t]+/g,';').replace(/([{:;])\s+/g,'$1') + '</style>')
 const version = JSON.parse(read('../package.json')).version
 const buildId = createHash('sha256').update(template).update(first).update(js).update(JSON.stringify(packed)).digest('hex').slice(0,6)
 packed.version = 'v' + version + '-' + buildId
 const early = {}, late = {}
 for (const [name, url] of Object.entries(packed.assets))
   (name === popSound || huskImages.includes(name) ? early : late)[name] = url
-const html = template
+function offlinePage(config, initial, rest) {
+return template
   .replace(
     '<script type="module" src="main.js"></script>',
-    () => '<script>window.packed=' + JSON.stringify({...packed, assets:early}) + ';\n' + first + '</script>\n' +
-      '<script type="module">Object.assign(window.packed.assets,' + JSON.stringify(late) + ');\n' + js + '</script>',
+    () => '<script>window.packed=' + JSON.stringify({...packed, config, assets:initial}) + ';\n' + first + '</script>\n' +
+      '<script type="module">Object.assign(window.packed.assets,' + JSON.stringify(rest) + ');\n' + js + '</script>',
   )
+}
+const html = offlinePage(packed.config, early, late)
 mkdirSync(output, { recursive: true })
 const file = new URL(preview ? 'Sunlit.html' : 'Bup-Bup.html', output)
 writeFileSync(file, html)
 console.log(fileURLToPath(file))
 
 if (!preview && packed.config.freePlay) {
+  // A self-contained, gameplay-only entry point for slower browsers.
+  const quick = new URL('Bup-Bup-Quick.html', output)
+  const assets = Object.fromEntries(['board.webp','memory-toys.png',duckSound,...toySounds,popSound,backgroundMusic].map(name=>[name,packed.assets[name]]))
+  writeFileSync(quick,offlinePage({...packed.config,gameplayOnly:true,quickStart:true},{},assets))
+  console.log(fileURLToPath(quick))
   const page = read('../tools/toy-sounds.html')
     .replace('/* GAME */', () => bundle(['game', 'cascade', 'toys', 'toy-audio', 'audio']))
     .replace('/* CONFIG */', () => JSON.stringify(packed.config))

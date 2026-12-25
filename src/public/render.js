@@ -5,6 +5,112 @@ import { fillSheet, drawPocket, filmPose, sheetRim, drawRoll, emptyBox } from '.
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
 
+// Impulses are sampled from game time so pausing and slow frames cannot accumulate drift.
+export function cartonMotion(game,t,reduced=false){
+  const m={x:0,y:0,tilt:0,top:0,bottom:0,left:0,right:0}
+  if(reduced) return m
+  for(const {i,t:start,power} of game.rings){
+    const u=(t-start)/450
+    if(u<0 || u>=1) continue
+    const c=game.cells[i], x=2*c.col/(game.cols-1)-1,y=2*c.row/(game.rows-1)-1
+    const force=(power>=3?1.5+.32*power:1)*(1-u)**2
+    const kick=force*sin(23*u)
+    m.x-=x*kick*6
+    m.y-=kick*(5+3*y)
+    m.tilt+=kick*x*.003
+    const wave=(p,rate)=>force*(.12+.88*((1+p)/2)**2)*sin(rate*u)
+    m.top+=wave(-y,15)
+    m.bottom+=wave(y,17)
+    m.left+=wave(-x,19)
+    m.right+=wave(x,18)
+  }
+  if(game.aftershock){
+    const age=clamp((t-game.aftershock.t)/390)
+    const flex=sin(age*Math.PI*3)*(1-age)**2*Math.min(1.6,game.aftershock.hits*.16)
+    m.top+=flex
+    m.bottom+=flex
+    m.left+=flex*.8
+    m.right+=flex*.8
+    m.y+=flex*5
+  }
+  const fill=clamp((t-game.waveAt)/930)
+  if(fill>0 && fill<1){
+    m.top+=.8*sin(Math.PI*fill)
+    m.bottom+=.6*sin(2*Math.PI*fill)
+  }
+  if(game.clutch && t>=game.revealAt){
+    const j=clamp((t-game.revealAt)/450)
+    m.y+=19*sin(j*19)*(1-j)**2
+    m.left+=sin(j*12)*(1-j)
+    m.right+=sin(j*12)*(1-j)
+  }
+  const roll=game.rollProgress(t)
+  if(roll>0 && roll<1){
+    const tap=sin(roll*game.rows*Math.PI*2)*sin(roll*Math.PI)
+    m.left+=.24*tap
+    m.right+=.24*tap
+    m.bottom+=roll*.6*tap
+  }
+  const cap=Math.tanh
+  m.x=12*cap(m.x/12)
+  m.y=14*cap(m.y/14)
+  m.tilt=.006*cap(m.tilt/.006)
+  for(const k of ['top','bottom','left','right']) m[k]=.19*cap(m[k]*.76)
+  // The lower lip has only a narrow clearance above the move counter.
+  m.bottom=max(m.bottom,-.035)
+  return m
+}
+
+// Paint each flap about its crease. A narrow overlap hides subpixel seams at the hinges.
+function cartonParts(box){
+  const part=(x,y,w,h,path)=>{
+    const tile=document.createElement('canvas')
+    tile.width=w
+    tile.height=h
+    const ctx=tile.getContext('2d')
+    ctx.translate(-x,-y)
+    ctx.clip(new Path2D(path))
+    ctx.drawImage(box,0,0)
+    const shadow=document.createElement('canvas')
+    shadow.width=w
+    shadow.height=h
+    const shade=shadow.getContext('2d')
+    shade.drawImage(tile,0,0)
+    shade.globalCompositeOperation='source-in'
+    shade.fillStyle='#632807'
+    shade.fillRect(0,0,w,h)
+    return {tile,shadow,x,y}
+  }
+  const top=part(149,426,786,148,'M149 426H935V549L888 573H190L149 551Z')
+  const bottom=part(130,1336,820,120,'M190 1336H889L950 1432V1456H130V1432Z')
+  const left=part(55,520,138,877,'M55 520L193 571V1338L55 1397Z')
+  const right=part(886,520,138,877,'M886 571L1024 520V1397L886 1338Z')
+  return (ctx,m)=>{
+    ctx.save()
+    ctx.translate(765,1360)
+    const scale=parcelScale*1530/1080
+    ctx.scale(scale,scale)
+    ctx.translate(-540,-960)
+    const flap=({tile,shadow,x,y},px,py,dx,dy)=>{
+      ctx.save()
+      ctx.translate(px,py)
+      ctx.transform(1-dx,dx*.22,-dy*.19,1-dy,0,0)
+      ctx.drawImage(tile,x-px,y-py)
+      if(dx+dy>.005){
+        ctx.globalAlpha=(dx+dy)*.94
+        ctx.drawImage(shadow,x-px,y-py)
+      }
+      ctx.restore()
+    }
+    flap(left,190,0,m.left,0)
+    flap(right,888,0,m.right,0)
+    flap(top,0,571,0,m.top)
+    flap(bottom,0,1338,0,m.bottom)
+    ctx.drawImage(box,190,571,698,767,190,571,698,767)
+    ctx.restore()
+  }
+}
+
 const defaultCells = cells
 const tau = 2 * Math.PI,
   brown = '#522609',
@@ -15,6 +121,9 @@ const { sin, cos, sqrt, abs, min, max } = Math
 
 // Derive motion from the pausable clock. A neighbor impulse never changes hit
 // testing or pops another cell. Multiple nearby impacts share one displacement cap.
+// Stretch the instant of impact visually. Keep input, combo and turn clocks real-time.
+export const megaAge=ms=>ms<120?ms*.32:ms-81.6
+
 export function sheetMotion(game, t, reduced = false) {
   const cells = game.cells || defaultCells, cols = game.cols || 5
   const cfg = game.cfg.motion
@@ -52,7 +161,8 @@ export function sheetMotion(game, t, reduced = false) {
     for(const i of game.neighbors(press.cell)){
       if(game.isFlat(i) || game.presses.has(i))continue
       const dx=c.col-cells[i].col, dy=c.row-cells[i].row
-      const force=depth*(dx && dy ? .24 : .63)
+      const facing=clamp(.5-(dx*press.dx+dy*press.dy)/156)
+      const force=depth*(dx && dy ? .43 : .84)*(game.charge[c.i]>=4?1.5:1)*(.65+.7*facing)
       const m=offsets.get(i)??{x:0,y:0,squeeze:0}
       m.x+=dx*force*cfg.pullPx
       m.y+=dy*force*cfg.pullPx
@@ -68,27 +178,48 @@ export function sheetMotion(game, t, reduced = false) {
       for(const j of game.neighbors(c.i)){
         if(game.isFlat(j)||game.presses.has(j)) continue
         const m=offsets.get(j)??{x:0,y:0,squeeze:0}
-        const f=(level-3)*.45*clamp((t-game.chargedAt[c.i])/230)
+        const f=(level===5?-.56:.36)*clamp((t-game.chargedAt[c.i])/230)
         m.x+=(cells[j].col-c.col)*f*6
         m.y+=(cells[j].row-c.row)*f*6
-        m.squeeze+=f
+        m.squeeze+=abs(f)
         offsets.set(j,m)
       }
     }
-    if(game.mega && t-game.mega.t<510){
+    if(game.mega && t-game.mega.t<670){
       const origin=cells[game.mega.i]
       for(const c of cells){
         if(game.isFlat(c.i)||game.presses.has(c.i)) continue
         const dx=c.col-origin.col,dy=c.row-origin.row,d=Math.hypot(dx,dy)
-        const u=clamp((t-game.mega.t-52*d)/210)
+        const u=clamp((megaAge(t-game.mega.t)-47*d)/210)
         if(!u||u===1) continue
         const f=sin(tau*u)*(1-u)*1.8
         offsets.set(c.i,{x:dx*f*8/d,y:dy*f*8/d,squeeze:f})
       }
     }
   }
+  if(game.giant && !game.finishing && !Number.isFinite(game.claimAt)){
+    for(const prize of game.prizes){
+      const age=t-prize.stir
+      if(!(age>=0 && age<540)) continue
+      for(const i of prize.cover){
+        if(game.isFlat(i) || game.presses.has(i)) continue
+        const lift=sin(Math.PI*age/540)**2
+        offsets.set(i,{x:5*lift*sin(age*.035),y:-10*lift,squeeze:-.7*lift})
+      }
+    }
+    if(!game.isFlat(24) && game.giant.air){
+      for(const i of game.giant.rim){
+        if(game.isFlat(i) || game.presses.has(i)) continue
+        const c=cells[i], force=game.giant.air*.008
+        const m=offsets.get(i) || {x:0,y:0,squeeze:0}
+        m.x+=(c.x-game.giant.x)*force
+        m.y+=(c.y-game.giant.y)*force
+        offsets.set(i,m)
+      }
+    }
+  }
   for (const m of offsets.values()) {
-    const k = min(1, cfg.pullPx / (Math.hypot(m.x, m.y) || 1))
+    const k = min(1, cfg.pullPx*(game.cols?1.36:1) / (Math.hypot(m.x, m.y) || 1))
     m.x *= k
     m.y *= k
     m.squeeze = min(1, max(-0.5, m.squeeze))
@@ -101,15 +232,17 @@ export function magnifierPose(game, press, t, reduced) {
   const cfg = game.cfg.magnifier
   if (!cfg || !press || game.presses.get(press.cell) !== press) return null
   const age = t - game.popAt[press.cell]
-  const closing = press.released != null ? t - press.released : age - cfg.holdMs
+  const charged = age>=0 && age<cfg.holdMs+cfg.closeMs && game.rings.some(r=>r.i===press.cell && r.power>=3)
+  const closing = press.released != null ? t - press.released : age - (charged ? 0 : cfg.holdMs)
   if (closing >= cfg.closeMs) return null
-  const open = 1 - (1 - clamp(((press.released ?? t) - press.start) / cfg.openMs)) ** 3
-  const opacity = open * (1 - clamp(closing / cfg.closeMs))
+  const smooth = u => u*u*(3-2*u)
+  const open = smooth(clamp(((press.released ?? t) - press.start) / cfg.openMs))
+  const opacity = open * (1 - smooth(clamp(closing / cfg.closeMs)))
   const {col, row} = game.cells[press.cell]
   return {
     x: filmArea.x + (col + .5) * filmArea.w / game.cols,
     y: filmArea.y + (row + .5) * filmArea.h / game.rows - cfg.lift,
-    radius: cfg.radius * (reduced ? 1 : .72 + .28 * opacity),
+    radius: cfg.radius * (reduced ? 1 : .78 + .22 * opacity),
     opacity,
   }
 }
@@ -188,6 +321,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     document.getElementById('stage').before(empty)
   }
   let flapLift=0
+  const paintCarton=scene && cartonParts(empty)
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
@@ -417,7 +551,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       g.rotate(split.angle)
       g.scale(1, 1 + snap * 0.9 + amount * 0.6)
       if (scene) {
-        path('M-23 6 Q-8 -4 4 1 Q17 4 29 -5',null,'#fdfcec99',2)
+        if(rub) path('M-23 6 Q-8 -4 4 1 Q17 4 29 -5',null,'#fdfcec99',2)
         return
       }
       path(split.slit, '#334059', '#fcfeff', 3.5)
@@ -878,6 +1012,21 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     }
   }
   let restingCells = null
+  let lowerSheet=null
+  function drawLowerSheet(){
+    if(lowerSheet?.layout!==game.underlay){
+      const layer=document.createElement('canvas')
+      layer.width=board.width
+      layer.height=board.height
+      const ctx=layer.getContext('2d')
+      ctx.drawImage(board,0,0)
+      for(const i of game.underlay.flat) drawPocket(ctx,game.cells[i],game.material,true)
+      lowerSheet={layout:game.underlay,layer}
+    }
+    sheetRim(output,game.material,game.cols)
+    output.drawImage(lowerSheet.layer,78.725,475.725,pitch*game.cols,pitch*game.rows,
+      filmArea.x,filmArea.y,filmArea.w,filmArea.h)
+  }
   return function render(t, stream, idle = false) {
     if (scene && stream) stream.background(t)
     const rest = scene && stream && idle && game.canReuseSheet(t)
@@ -886,13 +1035,16 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     const cols = game.cols || 5
     if (scene && game.cells !== cells) {
       cells = game.cells
+      lowerSheet=null
       fillSheet(board.getContext("2d"), game)
     }
     const frames = cells.map((c) => game.frame(c.i, t))
     const { mode, guide, scroll, edge } = game
     const reduced = reducedMotion.matches
     const { offsets, kick } = sheetMotion(game, t, reduced)
+    const giant=game.giant
     const drawCell = (c, type) => {
+      if(giant?.tiles.includes(c.i)) return
       const press = game.presses.get(c.i)
       const age = t - game.popAt[c.i]
       const delay = scene ? game.refillDelay(c.row) : (c.i % cols + Math.floor(c.i / cols)) * motion.waveStepMs
@@ -900,9 +1052,10 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if (!reduced && (mode === 'guide' || mode === 'free') && !type && wave < 1 && !game.waveSkipped.has(c.i) && !game.isFlat(c.i)) {
         inflate(c, clamp(wave))
       } else if (frames[c.i] >= 12) {
-        if(scene && !reduced && age<135 && !game.rubs.has(c.i)){
-          const pose=filmPose(game,c.i,t,false)
-          filmCell(c,type,17)
+        const snap=scene && game.mega?.i===c.i && game.mega.t===game.popAt[c.i]?megaAge(age):age
+        if(scene && !reduced && snap<135 && !game.rubs.has(c.i)){
+          const pose=filmPose(game,c.i,t-age+snap,false)
+          drawPocket(g,c,game.material,true,pose)
           tear(c.i,c.x,c.y,73,t,false)
           scope(()=>{
             g.globalAlpha=1-pose.collapse**2
@@ -989,19 +1142,46 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         if(!game.isGold(c.i) || game.presses.has(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(!reduced && age<120) continue
-        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : game.charge[c.i]>=4 ? .45*sin(age/39) : .24*sin(age/85)
+        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : game.charge[c.i]===5 ? .67*sin(age/37) : game.charge[c.i]===4 ? .45*sin(age/39) : .24*sin(age/85)
         drawPocket(g,c,game.material,false,null,game.charge[c.i],swell)
       }
     }
+    if(scene && !reduced){
+      // The air front inflates only the next pockets in the scheduled sequence.
+      for(const [i,due] of game.pending){
+        const q=clamp(1-(due-t)/105)
+        if(q && !game.presses.has(i)) drawPocket(g,cells[i],game.material,false,null,game.charge[i],3.35*q*q)
+      }
+      for(const r of game.rings){
+        const age=t-r.t
+        if(r.manual || r.chain<2 || age<0 || age>=190) continue
+        scope(()=>{
+          const c=cells[r.i], u=age/190
+          g.translate(c.x,c.y)
+          g.rotate(r.i*2.4)
+          g.globalAlpha=(1-u)**1.5
+          g.lineCap='round'
+          for(let k=0;k<6;k++){
+            g.rotate(tau/6)
+            const radius=40+66*(1-(1-u)**2)
+            g.beginPath()
+            g.moveTo(radius,0)
+            g.lineTo(radius+(k%2?24:14)*(1-u),0)
+            g.strokeStyle=k%2?'#fffef4':'#c8ffff'
+            g.lineWidth=7*(1-u)+1
+            g.stroke()
+          }
+        })
+      }
+    }
     const burst=scene && !reduced && game.mega ? t-game.mega.t : Infinity
-    const recoil=burst<400 ? sin(burst*.049)*(1-burst/400)**2 : 0
     if(scene && t<game.revealAt){
-      for(const [i,at] of game.crushedAt) if(t>=at) drawPocket(g,cells[i],game.material,true)
+      for(const [i,at] of game.crushedAt) if(t>=at && !giant?.tiles.includes(i)) drawPocket(g,cells[i],game.material,true)
     }
     const preview = game.preview(t)
     for (const press of game.presses.values()) {
       const c = cells[press.cell]
-      if (frames[c.i] >= 12) continue
+      if (frames[c.i] >= 12 || giant?.tiles.includes(c.i)) continue
       if (scene) {
         drawPocket(g,c,game.material,false,filmPose(game,c.i,t,reduced),game.charge[c.i])
         continue
@@ -1014,14 +1194,31 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       })
       if (press.id != null) touchPoint(press)
     }
-    if(burst>=0 && burst<350) scope(()=>{
-      const origin=cells[game.mega.i], u=burst/350
+    if(giant) scope(()=>{
+      const {x,y,air,at,final,nudge}=giant
+      const flat=game.isFlat(24)
+      const pose=filmPose(game,24,t,reduced)
+      const growth=final ? clamp((t-at)/600) : 1
+      const bounce=reduced?0:sin(Math.PI*clamp((t-at)/330))*.09
+      const wobble=reduced?0:Math.sin(t/106)*.026*(air>=3)
+      const scale=flat?1.96:final?1.35+growth*1.28:1.72+.059*air
+      g.translate(x,y)
+      g.scale(scale+bounce+wobble,scale+bounce-wobble)
+      drawPocket(g,{x:0,y:0,i:24},game.material,flat,pose,air)
+      if(!flat && !final){
+        g.translate(0,32)
+        if(!reduced && t-nudge<350) g.translate(3*sin((t-nudge)/23),0)
+        for(let k=0;k<5;k++) circle((k-2)*13,0,4.6,k<air?'#fff490':'#45669399',k===2?'#ffbd36':'#fff9df',1.5)
+      }
+    })
+    if(burst>=0 && megaAge(burst)<350) scope(()=>{
+      const origin=giant && game.mega.i===24?giant:cells[game.mega.i], u=megaAge(burst)/350
       g.translate(origin.x,origin.y)
       g.lineCap='round'
       // Broken reflections chase the air front across the sheet.
       for(let k=0;k<14;k++){
         g.rotate(tau/14)
-        const r=65+(k%3*36+215)*(1-(1-u)**2)
+        const r=65+(k%3*36+285)*(1-(1-u)**2)
         g.globalAlpha=(1-u)**1.65
         g.beginPath()
         g.arc(0,0,r,-.095,.09)
@@ -1066,14 +1263,19 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const incoming=1-game.spreadProgress(t)
       const rolled=incoming || game.rollProgress(t)
       output.clearRect(0, 0, display.width, display.height)
+      const boxPose=cartonMotion(game,t,reduced)
       const pad=(1-parcelScale)/2
-      output.drawImage(empty, display.width*pad, display.height*(pad-12*recoil/2720),
+      output.drawImage(empty, display.width*pad, display.height*pad,
         display.width*parcelScale, display.height*parcelScale)
-      const lift=-1200*recoil/2720
+      const lift=boxPose.y/2720*100
       if(lift!==flapLift) empty.style.translate='0 '+(flapLift=lift)+'%'
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
-      output.translate(0,-8*recoil)
+      output.translate(765+boxPose.x,1360+boxPose.y)
+      output.rotate(boxPose.tilt)
+      output.translate(-765,-1360)
+      paintCarton(output,boxPose)
+      if(game.underlay && rolled>0) drawLowerSheet()
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.
         if(!incoming && rolled>0) drawFlight(output,game,art,t,reduced)
@@ -1100,17 +1302,18 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const zoom = full && preview?.id == null && t - full.t > 120 &&
         t - full.t < 1500 && game.charge[full.i] === 5
       const slow=burst<405 && preview?.id==null && (!preview || preview.start<=game.mega.t)
-      const sample = cells[slow ? game.mega.i : zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
+      const sample = cells[game.finishing ? 24 : slow ? game.mega.i : zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
       const profile=filmPose(game,sample.i,slow ? game.mega.t+burst/3 : t,reduced)
       if(!reduced && !game.isFlat(sample.i) && !game.waveSkipped.has(sample.i)){
         const wave=clamp((t-game.waveAt-game.refillDelay(sample.row))/motion.inflateMs)
         if(wave<1) profile.collapse=(1-wave)**3
       }
-      label(game,t,profile,reduced)
+      if(giant && sample.i===24 && !game.isFlat(24)) profile.charge=giant.air
+      label(game,t,profile,reduced,boxPose)
       prizeConfetti(output,game,t,reduced)
       if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
-        const lens = !rolled && magnifierPose(game, preview, t, reduced)
+        const lens = !rolled && !(giant && preview?.cell===24) && magnifierPose(game, preview, t, reduced)
         if(lens && lens.y<630){
           // Clear the label and place the lens beside the top-row fingertip.
           lens.x+=lens.x<765 ? 343 : -343

@@ -1,7 +1,37 @@
 let locale = 'vi'
 const translations = {
+  'Chạm hoặc kéo đồ chơi để chơi':['Tap or drag a toy to play','点击或拖动玩具'],
+  'Bóp hết tấm để tự bơm lại. Không giới hạn lượt.':['Pop the whole sheet to refill it. Unlimited moves.','捏完整张自动充气，不限次数。'],
+  'Góc tuổi thơ':['Childhood corner','童年角落'],
+  'Chào buổi sáng!':['Good morning!','早上好！'],
+  'Giấc mơ đã qua. Đồ chơi vẫn ở đây.':['The dream is over. Your toys are still here.','梦醒了，玩具还在。'],
+  'Bóp tùy thích':['Free pop','自由捏泡泡'],
+  'Bóp thỏa thích • Không giới hạn':['Pop away • No limit','无限畅玩'],
+  'Kiện bí ẩn':['Mystery box','神秘包裹'],
+  'Chơi lại từ đầu':['Back to level 1','回到第一关'],
+  'Vừa kịp lượt cuối!':['Last move rescue!','最后一步成功！'],
+  'Giữ để bóp vịt, thả để nghe quạc':['Hold the duck, release to quack','按住小鸭，松开听叫声'],
+  'Vuốt qua lại để gõ trống':['Swipe to beat the drum','来回滑动敲鼓'],
+  'Xoay ngón tay để lên cót rồi thả':['Wind in circles, then release','绕圈上发条再松开'],
+  'Kéo nghiêng rồi thả tay':['Drag sideways, then release','左右拖动再松开'],
+  'Chạm để cho thú ăn':['Tap to feed your pet','点击喂宠物'],
+  'Giữ để thổi còi':['Hold to whistle','长按吹哨'],
+  'Chạm để xoay và thả khối':['Tap to turn and drop a block','点击旋转落下'],
+
+ "Siêu khó":["Expert","超难"],
+ "Siêu khó · 24 lượt":["Expert · 24 moves","超难 · 24 步"],
+ "7 · Kiện hàng khổng lồ":["7 · Giant parcel","7 · 巨型包裹"],
+ "3 món trong 2 lớp, dùng chung 24 lượt":["3 toys, 2 layers, 24 shared moves","两层共3件玩具，合计24步"],
+ "Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.":["Pop around the giant to charge it to 3 or more, then hold it. Chains of 8 earn a move, up to 3 extra. The final pop is free.","捏破周围气泡蓄气至少3格，再按住大泡。连爆8个奖励1步，最多3步。最后一次免费。"],
+ "Đang gom hơi…":["Gathering air…","正在聚气…"],
+ "Giữ bóng lớn để kết thúc!":["Hold the giant to finish!","按住大泡完成挑战！"],
+ "Giữ bóng lớn!":["Hold the giant!","按住大泡！"],
+ "Bóp quanh bóng lớn":["Pop around it","捏破大泡周围的气泡"],
+ "Nổ chuỗi! +1 lượt":["Chain! +1 move","连爆！+1步"],
+ "Nhấn giữ một bóng đến khi nổ":["Hold a bubble until it pops","按住气泡直到爆开"],
+ "Bóp bóng vàng để nổ lan":["Pop gold for a chain reaction","戳破金色气泡引发连爆"],
  "Pop Pop! • Thùng đồ chơi": ["Pop Pop! • Toy Box", "Pop Pop! • 玩具箱"],
- "9 ô mỗi lớp, 2 lớp dùng chung lượt":["9 pockets per layer, shared moves for both layers","每层9格，两层共用次数"],
+ "Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.":["Use 9 moves on the first layer and 7 fresh moves on the second. Running out restarts both layers.","第一层9步，第二层重新获得7步。步数用尽后从第一层重新开始。"],
  "Đã mở lớp 1!":["Layer 1 cleared!","第一层已打开！"],
  " • Còn một lớp!":[" • One layer left!"," • 还剩一层！"],
  "Lớp ":["Layer ","层 "],
@@ -30,9 +60,10 @@ const translations = {
  "Đang tải…": ["Loading…", "加载中…"],
  "Chọn độ khó": ["Choose difficulty", "选择难度"],
  "Chọn kiện hàng": ["Choose a parcel", "选择包裹"],
- "Easy · 12 lượt · 1 món": ["Easy · 12 moves · 1 toy", "简单 · 12 步 · 1 件玩具"],
- "Normal · 11 lượt · 1 món": ["Normal · 11 moves · 1 toy", "普通 · 11 步 · 1 件玩具"],
- "Hard · 16 lượt · 2 món": ["Hard · 16 moves · 2 toys", "困难 · 16 步 · 2 件玩具"],
+ "Dễ · 12 lượt":["Easy · 12 moves","简单 · 12 步"],
+ "Trung bình · 11 / 10 lượt":["Normal · 11 / 10 moves","普通 · 11 / 10 步"],
+ "Khó · 16 / 15 / 9 + 7 lượt":["Hard · 16 / 15 / 9 + 7 moves","困难 · 16 / 15 / 9 + 7 步"],
+ "Tìm 2 món • Mê cung hơi":["2 toys • Air maze","寻找两件玩具 • 气流迷宫"],
  "Ô xẹp chặn hơi. Giữ lại bóng nối hai cụm để tạo chuỗi nổ.": ["Flat bubbles block air. Keep a bridge between the groups for chain pops.", "扁泡会阻断气流。保留连接两组的气泡来触发连爆。"],
  "Đổi kiện sẽ bắt đầu ván mới và giữ đồ chơi đã nhận.": ["Changing parcels restarts the board. You keep your toys.", "切换包裹会重新开始，已收集的玩具会保留。"],
  "Tạm dừng": ["Paused", "暂停"],
@@ -57,7 +88,7 @@ const translations = {
  "Ngủ": ["Sleep", "入睡"],
  "Tiếp": ["Next", "下一关"],
  "Dễ": ["Easy", "简单"],
- "Thường": ["Normal", "普通"],
+ "Trung bình": ["Normal", "普通"],
  "Khó": ["Hard", "困难"],
  "Vịt cao su": ["Rubber duck", "橡皮鸭"],
  "Điện thoại": ["Toy phone", "玩具电话"],
@@ -78,7 +109,7 @@ const translations = {
  " lượt": [" moves", " 步"],
  "Kỷ lục ": ["Best ", "最佳 "],
  " • Đang trải tấm mới…": [" • Unrolling…", " • 展开中…"],
- " • Xong màn 8! Trở về màn 1": [" • Back to level 1", " • 回到第 1 关"],
+ " • Xong màn 7! Trở về màn 1": [" • Back to level 1", " • 回到第 1 关"],
  "  •  Đã mở đủ ": [" • Cleared ", " • 已打开 "],
  " ô!": [" bubbles!", " 个气泡！"],
  "Sắp vào màn ": ["Next level ", "下一关 "],
@@ -137,7 +168,7 @@ export function applyLanguage(language) {
   document.querySelector('#nextParcel').firstChild.data = tr('Tiếp')+' '
   const help = document.querySelectorAll('#freeHelp p')
   if(language === 'vi') {
-    help[3].textContent = 'Bóp gần quà để nghe gợi ý. Bóp trúng để thấy bóng mờ. Bóng thường do bạn bóp trúng đầu tiên truyền 2 phần hơi. Chạm lại vùng bóng đã xẹp để nghe tiếng đồ chơi.'
+    help[3].textContent = 'Gần quà sẽ có âm thanh. Bóp trúng để thấy bóng mờ. Chạm ô xẹp trên bóng mờ để nghe đồ chơi.'
     help[4].textContent = 'Bơm lại để thử lại. Khi bưu thiếp hiện rõ, bấm Tiếp rồi kéo dao sang phải để mở hộp mới.'
     return
   }
@@ -185,6 +216,78 @@ export function languageGrid(width, height) {
 }
 
 // Clear bubbles give way quickly, resist, then strain until the film tears.
+// Select only fully visible clear pockets. Never use a title letter or a language button.
+export function practiceCluster(grid,width,height){
+  const cells=grid.cells.filter(c=>c.slot<0 && Math.abs(c.x)+grid.radius<width/2 && Math.abs(c.y)+grid.radius<height/2)
+  let best=[],score=-Infinity
+  for(const c of cells){
+    const near=cells.filter(q=>c!==q && Math.hypot(q.x-c.x,q.y-c.y)<grid.size*1.04)
+    const rank=near.length*3-Math.hypot(c.x/grid.size+2.3,c.y/grid.size)*.7
+    if(near.length>=3 && rank>score){
+      best=[c,...near.sort((a,b)=>a.y-b.y||a.x-b.x)]
+      score=rank
+    }
+  }
+  return best
+}
+
+export function airLesson(cells,burst,refill,win,reduced){
+  if(cells.length<4) return
+  const [hub,...ring]=cells
+  const used=new Set()
+  let closed=false
+  const hand=document.createElement('b')
+  hand.className='airHand'
+  hand.innerHTML='<svg viewBox="0 0 64 74"><g stroke="#713719" stroke-width="3.5" stroke-linejoin="round"><path fill="#ffcf93" d="M23 60 Q13 56 5 42 Q1 34 9 34 L18 39 V10 C18 1 30 1 30 10 V28 Q36 21 42 29 Q50 26 53 34 Q63 33 60 46 L55 61Z"/><path fill="#2fb9ad" d="M21 58 H56 V71 H21Z"/></g><path fill="#fff2d7" d="M21 11 Q24 3 27 11 V16 H21Z"/></svg>'
+  const dots=document.createElement('b')
+  dots.className='airDots'
+  hub.append(dots)
+  hub.classList.add('airHub')
+  function show(){
+    for(const c of cells) c.classList.remove('airNext')
+    const next=used.size>=3?hub:ring.find(c=>!used.has(c))
+    next.classList.add('airNext')
+    dots.textContent='●'.repeat(Math.min(3,used.size))+'○'.repeat(Math.max(0,3-used.size))
+    hub.classList.toggle('airGold',used.size>=3)
+    if(!used.size) next.append(hand)
+    else hand.remove()
+  }
+  show()
+  function stop(){
+    closed=true
+    for(const c of cells) c.classList.remove('airHub','airGold','airNext')
+    dots.remove()
+    hand.remove()
+  }
+  return {stop, touch:()=>hand.remove(), holds:c=>used.has(c)&&!closed,
+    hit(c){
+      if(closed || !cells.includes(c)) return
+      if(c!==hub){
+        used.add(c)
+        show()
+        if(!reduced){
+          const from=c.getBoundingClientRect(),to=hub.getBoundingClientRect()
+          for(const delay of [0,65,130]){
+            const puff=document.createElement('b')
+            puff.style.cssText='position:absolute;left:40%;top:40%;width:20%;height:20%;border-radius:50%;background:#fffcde;box-shadow:0 0 6px #ffd557;pointer-events:none'
+            hub.append(puff)
+            puff.animate([{translate:(from.x-to.x)+'px '+(from.y-to.y)+'px',scale:.45},{scale:1.1,offset:.6},{translate:'0 0',scale:0}],{duration:250,delay,fill:'both'}).onfinish=()=>puff.remove()
+          }
+          hub.animate([{scale:1},{scale:1.19},{scale:1}],{duration:330,delay:110})
+        }
+      }else if(used.size<3){
+        used.clear()
+        cells.forEach(refill)
+        show()
+      }else{
+        stop()
+        ring.filter(n=>!used.has(n)).forEach((n,k)=>setTimeout(()=>burst(n),reduced?0:80*(k+1)))
+        win(hub)
+        setTimeout(()=>cells.forEach(refill),1800)
+      }
+    }}
+}
+
 export function squeezeDepth(u) {
   if (u <= 0) return 0
   if (u >= 1) return 1
@@ -516,7 +619,28 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     node.style.removeProperty('transform')
     spots.set(node,{x,y,r,seed})
   }
+  let lesson,learned=false
+  function guide(){
+    if(chosen || learned || !ready) return
+    const cluster=practiceCluster(grid,innerWidth,innerHeight)
+    const cells=cluster.map(q=>[...spots.keys()].find(n=>spots.get(n).x===q.x && spots.get(n).y===q.y))
+    if(!cells.length || cells.some(c=>!c)) return
+    cells.forEach(inflate)
+    lesson=airLesson(cells,c=>{
+      if(!chosen && spots.has(c) && !c.classList.contains('flat')) pop(c,squeezes.get(c)||{seed:spots.get(c).seed,start:0})
+    },inflate,hub=>{
+      learned=true
+      voice('toy',0)
+      const prize=document.createElement('b')
+      prize.className='airDuck'
+      prize.append(root.practiceDuck)
+      hub.append(prize)
+      later(()=>prize.remove(),1700)
+    },reduced)
+  }
   function fill() {
+    lesson?.stop()
+    lesson=null
     squeezes.clear()
     bodies.clear()
     spots = new Map()
@@ -538,6 +662,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       place(cell,x,y,grid.radius,mix)
     }
     wrap.replaceChildren(...[...spots.keys()].map(cell => holders.get(cell)))
+    if(ready) guide()
   }
   // The sheet keeps itself company while nobody touches it. Only transforms move, as during a squeeze.
   const later = (fn, ms) => setTimeout(()=>{ if (!dropped) fn() },ms)
@@ -563,7 +688,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     }
   }
   function inflate(cell) {
-    if (chosen || !spots.has(cell) || !cell.classList.contains('flat')) return
+    if (chosen || lesson?.holds(cell) || !spots.has(cell) || !cell.classList.contains('flat')) return
     cell.classList.remove('flat')
     if (reduced) return
     cell.animate([{transform:'scale(.7,.62)'},{transform:'scale(1.15)',offset:.45},
@@ -622,7 +747,9 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   }
   // The clear pockets shrink away and one large dome swells up in their place. Only a finger pops anything.
   function reveal() {
+    document.getElementById('quickStart')?.remove()
     ready = true
+    later(()=>{if(!lesson) guide()},550)
     readyAt = performance.now()
     keys.forEach((key,i) => later(()=>{
       // A resize may have placed it already.
@@ -725,8 +852,18 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     voice('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/innerWidth)))
     buzz(cfg.haptics.popMs)
     burst(cell, squeeze.seed, force, !squeeze.voiced)
-    // The sheet never runs out: air creeps back in.
-    later(()=>inflate(cell), cell.classList.contains('letter') ? 900 : idle.refillMs*(.8+.5*squeeze.seed))
+    lesson?.hit(cell)
+    if(lesson?.holds(cell)) return
+    if(ready && !chosen && !cell.classList.contains('letter')){
+      const plain=[...spots.keys()].filter(n=>n.tagName==='I' && !n.classList.contains('letter'))
+      const flat=plain.filter(n=>n.classList.contains('flat'))
+      if(flat.length>=plain.length*.78 && !root.classList.contains('refilling')){
+        root.classList.add('refilling')
+        flat.forEach(n=>later(()=>inflate(n),reduced?0:700*(.5-spots.get(n).y/innerHeight)))
+        later(()=>root.classList.remove('refilling'),900)
+      }
+    }
+    if(!ready || cell.classList.contains('letter')) later(()=>inflate(cell),900)
   }
   function burst(cell, seed, force, light) {
     settle(cell)
@@ -845,6 +982,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     if (chosen || cell?.tagName !== 'I' || squeezes.has(cell)) return
     touched = performance.now()
     if (cell.classList.contains('flat')) return crinkle(cell)
+    lesson?.touch()
     const squeeze = {start:performance.now(),released:0,depth:0,voiced:!swipe,seed:spots.get(cell).seed}
     if (reduced) { pop(cell,squeeze); return }
     settle(cell)
@@ -857,6 +995,13 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     wakeFilm()
     return () => {
       if (squeeze.released) return
+      if(cell.classList.contains('airNext') && squeezes.has(cell) && performance.now()-squeeze.start<clear.holdMs){
+        squeezes.delete(cell)
+        cell.classList.remove('pinch')
+        if(squeeze.voiced) voice('release',cell,.4)
+        hop(cell)
+        return
+      }
       squeeze.released = performance.now()
       squeeze.depth = squeezeDepth((squeeze.released-squeeze.start)/clear.holdMs)
     }
@@ -1035,6 +1180,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     function choose(button) {
       const force = Math.min(1,(performance.now()-active.start)/holdMs)
       chosen = true
+      lesson?.stop()
       abort.abort()
       cancelAnimationFrame(squeezeFrame)
       for(const [cell,squeeze] of squeezes) if(squeeze.voiced) voice('snap',cell)
@@ -1052,7 +1198,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       root.classList.add('spent')
       const burstAt = performance.now()
       resolve({
-        language:button.lang,
+        language:button.lang,learned,
         age:() => performance.now()-burstAt,
         seconds:() => (performance.now()-started)/1000,
         drop() {

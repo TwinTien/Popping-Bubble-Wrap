@@ -8,6 +8,24 @@ const stickerSpots=[
   [211,489,.16],[866,490,-.17],[540,1394,.08]
 ]
 
+// Use the same 1530 x 2720 coordinates as the painted decals.
+export function tapSticker(game,t,x,y){
+  if(Number.isFinite(game.claimAt)||game.spreadProgress(t)<1) return false
+  const z=parcelScale*1530/1080
+  let pick=-1,nearest=94
+  for(const id of game.found){
+    const [sx,sy]=stickerSpots[id]
+    const distance=Math.hypot(x-765-(sx-540)*z,y-1360-(sy-960)*z)
+    if(distance<nearest){pick=id;nearest=distance}
+  }
+  if(pick<0) return false
+  if(game.sticker?.id!==pick || t-game.sticker.t>160){
+    game.sticker={id:pick,t}
+    game.sound('listen',pick)
+  }
+  return true
+}
+
 function outlinedToy(img){
   const tile=document.createElement('canvas')
   tile.width=tile.height=256
@@ -51,10 +69,17 @@ export function createParcelLabel(g,art){
   stitch.roundRect(-201,-84,402,168,15)
   const zoom=parcelScale*1530/1080
   const lidY=1360+(503-960)*zoom
-  return (game,t,profile,reduced)=>{
+  const hinge=(y,amount)=>{
+    const pivot=1360+(y-960)*zoom
+    g.translate(0,pivot)
+    g.transform(1,0,-amount*.19,1-amount,0,0)
+    g.translate(0,-pivot)
+  }
+  return (game,t,profile,reduced,pose)=>{
     const near=(t-game.nearAt)/430
     const wobble=!reduced && near>=0 && near<1 ? Math.sin(near*19)*(1-near) : 0
     g.save()
+    hinge(571,pose.top)
     g.translate(765+9*wobble,lidY)
     g.rotate(.052*wobble)
     g.shadowColor='#57220f88'
@@ -98,6 +123,15 @@ export function createParcelLabel(g,art){
     }
     g.restore()
     const count=game.prizeSlots.length
+    if(game.extraMode==='relax'){
+      g.save()
+      g.fillStyle='#16867f'
+      g.textAlign='center'
+      g.textBaseline='middle'
+      g.font='900 135px system-ui'
+      g.fillText('∞',-89,-8)
+      g.restore()
+    }
     game.prizeSlots.forEach((p,k)=>{
       const x=-89+(k-(count-1)/2)*100
       const size=count===1?142:92
@@ -167,8 +201,23 @@ export function createParcelLabel(g,art){
       const start=676+(source-(count-1)/2)*100
       const size=(sy>900?144:167)*(1+.24*Math.sin(Math.PI*u)+.12*Math.sin(3*Math.PI*u))
       g.save()
+      if(sy>900) hinge(1338,pose.bottom*p)
+      else hinge(571,pose.top)
       g.translate(start+(x-start)*p,lidY+(y-lidY)*p-90*Math.sin(Math.PI*p))
       g.rotate(angle*p+.26*Math.sin(Math.PI*p))
+      const tap=game.sticker
+      if(tap?.id===id && t-tap.t<700){
+        const v=(t-tap.t)/700
+        const hop=reduced?0:Math.sin(v*Math.PI)
+        const rock=Math.sin(v*Math.PI*[4,10,4,5,12,6,8][id])*hop
+        g.translate(0,-hop*(id===2?56:18))
+        g.rotate(rock*(id===3?.42:.18))
+        g.scale(1+.14*hop,1+.14*hop-.09*rock)
+        g.beginPath()
+        g.arc(0,0,size*.58,0,Math.PI*2)
+        g.fillStyle='rgba(255,239,136,'+(.65*(1-v))+')'
+        g.fill()
+      }
       g.shadowColor='#48200da8'
       g.shadowBlur=4+(1-p)*12
       g.shadowOffsetY=5+12*(1-p)

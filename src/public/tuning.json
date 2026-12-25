@@ -10,9 +10,9 @@
     },
     "clear": { "tapMs": 110, "holdMs": 300, "minMs": 45, "rattleMs": 30, "swell": [0.21, 0.17], "swellLarge": [0.1, 0.07], "pull": 0.06, "kick": 4.6, "stiffness": 900, "damping": 15 } },
   "magnifier": {
-    "radius": 210,
+    "radius": 178,
     "lift": 480,
-    "openMs": 80,
+    "openMs": 118,
     "holdMs": 250,
     "closeMs": 100
   },

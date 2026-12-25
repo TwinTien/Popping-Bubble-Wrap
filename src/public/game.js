@@ -117,10 +117,10 @@ export class Game {
       }
     }
   }
-  pop(cell, t, press = null) {
+  pop(cell, t, press = null, wave=1) {
     this.popAt[cell] = t
     if (!press) {
-      this.sound('pop', cell, false)
+      this.sound('pop', cell, false, wave)
       return
     }
     this.chain = t - this.lastSnap <= this.cfg.combo.windowMs ? this.chain + 1 : 1

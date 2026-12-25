@@ -20,6 +20,18 @@ function arcLine(ctx,r,start,end,color,width){
   ctx.lineWidth=width
   ctx.stroke()
 }
+// Pressure rises as the contact patch displaces the trapped air. At full
+// extension the stretched skin resists further travel, then buckles at rupture.
+function membraneState(pose){
+  const h=1-(pose.collapse||0)
+  const load=pose.tension, d=pose.depth
+  const taut=Math.max(0,Math.min(1,(load-.66)/.26))
+  pose.taut=taut*taut*(3-2*taut)*h
+  pose.bulge=d*(.45+.55*load)*h
+  pose.folds=(3.6*d*(1-d)*Math.min(1,d*1.55)*(1-.8*pose.taut)+.12*d)*h
+  return pose
+}
+
 export function filmPose(game,i,t,reduced){
   const age=t-game.popAt[i], press=game.presses.get(i)
   if(game.isFlat(i)){
@@ -27,8 +39,9 @@ export function filmPose(game,i,t,reduced){
     // Air escapes almost instantly. Slack film springs back once.
     const recoil=Math.sin(Math.PI*Math.max(0,(age-24)/111))**2
     const height=Math.exp(-Math.max(age,0)/13)+.09*recoil
-    return {depth:press ? 1 : .26,tension:1,dx:press?.dx,dy:press?.dy,collapse:1-height,
-      charge:game.rings.find(r=>r.i===i)?.power||0}
+    return membraneState({depth:press ? 1 : .26,tension:1,dx:press?.dx,dy:press?.dy,collapse:1-height,
+      settle:(1-Math.max(0,age)/135)**2*Math.cos(Math.max(0,age)*.054),
+      charge:game.rings.find(r=>r.i===i)?.power||0})
   }
   const pose=press?game.deformation(press,t):{depth:0,tension:0}
   const jitter=reduced?0:Math.max(0,pose.tension-.73)*Math.sin(t*.105)
@@ -37,9 +50,13 @@ export function filmPose(game,i,t,reduced){
     const u=Math.min(1,(t-press.released)/game.cfg.recoverMs)
     pose.rebound=Math.sin(Math.PI*u)**2*game.pressure(press,t)
   }
-  pose.depth=Math.min(1,pose.depth*1.05-.05*pose.tension**4+jitter*.045)
+  // Make contact immediately, then spread the pad and tension the outer rim.
+  const held=press?.released==null ? 1 : Math.max(0,1-(t-press.released)/game.cfg.recoverMs)**2
+  const contact=press ? .04*(1-pose.depth)*held : 0
+  const spread=pose.depth*pose.depth*(2-pose.depth)
+  pose.depth=Math.min(1,spread+contact+jitter*.035)
   pose.charge=game.charge[i]
-  return pose
+  return membraneState(pose)
 }
 
 export function drawPocketProfile(ctx,material,pose){
@@ -64,16 +81,16 @@ export function drawPocketProfile(ctx,material,pose){
   const r=64+depth*7+charge
   const x=depth*Math.max(-21,Math.min(21,(pose.dx||0)*.37))
   const valley=-4-h*(69+charge*3.5-59*depth+6*(pose.rebound||0))
-  const crest=valley-h*depth*(38+14*tension)
+  const crest=valley-h*depth*(32+10*tension)-15*(pose.bulge||0)
   const dome=new Path2D()
   dome.moveTo(-r,0)
   // Round contact pad with a horizontal tangent at its lowest point.
   const left=x-(r+x)*.65,right=x+(r-x)*.65
-  const shoulder=valley*.77+(crest-valley)*.55
+  const shoulder=valley*.77+(crest-valley)*.54
   const tangent=shoulder-11*h*(1-depth)
   dome.bezierCurveTo(-r,shoulder*.52,left-14,tangent+22*h*(1-depth),left,shoulder)
-  dome.bezierCurveTo(left+14,tangent,x-19,valley,x,valley)
-  dome.bezierCurveTo(x+19,valley,right-14,tangent,right,shoulder)
+  dome.bezierCurveTo(left+14,tangent,x-23,valley,x,valley)
+  dome.bezierCurveTo(x+23,valley,right-14,tangent,right,shoulder)
   dome.bezierCurveTo(right+14,tangent+22*h*(1-depth),r,shoulder*.52,r,0)
   dome.bezierCurveTo(r*.72,14,-r*.72,14,-r,0)
   const film=ctx.createLinearGradient(0,crest,0,11)
@@ -132,7 +149,7 @@ export function drawPocketProfile(ctx,material,pose){
 // Reuse each folded surface instead of redrawing every crease on every frame.
 const foldedSurfaces=new Map()
 export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0){
-  if(!flat) return paintPocket(ctx,c,material,false,pose,charge,bounce)
+  if(!flat || pose?.settle) return paintPocket(ctx,c,material,flat,pose,charge,bounce)
   const key=material*100+c.i
   if(!foldedSurfaces.has(key)){
     const tile=document.createElement('canvas')
@@ -144,14 +161,18 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
 }
 
 // The weld stays on the sheet while the inflated cap bends above it.
-function filmContour(seed,r,press=0,slack=0){
+function filmContour(seed,r,press=0,slack=0,dx=0,dy=0,bulge=0){
   const points=[]
   for(let n=0;n<24;n++){
     const angle=n*Math.PI/12, x=Math.cos(angle), y=Math.sin(angle)
     const ripple=.019*Math.sin(2*angle-seed)+.015*Math.sin(3*angle+seed)+.01*Math.cos(5*angle-seed)
     const crease=slack*(.075*Math.sin(7*angle+seed)+.05*Math.cos(11*angle+seed))
     const radius=r*(1+ripple+crease-.024*Math.cos(4*angle))
-    points.push([x*radius*(1+.05*press),y*radius*(1-press*(.083+.16*(1-x*x)**3))])
+    // The seal stays in place while the cap flattens on the touched side.
+    const side=(dx*x+dy*y)/78
+    const displaced=bulge*(.076-.082*side+.042*(x*x-y*y))
+    const rim=radius*(1+displaced-press*(.068*side+.16*Math.max(0,side)**2))
+    points.push([x*rim,y*rim*(1-.046*press)])
   }
   const path=new Path2D()
   const last=points[23],first=points[0]
@@ -192,40 +213,57 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
   if(flat){
     ctx.rotate(seed)
     const loose=filmContour(seed,65,0,.68)
-    const clear=ctx.createLinearGradient(-20,-63,14,54)
-    clear.addColorStop(0,ink+'aa')
-    clear.addColorStop(.52,base)
-    clear.addColorStop(1,ink+'72')
+    // Shallow dish with a soft welded rim. Wide curled folds catch light
+    // on just one edge and taper back into the slack film.
+    const recoil=pose?.settle||0
+    const clear=ctx.createRadialGradient(6*a,9*b,5,0,0,66)
+    clear.addColorStop(0,base)
+    clear.addColorStop(.63,skins[material][5]+'bf')
+    clear.addColorStop(.91,ink+'94')
+    clear.addColorStop(1,base)
     fill(loose,clear)
-    stroke(loose,ink+'8a',4)
+    stroke(loose,ink+'79',3)
     ctx.clip(loose)
-    // Long collapsed pleats, offset from the centre, with uneven folded lips.
-    for(let j=0;j<7;j++){
-      ctx.rotate(.90+.17*Math.cos(seed+j))
-      const m=21*Math.sin(seed+j*3.7), v=23+15*Math.cos(seed*j+1)
-      const pleat=new Path2D()
-      pleat.moveTo(-21,-65)
-      pleat.quadraticCurveTo(m,-37,m*.52,-v)
-      pleat.lineTo(14,-41)
-      pleat.lineTo(22,-61)
-      fill(pleat,j%2?'#fff2d966':'#725e4f42')
-      ctx.beginPath()
-      ctx.moveTo(-20,-66)
-      ctx.quadraticCurveTo(m,-37,m*.52,-v)
-      ctx.strokeStyle=j%3?'#fff9e5ac':'#78483177'
-      ctx.lineWidth=j%3?3:4
-      ctx.stroke()
+    ctx.rotate(.23*a)
+    for(let j=0;j<3;j++){
+      const y=(j-1)*36+6*Math.sin(seed+3*j)
+      const wave=(j===1?-1:1)*(13+5*Math.cos(seed+j)+9*recoil)
+      const x=22*Math.cos(seed+4*j), span=39+13*Math.sin(seed+j*4)
+      ctx.save()
+      ctx.translate(x,y)
+      ctx.rotate(.18*Math.cos(seed+j*5))
+      const band=ctx.createLinearGradient(0,-13,0,15)
+      band.addColorStop(0,ink+'00')
+      band.addColorStop(.44,ink+'52')
+      band.addColorStop(.57,light+'99')
+      band.addColorStop(1,light+'00')
+      const curl=new Path2D()
+      curl.moveTo(-span,-wave*.48)
+      curl.bezierCurveTo(-18,wave-23,9,-wave-16,span,wave*.46)
+      curl.bezierCurveTo(12,-wave+17,-20,wave+19,-span,-wave*.48)
+      fill(curl,band)
+      const lip=new Path2D()
+      lip.moveTo(-span,-wave*.48)
+      lip.bezierCurveTo(-18,wave,10,-wave,span,wave*.46)
+      stroke(lip,ink+'42',4)
+      ctx.translate(0,3)
+      stroke(lip,light+'93',2.6)
+      ctx.restore()
     }
-    stroke('M-54 6 Q-31 -5 -13 3 L8 -4 Q27 5 50 -15','#6753458a',6)
-    stroke('M-55 10 Q-31 -1 -13 7 L8 0 Q27 9 50 -11','#fff8ecd6',4)
+    stroke('M-52 -16 Q-45 -48 -16 -54',light+'99',4)
+    stroke('M27 49 Q47 41 51 23',light+'84',3)
   }else{
     const growth=1+[0,.023,.052,.094,.164,.235][charge]+bounce*.046-.18*vent
-    ctx.rotate(a*.135+d*(pose?.dx||0)*.003)
+    const angle=a*.135, cs=Math.cos(angle), sn=Math.sin(angle)
+    const dx=(pose?.dx||0)*cs+(pose?.dy||0)*sn
+    const dy=(pose?.dy||0)*cs-(pose?.dx||0)*sn
+    ctx.rotate(angle)
     ctx.scale(growth+.033*b,growth-.046-.029*b+.058*(pose?.rebound||0))
     const slack=.5+.5*Math.sin(seed*1.37)
-    const dome=filmContour(seed,69-3*slack+a,d,vent*.65+.28*slack)
+    const {bulge=0,taut=0,folds=0}=pose||{}
+    const dome=filmContour(seed,69-3*slack+a,d,vent*.78+.28*slack*(1-taut),dx,dy,bulge)
     ctx.save()
-    ctx.translate(2,5-d*4)
+    ctx.translate(2-dx*bulge*.075,5-d*4+bulge*5-dy*bulge*.075)
     fill(dome,'#583b2578')
     stroke(dome,'#59381f2b',4)
     ctx.restore()
@@ -239,7 +277,8 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
     ctx.save()
     ctx.clip(dome)
     ctx.save()
-    ctx.translate(0,-d*13)
+    ctx.globalAlpha*=1-.86*d
+    ctx.translate(0,-d*8)
     fill('M-78 14 Q-18 47 38 23 Q57 16 77 -13 L80 82 H-80Z',low+'c9')
     fill('M-74 -5 Q-45 -36 2 -30 Q49 -28 71 -4 L72 -80 H-78Z',light+'67')
     ctx.restore()
@@ -255,7 +294,6 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
       ctx.restore()
     }
     // The near side sinks under the touch and light gathers on the far side.
-    const dx=pose?.dx||0,dy=pose?.dy||0
     const shine=(x,y,w,h,core,halo)=>{
       ctx.save()
       ctx.translate(x,y)
@@ -263,34 +301,74 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
       const spot=ctx.createRadialGradient(0,0,0,0,0,1)
       spot.addColorStop(0,core)
       spot.addColorStop(.48,halo)
-      spot.addColorStop(1,'#ffffff00')
+      spot.addColorStop(1,core.slice(0,7)+'00')
       ctx.fillStyle=spot
       ctx.fillRect(-1,-1,2,2)
       ctx.restore()
     }
     if(d>.01){
       ctx.save()
-      ctx.translate(dx*.49,dy*.49)
+      // Broad contact changes the slope of the film. Fade the shading into the
+      // cap so there is no second outline around the fingertip.
+      const footprint=Math.sqrt(d)
+      // Two raised shoulders frame a broad pad. Pressure shifts the stronger
+      // reflection to the side opposite the fingertip, away from the weld.
+      for(const side of [-1,1]){
+        ctx.save()
+        ctx.scale(side,1)
+        ctx.translate(-dx*side*.08*bulge,-dy*.13*d)
+        ctx.globalAlpha*=Math.min(1,(.21*d+.86*bulge)*(1-side*dx/98))
+        shine(54,0,21,51,warm?'#ffea99ed':light+'eb',light+'68')
+        ctx.translate(4*bulge,0)
+        fill('M42 -40 C58 -34 69 5 46 34 C58 8 57 -19 42 -40Z','#ffffefbf')
+        ctx.restore()
+      }
+      ctx.translate(dx*(.69-.22*d),dy*(.69-.22*d))
+      ctx.rotate(-.32)
+      ctx.scale(.46+.52*footprint,.34+.52*footprint-.06*taut)
       ctx.globalAlpha*=d
-      ctx.scale(.58+.53*d,.52+.45*d)
-      const dip=ctx.createRadialGradient(0,-7,1,0,0,59)
-      dip.addColorStop(0,shade+'a5')
-      dip.addColorStop(.53,shade+'78')
-      dip.addColorStop(.77,light+'c9')
-      dip.addColorStop(1,light+'00')
-      ctx.fillStyle=dip
-      ctx.fillRect(-62,-62,124,124)
-      shine(0,36,43,15,'#ffffffe0','#ffffff85')
+      shine(0,-10,59,45,shade+'80',shade+'50')
+      shine(-4,-24,47,22,shade+'65',shade+'38')
+      shine(3,18,52,31,warm?'#ffdf8ccc':light+'c5',warm?'#ffcd7066':light+'63')
+      shine(8,28,34,10,'#fffef4b8','#fffcdf55')
+      // A short tapered reflection slides out as the lower lip rises.
+      ctx.translate(0,7*load-4)
+      ctx.globalAlpha*=.45+.4*load
+      fill('M-19 28 Q7 33 30 20 C21 32 2 37 -19 28Z','#fffef6')
       ctx.restore()
-      stroke(dome,light+'ac',d*(7+load*5))
+      // Paired curved folds taper into the contact area and pull smooth
+      // again during the last part of the hold.
+      if(folds>.01){
+        ctx.save()
+        ctx.translate(.16*dx,.16*dy)
+        ctx.rotate(.1*a+.002*dx)
+        ctx.globalAlpha*=folds*.55
+        for(const side of [-1,1]){
+          ctx.save()
+          ctx.scale(side,1)
+          for(const end of [-1,1]){
+            ctx.save()
+            ctx.scale(1,end)
+            ctx.translate(4*Math.sin(seed+side+end)+3,4)
+            fill('M51 50 Q43 31 25 21 Q45 27 51 50Z',shade+'bc')
+            fill('M52 48 Q48 30 30 23 Q49 25 52 48Z','#fffef1eb')
+            ctx.restore()
+          }
+          ctx.restore()
+        }
+        ctx.restore()
+      }
+      stroke(dome,light+'80',d*(4+load*2))
     }
     ctx.save()
     ctx.rotate(-.74+.13*b)
     ctx.translate(-d*dx*.19,-d*dy*.16)
-    ctx.translate(a*6,d*14)
-    ctx.scale(1+b*.15,1-d*.32)
+    ctx.translate(a*6+bulge*5,-d*4-bulge*3)
+    ctx.scale((1+b*.15)*(1-.19*d),1-d*.32)
+    ctx.globalAlpha*=1-.44*d+.25*taut
     fill('M-35 -38 Q-28 -55 -6 -54 Q9 -53 4 -44 Q1 -39 -11 -37 L-27 -32 Q-40 -29 -35 -38','#fffdf3')
     dot(ctx,16,-48,5.5,5,'#fffdf3')
+    ctx.globalAlpha*=1-d
     stroke('M-14 50 Q10 54 30 43',light+'c9',6)
     ctx.restore()
     ctx.restore()
@@ -511,6 +589,6 @@ export function fillSheet(ctx,game){
       dot(ctx,-12,-11,14,5,'#fffceaab',-.72)
       ctx.restore()
     }
-    drawPocket(ctx,c,game.material)
+    if(!game.giant?.tiles.includes(c.i)) drawPocket(ctx,c,game.material)
   }
 }

@@ -16,6 +16,8 @@ export function createHaptics(cfg, vibrate) {
       levels.delete(cell)
       if (event === 'snap') vibrate(cfg.popMs)
     } else if (event === 'crumple') vibrate(cfg.crumpleMs)
+    else if (event === 'waveEnd') vibrate(cell>=8?[14,24,9]:11)
+    else if (event === 'prize') vibrate([10,58,23])
     else if (event === 'mega') vibrate([24,28,12])
     else if (event === 'clear') vibrate(cfg.clearMs)
     else if (event === 'win') vibrate(cfg.winMs)
@@ -133,7 +135,13 @@ export class Sound {
     level.gain.linearRampToValueAtTime(this.cfg.musicVolume, ctx.currentTime + .25)
     track.connect(level).connect(this.out)
     track.start()
+    this.musicLevel=level
     this.music = track
+  }
+  quietTurn(quiet){
+    if(!this.musicLevel || this.quiet===quiet) return
+    this.quiet=quiet
+    this.musicLevel.gain.setTargetAtTime(this.cfg.musicVolume*(quiet?.33:1),this.ctx.currentTime,.09)
   }
   connectEffects() {
     const ctx = this.ctx
@@ -214,14 +222,14 @@ export class Sound {
       this.sample(this.buffers[5], 0.22 * rebound, 1.75, 0.055)
     }
   }
-  playToy(event, id) {
+  playToy(event, id, strength=1) {
     const buffer = this.toys[id]
     if (!buffer) return
     const ctx = this.ctx, now = ctx.currentTime
     const near = event === 'toyNear', hit = event === 'toyHit'
     const full = event === 'listen' || event === 'prize' || event === 'toy'
     const length = full ? buffer.duration : Math.min(buffer.duration, near ? .16 : .24)
-    const volume = near ? .24 : hit ? .61 : 1
+    const volume = near ? .24 : hit ? .61 : strength
     const previous = this.toyVoices.get(id)
     if (previous) {
       if ((near || hit) && now < previous.until) return
@@ -323,6 +331,7 @@ export class Sound {
         this.sample(this.buffers[0], .28, .52, 0, .15)
         break
       case 'airTransfer':
+        if(n===5) this.sample(this.buffers[5],.22,1.72,0,.085)
         this.chime(265+65*n,.054,.16,.065,385+118*n)
         if(n===3) this.chime(785,.075,.21,.2,1046)
         break
@@ -334,12 +343,16 @@ export class Sound {
       case 'inflate':
         this.chime(155, 0.09, n ? n/1000 : .52, 0, 575)
         break
+      case 'prize':
+        this.chime(175,.16,.16,.065,68)
+        this.chime(265,.074,.21,.11,890)
+        this.playToy(event,n)
+        break
       case 'toyNear':
       case 'toyHit':
       case 'toy':
-      case 'prize':
       case 'listen':
-        this.playToy(event, n)
+        this.playToy(event, n,event==='listen' && typeof strong==='number'?strong:1)
         break
       case 'start':
         melody([523, 659, 784], 0.09)
@@ -369,6 +382,22 @@ export class Sound {
         voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.12 + .95 * p ** 1.5), t, 0.012)
         break
       }
+      case 'carton': {
+        // Filter the existing creased film into a short dry flap and a lower rebound.
+        const ctx=this.ctx, at=ctx.currentTime
+        const src=ctx.createBufferSource(), band=ctx.createBiquadFilter(), amp=ctx.createGain()
+        src.buffer=this.film
+        src.playbackRate.value=.57+.1*Math.random()
+        band.type='bandpass'
+        band.frequency.setValueAtTime(1250,at)
+        band.frequency.exponentialRampToValueAtTime(360,at+.16)
+        band.Q.value=.72
+        for(const [dt,g] of [[0,0],[.019,.72],[.068,.06],[.092,.37],[.2,0]])
+          amp.gain.linearRampToValueAtTime(n*g,at+dt)
+        src.connect(band).connect(amp).connect(this.sfx)
+        src.start(at,Math.random()*.75,.14)
+        break
+      }
       case 'crumple':
         this.sample(this.buffers[5], 0.25, 1.45 + 0.35 * Math.random(), 0.065)
         this.sample(this.buffers[5], 0.12, 0.93 + 0.15 * Math.random(), 0.025)
@@ -388,7 +417,7 @@ export class Sound {
         const step = Math.min(chain, this.cfg.combo.steps) - 1
         const { pitchStep, gainStep } = this.cfg.combo
         const pitch = 0.98 + step * pitchStep + 0.04 * Math.random()
-        const gain = (event === 'squeezePop' ? 0.95 : strong ? 0.99 : 0.56) *
+        const gain = (event === 'squeezePop' ? (this.wrapPops ? .78 : .95) : strong ? .99 : (this.wrapPops ? .48 : .56)) *
           (0.97 + step * gainStep + 0.06 * Math.random())
         this.sample(this.buffers[Math.floor(Math.random() * 5)], gain, pitch)
         if (color === 'blue') this.chime(720 * pitch, 0.116, 0.16, 0.018, 1090 * pitch)
@@ -399,14 +428,23 @@ export class Sound {
         break
       }
       // n picks the recording, strong is stored air, chain is stereo position. Pitch stays as recorded.
+      case 'waveEnd':
+        // One low, short release underneath the last crackle.
+        this.sample(this.buffers[0],n>=8 ? .49:.32,.64,0,.018)
+        this.sample(this.buffers[5],.23,.84,0,.064)
+        break
+      case 'filmSnap':
       case 'wrapPop': {
+        const board=event==='filmSnap'
+        if(board && !this.wrapPops) break
         if (!this.wrapPops) { this.play('squeezePop', 0, false, 1); break }
         let slot = color === 'large' ? 0 : Math.floor(n * popSlots) % popSlots
         if (slot === this.lastPop) slot = (slot + 1) % popSlots
         this.lastPop = slot
         const source = this.ctx.createBufferSource(), level = this.ctx.createGain()
         source.buffer = this.wrapPops
-        level.gain.value = (color === 'large' ? .84 : .66) + .12 * strong
+        level.gain.value = board ? (color ? .38 : .21)+.035*strong : (color === 'large' ? .84 : .66) + .12 * strong
+        if(board) source.playbackRate.value=(color ? 1.05 : 1.13)-.055*strong+.04*Math.sin(n*13)
         let last = source.connect(level)
         if (this.ctx.createStereoPanner) {
           const pan = this.ctx.createStereoPanner()

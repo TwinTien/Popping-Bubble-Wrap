@@ -1889,8 +1889,9 @@ export function createIntroArt(master, board, images, cfg) {
         }
         for (let i = 0; i < ids.length; i++) {
           const pair = ids.length === 2
-          const x = pair ? 160 + i*230 : 264, y = pair ? 280 - i*28 : 253
-          const size = pair ? 244 : 325
+          const trio=ids.length===3
+          const x = trio? [264,144,384][i] : pair ? 160 + i*230 : 264, y = trio?(i?318:161):pair ? 280 - i*28 : 253
+          const size = trio?190:pair ? 244 : 325
           oval(x, y+size*.39, size*.43, 22, '#14305150')
           at(x, y, i ? .07 : -.08, 1, () => pic(art[ids[i]], -size/2, -size/2, size, size))
           if (water && ids[i] === 0) {
@@ -1912,7 +1913,10 @@ export function createIntroArt(master, board, images, cfg) {
         }
         rect(21, 21, 510, 448, null, '#6e381d66', 4, 5)
       })
-      caption(title, 268, 515, ids.length > 1 ? 30 : 42, '#603921')
+      if(ids.length===3){
+        g.font='bold 21px "Segoe UI", sans-serif'
+        caption(title,283,515,Math.min(21,21*380/g.measureText(title).width),'#603921')
+      }else caption(title,268,515,ids.length>1?30:42,'#603921')
       at(493, 516, .18, 1, () =>
         paint('M0 17C-45 -14 -13 -31 0 -12C16 -31 44 -11 0 17Z', '#ef7150', '#9f412e', 2))
       caption(String(level).padStart(2,'0'), 59, 516, 28, '#a77148')
