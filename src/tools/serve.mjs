@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { introImages, deskImages, introFoley } from '../public/intro.js'
 import { huskImages } from '../public/language.js'
-import { backgroundMusic, duckSound, rattleSound, popSound } from '../public/audio.js'
+import { backgroundMusic, duckSound, toySounds, popSound } from '../public/audio.js'
 const lan = process.argv.includes('--lan')
 const preview = process.argv.includes('--sunlit')
 const root = new URL('../public/', import.meta.url)
@@ -41,6 +41,7 @@ const allow = new Set([
   'game.js',
   'cascade.js',
   'toys.js',
+  'toy-phone.js',
   'rewards.js',
   'pockets.js',
   'render.js',
@@ -52,7 +53,7 @@ const allow = new Set([
   'assets/board.webp',
   'assets/memory-toys.png',
   'assets/' + duckSound,
-  'assets/' + rattleSound,
+  ...toySounds.map(name=>'assets/'+name),
   'assets/' + popSound,
   'assets/duck.png',
   'assets/domes.webp',

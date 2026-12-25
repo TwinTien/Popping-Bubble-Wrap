@@ -837,6 +837,10 @@ test('each new parcel is fully inflated and the eighth cycles back to the duck',
     for (const p of game.prizes)
       for (const i of p.cover) if (!game.isFlat(i)) game.pop(i, 1000)
     assert.ok(Number.isFinite(game.arrival))
+    if(game.moreLayers){
+      game.sheet(game.arrival+1100)
+      for(const i of game.cover) game.pop(i,8000)
+    }
     game.sheet(game.arrival + 5000)
     assert.equal(game.waveAt, -Infinity)
     assert.equal(game.moves, 0)
@@ -949,12 +953,13 @@ test('running out locks the sheet, even for simultaneous presses, and retry keep
   }
 })
 
-test('gold on the last turn can still win before the retry screen',()=>{
+test('a first-hit Mega Pop on the last turn can win before the retry screen',()=>{
   const g=trial(), j=g.center-g.cols
   g.moves=g.limit-4
   for(const [k,i] of [j-1,j,j+1,g.center].entries()) squeeze(g,i,500+400*k)
   assert.equal(g.remaining,0)
-  assert.equal(g.pending.size,5)
+  assert.equal(g.mega.power,4)
+  assert.equal(g.pending.size,7)
   assert.equal(g.retryAt,Infinity)
   g.update(2700)
   assert.equal(g.openedCover,9)
@@ -990,7 +995,7 @@ test('tapping popped cover cells replays the toy without another move or pop',()
 
 test('Hard replays only the revealed toy under each finger, including visible pre-flats',()=>{
   const heard=[]
-  const g=trial(7,(event,id)=>{if(event==='toy') heard.push(id)})
+  const g=trial(5,(event,id)=>{if(event==='toy') heard.push(id)})
   const tap=(p,t)=>{
     const {x,y}=g.cells[p.cover.find(i=>g.preFlat.has(i))]
     g.down(t,x,y,1)
@@ -1007,7 +1012,7 @@ test('Hard replays only the revealed toy under each finger, including visible pr
   heard.length=0
   tap(g.second,1200)
   tap(g,1300)
-  assert.deepEqual(heard,[6,5])
+  assert.deepEqual(heard,[0,5])
   assert.equal(g.moves,0)
 })
 
@@ -1028,7 +1033,7 @@ test('nearby pops hint without showing the toy, first direct hit doubles air onc
   assert.equal(g.charge[13],2) // 9 and 12
   assert.equal(g.charge[18],1)
   assert.ok(g.isGold(17))
-  assert.ok(g.charge.every(n=>n<=3))
+  assert.equal(g.charge[6],4) // 0, first hit on 11 (+2), then 12
 })
 
 test('wave discovery reveals a shadow without transferring air or saving a bonus',()=>{
@@ -1092,7 +1097,7 @@ test('eight sheets collect seven toys with separate best scores and cycle to Eas
   for(let k=0;k<8;k++){
     g.sheet(0)
     assert.equal(g.level,k)
-    assert.deepEqual(g.prizes.map(p=>p.toy),order[k])
+    assert.deepEqual(g.prizes.map(p=>p.toy),k===7?[5]:order[k])
     assert.equal(g.cells.length,[30,30,42,42,42,56,56,56][k])
     assert.equal(g.preFlat.size,[0,0,5,6,7,11,12,14][k])
     assert.equal(g.progressCount,0)
@@ -1101,6 +1106,17 @@ test('eight sheets collect seven toys with separate best scores and cycle to Eas
       assert.ok(!g.isFlat(p.spot))
       assert.ok(p.cover.filter(i=>g.preFlat.has(i)).length<=2)
       for(const i of p.cover){
+        if(!g.isFlat(i)) squeeze(g,i,time)
+        for(let j=0;j<8;j++) g.update(time+=600)
+      }
+    }
+    if(k===7){
+      const before=g.moves
+      assert.equal(g.best[7],undefined)
+      g.sheet(time)
+      assert.equal(g.moves,before)
+      assert.equal(g.toy,6)
+      for(const i of g.cover){
         if(!g.isFlat(i)) squeeze(g,i,time)
         for(let j=0;j<8;j++) g.update(time+=600)
       }
@@ -1229,7 +1245,7 @@ test('the sheet rolls away before takeoff and cannot be pressed again until refi
 })
 
 test('last pocket takes one extra beat and refill cancels queued wave',()=>{
-  const g=trial(), c=g.cells[6]
+  const g=fixedSheet(), c=g.cells[6]
   for(let i=0;i<3;i++) g.pop(i,420,{silver:true})
   g.down(500,c.x,c.y,1)
   g.update(500+tuning.pressMs)
@@ -1313,7 +1329,7 @@ test('a charged neighbor relays a free wave on the last turn',()=>{
 
 test('Hard keeps both toys hidden through pre-flats and gives separate prize sounds',()=>{
   const events=[]
-  const g=trial(7,(e,i)=>{if(e==='prize')events.push(i)})
+  const g=trial(5,(e,i)=>{if(e==='prize')events.push(i)})
   assert.equal(new Set([...g.cover,...g.second.cover]).size,18)
   const flat=g.cells[[...g.preFlat][0]]
   squeeze(g,flat.i,500)
@@ -1333,7 +1349,7 @@ test('Hard keeps both toys hidden through pre-flats and gives separate prize sou
   g.update(g.revealAt)
   assert.deepEqual(events,[5])
   g.update(g.arrival)
-  assert.deepEqual(events,[5,6])
+  assert.deepEqual(events,[5,0])
 })
 
 test('orange and red cannot jump a closed wall but can cross an intact bridge',()=>{
@@ -1392,6 +1408,11 @@ test('all eight parcels advance once after the last delivery, keeping prizes and
   for(let level=0;level<8;level++){
     const g=trial(level)
     for(const p of g.prizes) for(const i of p.cover) g.pop(i,500)
+    if(level===7){
+      assert.equal(g.advanceIfReady(g.arrival+1100),true)
+      assert.equal(g.level,7)
+      for(const i of g.cover) g.pop(i,9000)
+    }
     const end=g.arrival, won=g.prizes.map(p=>p.toy)
     assert.ok(Number.isFinite(end))
     g.update(end)
@@ -1422,4 +1443,59 @@ test('no automatic level change on a retry, reduced motion skips the incoming ro
   assert.equal(g.advanceIfReady(t,true),true)
   assert.equal(g.spreadProgress(t),1)
   assert.equal(g.level,1)
+})
+
+test('Easy can reach Mega Pop by charging a real pocket and spending only one move on the wave',()=>{
+  const events=[], g=fixedSheet(events)
+  for(const [k,i] of [0,9,11,12].entries()) squeeze(g,i,500+400*k)
+  const c=g.cells[6]
+  g.down(2200,c.x,c.y,2)
+  g.update(2200+tuning.pressMs-60)
+  assert.equal(g.deformation(g.presses.get(6),2200+tuning.pressMs-60).depth,1)
+  assert.equal(g.mega,null)
+  g.update(2200+tuning.pressMs)
+  assert.equal(g.mega.power,4)
+  assert.equal(events.filter(x=>x==='mega').length,1)
+  g.update(4000)
+  assert.equal(g.moves,5)
+  g.sheet(4100)
+  assert.equal(g.mega,null)
+})
+
+test('stickers only animate for new finds, including a mixed pair on Hard',()=>{
+  const g=trial(5)
+  const [a,b]=g.prizes.map(p=>p.toy)
+  g.found.add(a)
+  g.sheet(500,true)
+  assert.deepEqual(g.newStickers,[])
+  for(const p of g.prizes) for(const i of p.cover) g.pop(i,1000)
+  assert.deepEqual(g.newStickers,[b])
+  assert.equal(g.chestLabel(g.arrival-1),'1/7')
+  assert.equal(g.chestLabel(g.arrival),'2/7')
+  g.sheet(g.arrival+1100,false,true)
+  assert.deepEqual(g.newStickers,[])
+  assert.ok(g.found.has(a) && g.found.has(b))
+  for(const p of g.prizes) g.found.add(p.toy)
+  for(const p of g.prizes) for(const i of p.cover) g.pop(i,9000)
+  assert.deepEqual(g.newStickers,[])
+})
+
+test('special parcel hides the second toy until a new hit and retries both layers on failure',()=>{
+  const g=trial(7)
+  assert.equal(g.layer,1)
+  assert.equal(g.second,null)
+  assert.equal(g.total,9)
+  g.moves=16
+  for(const i of g.cover) g.pop(i,500)
+  assert.deepEqual([...g.found],[5])
+  assert.equal(g.best[7],undefined)
+  const t=g.arrival+1100
+  assert.ok(g.advanceIfReady(t))
+  assert.equal(g.layer,2)
+  assert.equal(g.progressCount,0)
+  assert.ok(g.exhausted && Number.isFinite(g.retryAt))
+  g.sheet(t+2000)
+  assert.equal(g.layer,1)
+  assert.equal(g.remaining,16)
+  assert.equal(g.toy,5)
 })

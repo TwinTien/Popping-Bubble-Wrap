@@ -1,3 +1,4 @@
+import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
 import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
 import { fillSheet, drawPocket, filmPose, sheetRim, drawRoll, emptyBox } from './pockets.js'
@@ -59,6 +60,33 @@ export function sheetMotion(game, t, reduced = false) {
       offsets.set(i,m)
     }
   }
+  if(game.cols){
+    // A taut pocket compresses adjacent film. A burst pushes a travelling ripple outward.
+    for(const c of cells){
+      const level=game.charge[c.i]
+      if(level<4) continue
+      for(const j of game.neighbors(c.i)){
+        if(game.isFlat(j)||game.presses.has(j)) continue
+        const m=offsets.get(j)??{x:0,y:0,squeeze:0}
+        const f=(level-3)*.45*clamp((t-game.chargedAt[c.i])/230)
+        m.x+=(cells[j].col-c.col)*f*6
+        m.y+=(cells[j].row-c.row)*f*6
+        m.squeeze+=f
+        offsets.set(j,m)
+      }
+    }
+    if(game.mega && t-game.mega.t<510){
+      const origin=cells[game.mega.i]
+      for(const c of cells){
+        if(game.isFlat(c.i)||game.presses.has(c.i)) continue
+        const dx=c.col-origin.col,dy=c.row-origin.row,d=Math.hypot(dx,dy)
+        const u=clamp((t-game.mega.t-52*d)/210)
+        if(!u||u===1) continue
+        const f=sin(tau*u)*(1-u)*1.8
+        offsets.set(c.i,{x:dx*f*8/d,y:dy*f*8/d,squeeze:f})
+      }
+    }
+  }
   for (const m of offsets.values()) {
     const k = min(1, cfg.pullPx / (Math.hypot(m.x, m.y) || 1))
     m.x *= k
@@ -91,7 +119,7 @@ function drawMagnifier(ctx, sheet, cell, kick, pose, pressure) {
   const layer = ctx.canvas
   layer.hidden = false
   layer.style.left = (100*x/1530) + '%'
-  layer.style.top = (100*y/2720) + '%'
+  layer.style.top = 'calc(50% + '+((y-1360)/15.3)+'cqw)'
   ctx.clearRect(0, 0, layer.width, layer.height)
   ctx.save()
   ctx.translate(layer.width/2, layer.height/2)
@@ -139,6 +167,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   }
   const output = display.getContext('2d', { alpha: Boolean(scene) })
   // Float over the level selector without intercepting any pointer events.
+  const label=scene && createParcelLabel(output,art)
   let lensContext
   if (scene && game.cfg.magnifier) {
     const layer = document.createElement('canvas')
@@ -516,7 +545,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       g.drawImage(board, x - 78, y - 78, 156, 156, x - 78, y - 78, 156, 156)
       if (type) filmCell(c, type, 0)
       if (m.squeeze > 0) {
-        g.globalAlpha = m.squeeze * 0.19
+        g.globalAlpha = m.squeeze * (scene ? .085 : .19)
         oval(x, y, 69, 67, '#374373')
       }
     })
@@ -951,10 +980,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         if(!game.isGold(c.i) || game.presses.has(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(!reduced && age<120) continue
-        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : .24*sin(age/85)
+        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : game.charge[c.i]>=4 ? .45*sin(age/39) : .24*sin(age/85)
         drawPocket(g,c,game.material,false,null,game.charge[c.i],swell)
       }
     }
+    const burst=scene && !reduced && game.mega ? t-game.mega.t : Infinity
+    const recoil=burst<400 ? sin(burst*.049)*(1-burst/400)**2 : 0
     if(scene && t<game.revealAt){
       for(const [i,at] of game.crushedAt) if(t>=at) drawPocket(g,cells[i],game.material,true)
     }
@@ -974,6 +1005,26 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       })
       if (press.id != null) touchPoint(press)
     }
+    if(burst>=0 && burst<350) scope(()=>{
+      const origin=cells[game.mega.i], u=burst/350
+      g.translate(origin.x,origin.y)
+      g.lineCap='round'
+      // Broken reflections chase the air front across the sheet.
+      for(let k=0;k<14;k++){
+        g.rotate(tau/14)
+        const r=65+(k%3*36+215)*(1-(1-u)**2)
+        g.globalAlpha=(1-u)**1.65
+        g.beginPath()
+        g.arc(0,0,r,-.095,.09)
+        g.lineWidth=10*(1-u)+1
+        g.strokeStyle=k%3?'#fffde6':'#ffb741'
+        g.stroke()
+        g.fillStyle='#fff'
+        g.beginPath()
+        g.ellipse(r+18,0,15*(1-u),4,0,0,tau)
+        g.fill()
+      }
+    })
     // Draw after all cells, outside the per-pocket clip, so air can cross the seam.
     if (!reduced && scroll === 0) {
       for (const { cell } of game.presses.values()) {
@@ -1007,10 +1058,11 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const rolled=incoming || game.rollProgress(t)
       output.clearRect(0, 0, display.width, display.height)
       const pad=(1-parcelScale)/2
-      output.drawImage(empty, display.width*pad, display.height*pad,
+      output.drawImage(empty, display.width*pad, display.height*(pad-12*recoil/2720),
         display.width*parcelScale, display.height*parcelScale)
       output.save()
       output.scale(display.width / 1530, display.height / 2720)
+      output.translate(0,-8*recoil)
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.
         if(!incoming && rolled>0) drawFlight(output,game,art,t,reduced)
@@ -1032,10 +1084,27 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         output.fillStyle = "rgba(255,222,118," + .13*(1-(t-game.finishAt)/440) + ")"
         output.fillRect(0,0,1530,2720)
       }
+      // Keep live touches in focus. Only auto-zoom a fully charged pocket while idle.
+      const full = game.highlights
+      const zoom = full && preview?.id == null && t - full.t > 120 &&
+        t - full.t < 1500 && game.charge[full.i] === 5
+      const slow=burst<405 && preview?.id==null && (!preview || preview.start<=game.mega.t)
+      const sample = cells[slow ? game.mega.i : zoom ? full.i : (preview?.cell ?? game.lastPocket ?? 0)]
+      const profile=filmPose(game,sample.i,slow ? game.mega.t+burst/3 : t,reduced)
+      if(!reduced && !game.isFlat(sample.i) && !game.waveSkipped.has(sample.i)){
+        const wave=clamp((t-game.waveAt-game.refillDelay(sample.row))/motion.inflateMs)
+        if(wave<1) profile.collapse=(1-wave)**3
+      }
+      label(game,t,profile,reduced)
       prizeConfetti(output,game,t,reduced)
       if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
         const lens = !rolled && magnifierPose(game, preview, t, reduced)
+        if(lens && lens.y<630){
+          // Clear the label and place the lens beside the top-row fingertip.
+          lens.x+=lens.x<765 ? 343 : -343
+          lens.y=805
+        }
         if (lens) drawMagnifier(lensContext, canvas, cells[preview.cell], kick, lens, game.pressure(preview,t))
         else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
       }

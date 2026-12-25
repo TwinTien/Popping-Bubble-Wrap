@@ -16,11 +16,13 @@ export function createHaptics(cfg, vibrate) {
       levels.delete(cell)
       if (event === 'snap') vibrate(cfg.popMs)
     } else if (event === 'crumple') vibrate(cfg.crumpleMs)
+    else if (event === 'mega') vibrate([24,28,12])
     else if (event === 'clear') vibrate(cfg.clearMs)
     else if (event === 'win') vibrate(cfg.winMs)
   }
 }
 
+export const toySounds=Array.from({length:7},(_,i)=>'toy'+(i+1)+'.wav')
 export const duckSound = 'toy-duck.mp3'
 export const rattleSound = 'rattle.wav'
 // Seven recorded bubble wrap pops, one per 5733-sample slot (130 ms at 44.1 kHz).
@@ -93,7 +95,7 @@ export class Sound {
     if (this.cfg.freePlay || effectsOnly) {
       this.toys = makeToyBuffers(ctx)
       if (!effectsOnly) await this.loadPops(asset)
-      await Promise.all([[0, duckSound], [6, rattleSound]].map(async ([id, file]) => {
+      await Promise.all([[0, duckSound], ...toySounds.map((name,i)=>[i+1,name])].map(async ([id, file]) => {
         try {
           const response = await fetch(asset(file))
           if (!response.ok) throw new Error('HTTP ' + response.status)
@@ -324,6 +326,8 @@ export class Sound {
         this.chime(265+65*n,.054,.16,.065,385+118*n)
         if(n===3) this.chime(785,.075,.21,.2,1046)
         break
+      case 'mega':
+        return this.sample(this.toys[7],.85,n===5 ? .76 : .89)
       case 'cascade':
         this.chime(470,.11,.28,0,135)
         break
