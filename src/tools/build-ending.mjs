@@ -29,7 +29,7 @@ function assetFile(name) {
 const bundle = names => names
   .map(name => game(name + '.js').replace(/^import .* from ['"].*['"];?\s*$/gm, '').replace(/^export /gm, ''))
   .join('\n')
-const filmModules = ['language', 'game', 'cascade', 'toys', 'intro-art', 'ending']
+const filmModules = ['language', 'game', 'cascade', 'toys', 'intro-art', 'ending-set', 'ending']
 const levelAssets = ['board.webp','memory-toys.png',
   popSound,duckSound,...toySounds,backgroundMusic]
 const level = {
@@ -38,7 +38,7 @@ const level = {
 }
 // Use the actual game in an opaque-origin frame with no access to player saves.
 const play = bundle(['language','toy-audio','audio','opening','game','cascade','toys',
-  'pockets','rewards','membrane','toy-phone','render','intro-art','intro','playroom','ending','main'])
+  'pockets','rewards','membrane','toy-phone','render','intro-art','intro','playroom','ending-set','ending','main'])
 const levelCSS = game('game.css').replace('assets/gift.svg',
   () => 'data:image/svg+xml,' + encodeURIComponent(game('assets/gift.svg')))
 const levelPage = game('index.html')

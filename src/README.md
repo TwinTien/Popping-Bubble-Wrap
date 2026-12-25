@@ -69,7 +69,7 @@ From src, run `npm run build -- --sunlit` for `../baodevtoolbox/output/Sunlit.ht
 
 ## Asset provenance and use
 
-- The four pictures in `public/assets/ending/` are OpenAI ImageGen artwork under OpenAI terms, based on the project's Ending-Storyboard-v3, family-wrap, midnight and subsequent ending illustrations. The film uses the game's existing skyline, memory stream, toy art and two samples from its bubble-pops recording.
+- The pictures in `public/assets/ending/` are OpenAI ImageGen artwork under OpenAI terms, based on the project's Ending-Storyboard-v3, family-wrap, midnight and subsequent ending illustrations. The wide family sheets `arrival-wide.png` and `open-wide.png` use `arrival.png` and `open.png` as references. The film uses their packed WebP copies, the game's existing skyline, memory stream, toy art and two samples from its bubble-pops recording.
 
 - The four sheets in `public/assets/intro/` are OpenAI ImageGen artwork under OpenAI terms. The original family scene was restyled using the project desk illustration for `family-wrap.png`. It provided the reference for `family-box.png` and `family-curiosity.png`. The latter provided the reference for `family-secret.png`.
 

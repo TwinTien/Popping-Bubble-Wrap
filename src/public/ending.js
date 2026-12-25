@@ -1,10 +1,11 @@
 import { createIntroArt } from './intro-art.js'
 import { tr } from './language.js'
 import { popSlots } from './audio.js'
+import { endingSet } from './ending-set.js'
 
 export const endingImages = [
   'intro/midnight.png', 'intro/memory-mist.png',
-  'ending/room.png', 'ending/desk.png', 'ending/arrival.png', 'ending/open.png'
+  'ending/room.png', 'ending/desk.png', 'ending/arrival-wide.png', 'ending/open-wide.png'
 ]
 
 // Keep playback on a foreground clock. The real board starts under the gold.
@@ -16,14 +17,17 @@ export async function playEnding(stage, cfg, sprites, pictures, ids, origin, sou
   const film=document.createElement('canvas')
   film.width=720
   film.height=1280
-  const movie=createEnding(film,k,cfg.dream,sprites,pictures,ids,origin)
   const skip=document.createElement('button')
   skip.type='button'
   skip.textContent=tr('Bỏ qua')
   let skipped=false, last, time=0
   skip.onclick=()=>{skipped=true}
-  layer.append(film,skip)
+  const shot=document.createElement('div')
+  shot.className='endingShot'
+  shot.append(skip)
+  layer.append(film,shot)
   layer.style.opacity=0
+  const movie=createEnding(film,k,cfg.dream,sprites,pictures,ids,origin,layer)
   stage.after(layer)
   skip.focus({preventScroll:true})
   const resetClock=()=>{last=undefined}
@@ -45,14 +49,16 @@ export async function playEnding(stage, cfg, sprites, pictures, ids, origin, sou
     }
   } finally {
     document.removeEventListener('visibilitychange',resetClock)
+    movie.dispose()
     layer.remove()
   }
 }
 
 // The review timeline and the game use the same seekable film.
-export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,arrival,opening], collection, origin=0) {
+export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,arrival,opening], collection, origin=0, frame=null) {
   const ctx = film.getContext('2d',{alpha:false})
   const art = createIntroArt(film,film,[skyline,null,null,null,null,mist,null,[]],dream,{endingOnly:true})
+  const set=endingSet(skyline,room,desk)
   const mix = (a,b,p)=>a+(b-a)*p
   const phase = (t,[a,b])=>{
     const u = Math.max(0,Math.min(1,(t-a)/(b-a)))
@@ -105,16 +111,15 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
   const scale=1280/plate.height
   // Trace the leaves that extend over the glass.
   const glass=new Path2D('M87 34H859V241L856 271L859 275V441H87V327Q131 272 87 253V232Q108 226 117 247Q116 215 87 201V166Q112 169 117 185Q117 148 87 144Z')
-  function drawRoom(t){
-    const fold=1-phase(t,k.fold), mist=1-phase(t,k.dissolve)
+  function drawRoom(t,mist){
     const pull=phase(t,k.pullback)
     // The near frame recedes faster than the distant road. Both layers
     // share a single center on the glass, so headlights never slide off a lane.
-    const start=1286/wh
+    const height=film.height/zoom, width=film.width/zoom
+    const start=Math.max((height+6)/wh,(width+12)/ww)
     const push=phase(t,[k.pop,k.daughter])
     const z=start*Math.pow(scale/start,pull)*(1+.21*push)
-    // Keep the top edge outside the frame even when seeking directly into the zoom.
-    const top=(640-(wy+wh/2)*start)*(1-pull)**2-238*push
+    const top=(640-(wy+wh/2)*start)*(1-pull)**2-238*push+(height-1280)*.5*pull
     const center=top+(wy+wh/2)*z
     const [rx,ry,rs]=k.road
     const s=mix(rs,scale*ww/cw,pull)*(1+.21*push)
@@ -125,7 +130,10 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
     ctx.lineCap=ctx.lineJoin='round'
     if(pull>0){
       const left=360-mix(wx+ww/2,plate.width/2,pull)*z+33*push
-      ctx.setTransform(z,0,0,z,left,top)
+      const view=ctx.getTransform()
+      ctx.translate(left,top)
+      ctx.scale(z,z)
+      if(left>360-width/2 || left+941*z<360+width/2 || top>640-height/2) set.study(ctx)
       ctx.drawImage(plate,0,0)
       if(t>=k.turn) ctx.drawImage(desk,0,desk.height/2+1,desk.width,desk.height/2-1,0,960,941,712)
       const typed=Math.min(k.pop,t)*6
@@ -151,9 +159,12 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
       }
       ctx.globalCompositeOperation='source-over'
       ctx.clip(glass)
-      ctx.resetTransform()
+      ctx.setTransform(view)
     }
-    art.drawReturn(origin+t,cam,{unfold:fold,mist,light:1-phase(t,k.trails),glide:1-phase(t,k.headlights)})
+    art.drawReturn(origin+t,cam,{
+      unfold:1-phase(t,k.fold),mist,light:1-phase(t,k.trails),glide:1-phase(t,k.headlights),
+      city:set.city
+    })
     ctx.restore()
   }
   const glint=new Path2D('M0 -1Q.07 -.07 .78 0Q.07 .07 0 1Q-.07 .07 -.78 0Q-.07 -.07 0 -1')
@@ -206,15 +217,57 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
     }
     ctx.restore()
   }
-  // Four hand-drawn poses per sheet. Leave a narrow guard at the cell boundaries.
-  function shot(sheet,id,zoom=1,focusX=360,focusY=640){
-    const w=sheet.width/2,h=sheet.height/2
-    ctx.translate(focusX*(1-zoom),focusY*(1-zoom))
-    ctx.scale(zoom,zoom)
-    ctx.drawImage(sheet,(id%2)*w+3,Math.floor(id/2)*h+3,w-6,h-6,0,0,720,1280)
+  // Each 627px cel is a complete room. Keep the artwork, hand masks,
+  // cardboard hinges and sparks in the same local coordinates.
+  const cell=627, inset=4, span=cell-2*inset
+  function picture(sheet,id){
+    ctx.drawImage(sheet,id%2*cell+inset,(id>>1)*cell+inset,span,span,inset,inset,span,span)
   }
-  // In local illustration coordinates the side walls recede from x=6 to 70.
-  // Each hinge point and the flap's width use the same perspective scale.
+  function shot(sheet,id,push,focusX,focusY){
+    const ratio=film.width/film.height
+    const h=film.height/zoom, w=film.width/zoom
+    const mag=h/span*push
+    const halfHeight=span/(2*push)
+    focusY=Math.max(inset+halfHeight,Math.min(cell-inset-halfHeight,focusY))
+    ctx.translate(360,640)
+    ctx.scale(mag,mag)
+    ctx.translate(-focusX,-focusY)
+    const left=focusX-w/(2*mag), right=focusX+w/(2*mag)
+    // Only landscape views can see past the square. Continue the empty
+    // bookcase and sofa bays, staying clear of hair, clothing and the rug shadow.
+    if(ratio>1){
+      const sideSpace=sheet===opening?[110,109]:id===3?[59,106]:[142,137]
+      for(const side of [-1,1]){
+        const edge=side<0?inset:cell-inset
+        const distance=side<0?edge-left:right-edge
+        if(distance<=0) continue
+        const room=sideSpace[side<0?0:1]
+        const width=Math.max(room*1.25,distance/2)
+        const sx=(id%2)*cell+(side<0?inset:cell-inset-room)
+        const sy=(id>>1)*cell+inset
+        ctx.save()
+        ctx.translate(edge,0)
+        ctx.scale(side,1)
+        for(let n=0;n<2;n++){
+          ctx.save()
+          ctx.translate(n*width,0)
+          if((n===0)===(side>0)){
+            ctx.translate(width,0)
+            ctx.scale(-1,1)
+          }
+          ctx.drawImage(sheet,sx,sy,room,span,-.5,inset,width+1,span)
+          ctx.restore()
+        }
+        const shade=ctx.createLinearGradient(0,0,width*1.7,0)
+        shade.addColorStop(0,'#18132600')
+        shade.addColorStop(1,'#160f25dc')
+        ctx.fillStyle=shade
+        ctx.fillRect(0,inset,2*width,span)
+        ctx.restore()
+      }
+    }
+    picture(sheet,id)
+  }
   function lidAngle(t){
     const lid=k.lid
     // Change grip on the same exposure as the hands. Only the released
@@ -227,16 +280,16 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
   function flap(angle){
     const c=Math.cos(angle), s=Math.sin(angle)
     function corner(depth,width){
-      const radius=mix(165,229,depth)
+      const radius=mix(126.5,181.5,depth)
       const reach=radius*k.lid.halfWidth*width
-      return [235-radius+reach*c,mix(493,635,depth)-reach*s]
+      return [313.5-radius+reach*c,mix(361,473,depth)-reach*s]
     }
     const back=corner(0,0),front=corner(1,0),tip=corner(1,1),far=corner(0,1)
     const path=new Path2D()
     path.moveTo(...back)
     for(const point of [front,tip,far]) path.lineTo(...point)
     path.closePath()
-    const inside=142*c<64*s
+    const inside=112*c<55*s
     const kraft=ctx.createLinearGradient(...back,...tip)
     kraft.addColorStop(0,inside?'#ab5827':'#db8e41')
     kraft.addColorStop(.55,inside?'#e59951':'#f6ba70')
@@ -282,69 +335,69 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
   }
   const fingers=[
     null,
-    new Path2D('M144 440 L144 464 L165 470 Q163 505 176 508 Q184 516 192 510 Q202 523 214 512 L217 526 Q224 538 230 525 L231 506 L242 506 L243 526 Q249 538 256 525 L259 512 Q269 522 279 513 Q297 517 307 493 L314 470 L332 464 L333 440 Z'),
-    new Path2D('M44 321 L44 345 Q41 380 72 381 L89 375 Q102 391 113 370 L123 340 L123 321 Z M346 321 L346 340 Q345 385 365 382 L378 375 Q414 396 423 355 L422 321 Z')
+    new Path2D('M249 318L255 357Q256 376 266 373Q271 378 277 375Q285 383 291 375L293 385Q298 394 303 385L304 371L309 371L312 366L313 385Q317 394 322 385L325 375Q331 383 339 376Q347 378 349 372Q361 370 363 346L366 316Z'),
+    new Path2D('M173 222L174 261Q176 281 192 277L202 273Q229 288 232 262L238 235L239 222Z M389 219L392 261Q397 287 415 275Q453 285 453 259L456 221Z'),
+    new Path2D('M224 224L195 247L179 236Q170 234 174 245L180 253L158 250Q149 251 157 259L172 263L151 267Q144 269 150 274L171 273L152 282Q148 291 161 286L173 281L162 293Q160 301 170 296L180 288Q193 288 201 280Q217 285 234 278Z M382 224L412 254L425 238Q435 234 429 252L453 244Q462 244 454 252L441 261L463 260Q471 264 463 268L444 270L462 277Q467 285 456 283L442 280L452 292Q454 300 444 294L434 287Q422 289 414 284Q394 292 377 285Z')
   ]
   function carton(t,cel){
-    ctx.save()
-    ctx.scale(720/470,1280/835)
-    const sx=cel%2*470,sy=cel>1?834:0
-    const picture=()=>ctx.drawImage(opening,sx+1,sy+2,468,831,0,0,470,835)
-    picture()
-    // Hold the decorated front in registration across all four poses.
-    ctx.drawImage(opening,1,636,468,197,0,637,470,198)
     const angle=lidAngle(t)
     for(const side of [1,-1]){
       ctx.save()
-      if(side<0){ctx.translate(470,0);ctx.scale(-1,1)}
+      if(side<0){ctx.translate(cell,0);ctx.scale(-1,1)}
       flap(angle)
       ctx.restore()
     }
     if(fingers[cel]){
+      ctx.save()
       ctx.clip(fingers[cel])
-      picture()
+      picture(opening,cel)
+      ctx.restore()
     }
-    ctx.restore()
   }
   function family(t){
+    set.release()
     ctx.save()
+    const aspect=film.width/film.height
+    const narrow=1-phase(aspect,[.45,.71])
     if(t<k.carry){
-      shot(arrival,t<k.laugh?0:1,1+.064*phase(t,[k.daughter,k.carry]),400,742)
+      const u=phase(t,[k.daughter,k.carry])
+      shot(arrival,t<k.laugh?0:1,1.09-.08*narrow+.05*u,316,318+3*u)
       const p=phase(t,[k.secondPop,k.secondPop+.38])
       const flash=Math.sin(Math.PI*Math.sqrt(p))
-      glow(403,783,105,flash*.94)
-      sparkle(403,783,flash*49)
+      glow(341,386,55,flash*.94)
+      sparkle(341,386,flash*25)
       for(let j=0;j<7;j++){
         const a=j*2*Math.PI/7
-        sparkle(403+Math.cos(a)*91*p,783+Math.sin(a)*91*p,flash*9)
+        sparkle(341+Math.cos(a)*46*p,386+Math.sin(a)*39*p,flash*5)
       }
     } else if(t<k.give){
-      shot(arrival,2,1+.095*phase(t,[k.carry,k.give]),263,188)
+      const u=phase(t,[k.carry,k.give])
+      shot(arrival,2,1+.062*u,313.5+4*u,313.5-12*u)
     } else if(t<k.wonder){
-      shot(arrival,3,1.055-.055*phase(t,[k.give,k.wonder]),360,870)
+      const u=1-phase(t,[k.give,k.wonder])
+      shot(arrival,3,1+.026*u,313.5+25*narrow,313.5+4*u)
     } else {
       const cel=t<k.reach?0:t<k.lift?1:t<k.open?2:3
       const light=phase(t,k.gold)
-      const zoom=1+1.7*light**3
-      ctx.translate(360*(1-zoom),900*(1-zoom))
-      ctx.scale(zoom,zoom)
+      const push=1+1.7*light**3
+      shot(opening,cel,push,313.5,mix(313.5,428,1-1/push))
       carton(t,cel)
       if(cel===0){
-        for(const [x,y,lag] of [[326,400,0],[452,405,.075]]){
+        for(const [x,y,lag] of [[293,186,0],[353,186,.075]]){
           const pulse=Math.sin(Math.PI*phase(t,[k.wonder+lag,k.wonder+.75+lag]))
-          glow(x,y,42,.52*pulse)
-          sparkle(x,y,19*pulse)
+          glow(x,y,20,.52*pulse)
+          sparkle(x,y,10*pulse)
         }
       }
       if(t>=k.lift){
         const age=t-k.lift
-        glow(360,850,255+.9*light*720,.3+.7*light)
+        glow(313.5,404,126+light*312,.3+.7*light)
         ctx.globalCompositeOperation='screen'
         for(let j=0;j<52;j++){
           const u=(age*(.42+.12*(j%5))+.618*j)%1
-          const x=66+(j*163)%581+Math.sin(u*7+j)*26
-          const y=871-u*(280+j%9*38)
-          const size=Math.sin(Math.PI*u)*(2+j%8)*Math.min(1,age*4)
+          const x=175+(j*79)%277+Math.sin(u*7+j)*13
+          const y=415-u*(137+j%9*18)
+          const size=(Math.sin(Math.PI*u)*(2+j%8)*Math.min(1,age*4))*.5
           glow(x,y,1+size*3,.72)
           sparkle(x,y,size)
         }
@@ -360,19 +413,37 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
       ctx.save()
       ctx.globalAlpha=f*f
       ctx.fillStyle=wash
-      ctx.fillRect(0,0,720,1280)
+      ctx.resetTransform()
+      ctx.fillRect(0,0,film.width,film.height)
       ctx.restore()
     }
   }
 
-  return {
-    arrange,
-    draw(t) {
-      if(t<k.daughter){
-        drawRoom(t)
-        soundMark(t-k.pop,474,835)
-      } else family(t)
-      return 1-phase(t,k.reveal)
-    }
+  // All shots share a single full-bleed camera. The original 720 x 1280
+  // rectangle remains the safe area for actors, collectibles and the box.
+  let lastTime, observer, zoom=1
+  function resize(w,h){
+    if(!w || !h) return
+    const unit=Math.min(w/720,h/1280)
+    const ratio=Math.min(1/unit,2560/w,1920/h)
+    film.width=Math.round(w*ratio)
+    film.height=Math.round(h*ratio)
+    zoom=unit*ratio
+    art.resizeReturn(zoom)
+    if(lastTime!==undefined) draw(lastTime)
   }
+  function draw(t){
+    lastTime=t
+    ctx.setTransform(zoom,0,0,zoom,film.width/2-360*zoom,film.height/2-640*zoom)
+    if(t<k.daughter){
+      drawRoom(t,1-phase(t,k.dissolve))
+      soundMark(t-k.pop,474,835)
+    } else family(t)
+    return 1-phase(t,k.reveal)
+  }
+  if(frame){
+    observer=new ResizeObserver(()=>resize(frame.clientWidth,frame.clientHeight))
+    observer.observe(frame)
+  }
+  return {arrange,draw,resize,dispose:()=>observer?.disconnect()}
 }

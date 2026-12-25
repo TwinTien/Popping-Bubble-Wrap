@@ -5,12 +5,13 @@
 <title>Bụp Bụp! · Từ ký ức về nhà</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 50% 45%,#173447,#070e18 78%);color:#fff1d9;font:14px system-ui,sans-serif}
-#stage{height:100vh;height:100dvh;width:100%;display:grid;place-items:center;align-content:center;gap:10px;padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+body{margin:0;background:#102739;color:#fff1d9;font:14px system-ui,sans-serif}
+#stage{height:100vh;height:100dvh;width:100%;display:grid;grid-template:minmax(0,1fr) auto / minmax(0,1fr);justify-items:center;gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .scenery,[hidden]{display:none!important}
-#screen{position:relative;width:min(100%,calc((100dvh - 128px - env(safe-area-inset-bottom))*9/16));aspect-ratio:9/16;box-shadow:0 12px 52px #0008;overflow:hidden}
-#film,#level{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
-#film{cursor:pointer;touch-action:manipulation}
+#screen{position:relative;width:100%;overflow:hidden;container-type:size}
+#scene,#level{position:absolute;inset:0;width:100%;height:100%;border:0}
+#scene{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;cursor:pointer;touch-action:manipulation}
+#film{position:absolute;inset:0;width:100%;height:100%}
 footer{width:min(100%,max(355px,calc((100dvh - 128px)*9/16)));padding:0 10px}
 .cues{display:flex;justify-content:space-between;align-items:center;gap:4px}
 .cues button{background:none;color:#a7bed0;font-size:12px;width:auto;height:25px;padding:0 2px}
@@ -20,17 +21,19 @@ button,select{border:none;background:#1e3243;color:inherit;border-radius:20px;he
 button{display:grid;place-items:center;width:36px;flex-shrink:0}
 #toggle{background:#ffd386;color:#2c1c11}
 button:hover,select:hover{filter:brightness(1.2)}
-select{max-width:46%;margin-left:auto}
+select{min-width:0;max-width:46%;margin-left:auto}
 svg{width:17px;height:17px;fill:currentColor}
 input{display:block;width:100%;height:24px;accent-color:#ffd386;cursor:pointer;margin:0 0 3px}
 output{font:12px ui-monospace,monospace;color:#c3d4df;white-space:nowrap}
 #message{position:absolute;top:44%;margin:auto;background:#102135;padding:14px;border-radius:10px}
-@media (max-height:460px) and (orientation:landscape){footer{position:absolute;bottom:5px;right:10px;width:min(35%,330px)}#screen{width:calc((100dvh - 24px)*9/16)}.controls,.cues{flex-wrap:wrap}}
+@media (max-height:460px) and (orientation:landscape){#stage{grid-template-rows:1fr;padding:0}footer{position:absolute;bottom:5px;right:10px;width:min(35%,330px);background:#102739ed;border-radius:12px;padding-bottom:6px}.controls,.cues{flex-wrap:wrap}}
 </style>
 <main id="stage">
   <div id="screen">
     <iframe id="level" title="Chơi thử màn 1" sandbox="allow-scripts" inert></iframe>
-    <canvas id="film" width="720" height="1280" aria-label="Dòng ký ức trở về căn phòng. Bố nghe tiếng Pop và mang thùng xốp cho con."></canvas>
+    <div id="scene">
+      <canvas id="film" width="720" height="1280" aria-label="Dòng ký ức trở về căn phòng. Bố nghe tiếng Pop và mang thùng xốp cho con."></canvas>
+    </div>
   </div>
   <p id="message" role="status">Đang mở ký ức…</p>
   <footer hidden>
@@ -116,7 +119,8 @@ async function preview({dream,timing:k,images,pops,popSlot,levelPage}){
     note.connect(audio.destination)
     note.start(0,index*popSlot,popSlot)
   }
-  const movie=createEnding(film,k,dream,sprites,pictures,sets[select.value])
+  const scene=find('scene')
+  const movie=createEnding(film,k,dream,sprites,pictures,sets[select.value],0,scene)
   const cues=[...document.querySelectorAll('[data-at]')]
   const points={...k,start:0,pop:k.pop-.72}
   const times=cues.map(btn=>points[btn.dataset.at])
@@ -126,10 +130,10 @@ async function preview({dream,timing:k,images,pops,popSlot,levelPage}){
   function render(){
     const end=ready && t>=k.duration
     level.inert=!end
-    film.hidden=end
+    scene.hidden=end
     if(!end){
       const opacity=movie.draw(t)
-      film.style.opacity=ready?opacity:1
+      scene.style.opacity=ready?opacity:1
     }
     seek.value=t
     find('time').textContent=t.toFixed(1)+' / '+k.duration.toFixed(1)+'s'
@@ -166,7 +170,7 @@ async function preview({dream,timing:k,images,pops,popSlot,levelPage}){
     run(on && at<k.duration)
   }
   cues.forEach((btn,i)=>btn.onclick=()=>jump(times[i],true))
-  toggle.onclick=film.onclick=()=>t>=k.duration?jump(0,true):run(!playing)
+  toggle.onclick=scene.onclick=()=>t>=k.duration?jump(0,true):run(!playing)
   find('restart').onclick=()=>jump(0,true)
   seek.oninput=()=>jump(Number(seek.value),false)
   select.onchange=()=>{movie.arrange(sets[select.value]);render()}

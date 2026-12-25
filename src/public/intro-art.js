@@ -539,10 +539,10 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     const fade = 1 - go(2.88, 4.55)
     if (!fade) return
     save(() => {
-      g.clip(windowMask)
+      if (!endingOnly) g.clip(windowMask)
       // Blue haze fades above the roofs. Keep the horizon and the road dark.
       alpha(cfg.skyHaze * fade, () => {
-        rect(110, 0, 780, 365, lin(0, 0, 0, 365, '#28416780', '#2b4264', '#2d4764', '#1f364b00'))
+        rect(-1600, -900, 4000, 1265, lin(0, 0, 0, 365, '#28416780', '#2b4264', '#2d4764', '#1f364b00'))
       })
       alpha(fade, () => nightSky(l))
       alpha(cfg.cityLights * fade, () => {
@@ -1961,12 +1961,12 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     for (let x = 1; x < 720; x += 4) line(x, 0, x, 1280, '#0756730a', 1)
     for (let y = 1; y < 1280; y += 4) line(0, y, 720, y, '#f3ffdf0c', 1)
   }, 1)
-  // A replay owns only its canvas. Never attach duplicate scenery or observers.
-  if (endingOnly) return {drawReturn}
+  const sideMist = still(180,320,()=>pic(mist,0,0,180,320),1)
+  let panorama
+  if (endingOnly) return {drawReturn, resizeReturn}
   // Keep the portrait stage and all hit targets unchanged. Paint the side
   // margins once per viewport size, independently of the animation loop.
   const stage = document.getElementById('stage')
-  const sideMist = still(180,320,()=>pic(mist,0,0,180,320),1)
   const scenery = createCanvas(1,1), night = createCanvas(1,1)
   for (const layer of [scenery,night]) {
     layer.className = layer === night ? 'scenery night' : 'scenery'
@@ -2004,31 +2004,32 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     reach.style.left = -reachSide / 7.2 + '%'
     reach.style.width = 100 + reachSide / 3.6 + '%'
   }
-  function resizeScenery() {
-    const bounds = stage.getBoundingClientRect()
-    const w = scenery.clientWidth, h = scenery.clientHeight
-    const edge = Math.max(bounds.left,w-bounds.right)
-    const wide = edge >= 1 && bounds.height > 0
+  // Bounds are relative to the host, which can be shorter than the window
+  // when the review timeline is visible.
+  function paintScenery(surface, bounds, w=surface.clientWidth, h=surface.clientHeight) {
+    if (!w || !h || !bounds.width || !bounds.height) return
+    const edge = max(bounds.left,w-bounds.left-bounds.width)
+    const wide = edge >= 1
     if (wide !== margins) cachedLanes = null
     margins = wide
-    reach.hidden = !margins || !!cfg.desk
-    if (!reach.hidden) resizeReach(edge*1280/bounds.height, bounds.height)
-    if (!margins) {
-      scenery.width = night.width = 1
+    const extra = endingOnly ? max(0,bounds.top,h-bounds.top-bounds.height) : 0
+    if (!endingOnly && !wide && extra < 1) {
+      surface.width = surface.height = 1
       return
     }
     const scale = bounds.height/1280
-    const res = Math.min(1,2048/w)
-    scenery.width = round(w*res)
-    scenery.height = round(h*res)
+    const res = endingOnly ? 1 : Math.min(1,2048/w)
+    surface.width = round(w*res)
+    surface.height = round(h*res)
     const prev = g
-    g = scenery.getContext('2d')
+    g = surface.getContext('2d')
     g.scale(res,res)
     g.translate(bounds.left,bounds.top)
-    g.scale(scale,scale)
-    const side = Math.ceil(edge/scale)+2
-    rect(-side,0,720+side*2,1280,rad(360,650,685,...cfg.memoryColors))
-    for (const direction of [-1,1]) save(()=>{
+    g.scale(bounds.width/720,scale)
+    const side = Math.ceil(edge*720/bounds.width)+2
+    const pad = Math.ceil(extra/scale)
+    rect(-side,-pad,720+side*2,1280+2*pad,rad(360,650,685,...cfg.memoryColors))
+    for (const direction of wide ? [-1,1] : []) save(()=>{
       g.translate(direction<0 ? 0 : 720,0)
       g.scale(direction,1)
       // Continue the mist at its original intensity along the join.
@@ -2041,9 +2042,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
         pic(sideMist,0,0,720,1280)
       })
       const shade = lin(0,0,Math.max(500,side),0,'#073f5900','#0a53742e','#072d5170')
-      rect(0,0,side,1280,shade)
-      for (let x=1;x<side;x+=4) line(x,0,x,1280,'#0756730a',1)
-      for (let y=1;y<1280;y+=4) line(0,y,side,y,'#f3ffdf0c',1)
+      rect(0,-pad,side,1280+2*pad,shade)
       for (let i=0;i<side/12;i++) {
         // Golden-ratio steps scatter the lights without lining them up in rows.
         const x = 12+(i*.618034+(direction>0 ? .37 : 0))%1*(side-12), y = (i*i*.7548777+i*.31+direction*.17+1)%1*1280
@@ -2056,7 +2055,34 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
         }
       }
     })
+    for (let x=1-4*Math.ceil(side/4);x<720+side;x+=4) line(x,-pad,x,1280+pad,'#0756730a',1)
+    for (let y=1-4*Math.ceil(pad/4);y<1280+pad;y+=4) line(-side,y,720+side,y,'#f3ffdf0c',1)
+    if (endingOnly) pic(memoryBackdrop,0,0,720,1280)
     g = prev
+  }
+  function resizeReturn(zoom){
+    panorama ??= createCanvas(1,1)
+    const width=720*zoom, height=1280*zoom
+    paintScenery(panorama,{left:(master.width-width)/2,top:(master.height-height)/2,width,height},
+      master.width,master.height)
+  }
+  function paintMemory(){
+    if (!panorama) return pic(memoryBackdrop,0,0,720,1280)
+    save(()=>{
+      g.resetTransform()
+      pic(panorama,0,0,master.width,master.height)
+    })
+  }
+  function resizeScenery() {
+    const bounds = stage.getBoundingClientRect()
+    const w = scenery.clientWidth, h = scenery.clientHeight
+    paintScenery(scenery,bounds)
+    reach.hidden = !margins || !!cfg.desk
+    if (!reach.hidden) resizeReach(max(bounds.left,w-bounds.right)*1280/bounds.height,bounds.height)
+    if (!margins) {
+      night.width = 1
+      return
+    }
     if (night.isConnected && desk) {
       // Extend the desk's edge colours without duplicating buttons or hands.
       night.width = Math.ceil(w/5)
@@ -2086,7 +2112,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     idle = seconds
     if (!redraw) return
     g = ctx
-    pic(memoryBackdrop, 0, 0, 720, 1280)
+    paintMemory()
     streamLight(overhead)
     alpha(glow * .76, () => {
       g.globalCompositeOperation = 'lighter'
@@ -2096,24 +2122,26 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
   }
   // Ending. Use the same world coordinates for the road and both light
   // lanes. The camera comes back, but the traffic clock still runs forwards.
-  function drawReturn(seconds, cam, { unfold, mist, light, glide }) {
+  function drawReturn(seconds, cam, { unfold, mist, light, glide, city }) {
     if (seconds < idle) idleCars = idleLights = null
     if (unfold === 1 && mist === 1) return drawStream(g, seconds)
+    const view=flowView(cam,unfold)
     idle = seconds
     t = 0
     if (mist < 1) save(() => {
-      g.translate(cam.x, cam.y)
-      g.scale(cam.s, cam.s)
-      pic(skyline, 0, 0, 941, 1672)
+      g.translate(view.x, view.y)
+      g.scale(view.sx, view.sy)
+      if (city) city(g)
+      else pic(skyline, 0, 0, 941, 1672)
       sky()
       traffic(glide)
     })
     t = cfg.durationMs / 1000
     alpha(mist, () => {
-      pic(memoryBackdrop, 0, 0, 720, 1280)
+      paintMemory()
       driftFog(false)
     })
-    alpha(light, () => streamLight(flowView(cam, unfold), true))
+    alpha(light, () => streamLight(view, true))
   }
   function continueStream(start) {
     night.remove()

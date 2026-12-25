@@ -44,7 +44,7 @@ const bundle = names => names
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
 const first = bundle(['language', 'toy-audio', 'audio', 'opening'])
-const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending', 'main'])
+const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending-set', 'ending', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
     .replace('assets/gift.svg', 'data:image/svg+xml,' + read('assets/gift.svg').trim().replace(/>\s+</g,'><').replaceAll('"',"'").replaceAll('#','%23').replaceAll('<','%3C').replaceAll('>','%3E'))

@@ -86,5 +86,13 @@
   "ending/open.png": {
     "file": "packed/ending/open.webp",
     "source": "a3b3c4557de5be18342e2d1bdb69e4606221e848c7c79bbe0ea902a3af33ae94"
+  },
+  "ending/arrival-wide.png": {
+    "file": "packed/ending/arrival-wide.webp",
+    "source": "488cca053cb9395fa9ef11512c187f5a91702628c2a6589aeeecc04e88bb5c89"
+  },
+  "ending/open-wide.png": {
+    "file": "packed/ending/open-wide.webp",
+    "source": "4fb49726aea90047826546b5ebcd99f74f76ee3ca14cdb7c524157d5ea195b78"
   }
 }

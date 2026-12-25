@@ -34,6 +34,7 @@ const allow = new Set([
   'language.js',
   'opening.js',
   'intro-art.js',
+  'ending-set.js',
   'ending.js',
   ...endingImages.map(name => 'assets/' + name),
   'intro.js',
