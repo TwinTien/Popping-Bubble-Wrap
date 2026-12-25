@@ -283,7 +283,10 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 #stage:not(.between) > #reach { display: none; }
 #streamBackdrop { position: absolute; inset: 0; pointer-events: none; }
 #streamBackdrop + #board { position: relative; }
-#intro { position: absolute; inset: 0; background: #0d1d30; }
+/* iPhones can leave a hairline between the stage and its canvas. Only the night desk needs a
+   dark backing. The stream lets the matching scenery show through instead. */
+#intro { position: absolute; inset: 0; }
+.scenery.night ~ #stage > #intro { background: #0d1d30; }
 #intro > button {
   border: 0;
   border-radius: 999px;
@@ -326,7 +329,7 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 }
 #intro .blade:hover, .blade:active { box-shadow: none; background: transparent; transform: none; }
 .blade:active { cursor: grabbing; }
-.boc:has(#intro:not([hidden])) { background:#071f30; }
+.scenery.night ~ .boc:has(#intro:not([hidden])) { background:#071f30; }
 .boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#action,#turns) {
   --face:linear-gradient(#ffe976,#ffca37 43%,#f49719 92%,#e47b10);
   background:var(--thread) center/100% 100% no-repeat,

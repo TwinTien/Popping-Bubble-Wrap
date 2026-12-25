@@ -31,8 +31,15 @@ export async function playEnding(stage, cfg, sprites, pictures, ids, origin, sou
   stage.after(layer)
   skip.focus({preventScroll:true})
   const resetClock=()=>{last=undefined}
+  let prepared=false
   document.addEventListener('visibilitychange',resetClock)
   try {
+    // The unfolding river, the sparks and the lid each stall a graphics card on their first use.
+    // Show it one frame of each while the film is still transparent.
+    for(const t of [k.fold[0]+.2,k.laugh,k.open+.3]){
+      movie.draw(t)
+      await new Promise(requestAnimationFrame)
+    }
     while(!skipped && time<k.duration){
       const now=await new Promise(requestAnimationFrame)
       if(document.hidden || skipped) continue
@@ -45,6 +52,8 @@ export async function playEnding(stage, cfg, sprites, pictures, ids, origin, sou
         skip.hidden=true
         reveal()
       }
+      // The opening stream is light. Use it to get the later scenes ready.
+      if(!prepared && time<k.daughter) prepared=movie.prepare(4)
       layer.style.opacity=Math.min(1,time/.45)*movie.draw(time)
     }
   } finally {
@@ -432,6 +441,18 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
     art.resizeReturn(zoom)
     if(lastTime!==undefined) draw(lastTime)
   }
+  // Paint the city and study in small slices, then hand the family sheets to the graphics card
+  // one call at a time. Everything drawn here is covered by the next frame. True when done.
+  const uploads=[arrival,opening]
+  function prepare(ms){
+    if(!set.prepare(ms)) return false
+    const sheet=uploads.shift()
+    if(sheet){
+      ctx.resetTransform()
+      ctx.drawImage(sheet,0,0,8,8,0,0,8,8)
+    }
+    return !uploads.length
+  }
   function draw(t){
     lastTime=t
     ctx.setTransform(zoom,0,0,zoom,film.width/2-360*zoom,film.height/2-640*zoom)
@@ -445,5 +466,5 @@ export function createEnding(film, k, dream, sprites, [skyline,mist,room,desk,ar
     observer=new ResizeObserver(()=>resize(frame.clientWidth,frame.clientHeight))
     observer.observe(frame)
   }
-  return {arrange,draw,resize,dispose:()=>observer?.disconnect()}
+  return {arrange,draw,prepare,resize,dispose:()=>observer?.disconnect()}
 }

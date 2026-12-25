@@ -72,6 +72,14 @@ async function loadImage(name) {
   await img.decode()
   return img
 }
+// Decode away from the main thread and keep the pixels, so a scene's first frame never waits.
+async function loadBitmap(name) {
+  try {
+    return await createImageBitmap(await (await fetch(asset(name))).blob())
+  } catch {
+    return loadImage(name)
+  }
+}
 // Load and draw the first board behind the language sheet. Each step yields, so squeezes stay smooth.
 async function boot() {
   const opened = await opening
@@ -202,6 +210,7 @@ async function boot() {
     } finally {
       // Skip and decode failures lead to the same sheet as a full viewing.
       if(!game.extraMode) reveal()
+      endingArt?.then(list=>list?.forEach(picture=>picture.close?.()))
       endingArt=null
       ending=false
       stage.inert=false
@@ -595,7 +604,7 @@ async function boot() {
         game.update(t)
         // Decode during the last delivery, never on startup or while playing earlier sheets.
         if (game.lastStorySheet && Number.isFinite(game.arrival) && !endingArt) {
-          endingArt=Promise.all(endingImages.map(loadImage)).catch(err=>{
+          endingArt=Promise.all(endingImages.map(loadBitmap)).catch(err=>{
             console.warn('Ending images unavailable',err)
             return null
           })

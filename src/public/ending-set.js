@@ -1,11 +1,13 @@
 // Cache the city and study in world space so the shelves move with the actors.
+// Each plate is a generator, so prepare() can spread its painting over the opening frames.
 export function endingSet(skyline,room,desk){
-  let g, seed=1, town, office
+  let g, seed=1, town, office, job
   function random(){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
     return seed/4294967296
   }
-  function surface(x,y,w,h,q,paint){
+  // One plate is painted at a time because g and seed are shared.
+  function* surface(x,y,w,h,q,paint){
     const canvas=document.createElement('canvas')
     canvas.width=Math.ceil(w*q)
     canvas.height=Math.ceil(h*q)
@@ -13,9 +15,37 @@ export function endingSet(skyline,room,desk){
     g.scale(canvas.width/w,canvas.height/h)
     g.translate(-x,-y)
     seed=301
-    paint()
+    yield* paint()
     g=null
     return ctx=>ctx.drawImage(canvas,x,y,w,h)
+  }
+  function finish(){
+    while(job) step()
+  }
+  function step(){
+    const {value,done}=job.steps.next()
+    if(!done) return
+    job.keep(value)
+    job=null
+  }
+  function startCity(){
+    job={steps:surface(-760,-300,2180,1420,1,cityPlate),keep:plate=>{town=plate}}
+  }
+  function startStudy(){
+    job={steps:surface(-1900,-480,4741,2170,.63,studyPlate),keep:plate=>{office=plate}}
+  }
+  // Paint for at most ms. Returns true once both plates are ready.
+  function prepare(ms){
+    const end=performance.now()+ms
+    while(performance.now()<end){
+      if(!job){
+        if(!town) startCity()
+        else if(!office) startStudy()
+        else return true
+      }
+      step()
+    }
+    return false
   }
   function ramp(gradient,colors){
     colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color))
@@ -43,7 +73,7 @@ export function endingSet(skyline,room,desk){
   function glow(x,y,r,c){
     fill(x-r,y-r,2*r,2*r,ramp(g.createRadialGradient(x,y,0,x,y,r),[c,c.slice(0,7)+'00']))
   }
-  function cityPlate(){
+  function* cityPlate(){
     // The source painting includes the old desk, window and the father's
     // head. Keep the highway and roofs, then continue the streets beyond them.
     g.save()
@@ -85,6 +115,7 @@ export function endingSet(skyline,room,desk){
               fill(a,b,step*.43,step*.63,light<.8?'#122130':light<.9?'#273744':light<.98?'#816241':'#ffbd60')
             }
           x+=w-1
+          yield
         }
       }
       g.restore()
@@ -97,12 +128,17 @@ export function endingSet(skyline,room,desk){
         for(let j=0;j<16;j++) for(let k=0;k<3;k++){
           fill(i+6+k*13,top+9+j*19,7,11,random()<.86?'#102030':'#725036')
         }
+        yield
       }
     }
     fill(-900,545,2800,335,down(545,260,'#02081000','#02081028','#020810'))
   }
   function city(ctx){
-    town ??= surface(-760,-300,2180,1420,1,cityPlate)
+    if(!town){
+      finish()
+      if(!town) startCity()
+      finish()
+    }
     ctx.fillStyle='#020810'
     ctx.fillRect(-10000,-10000,20000,20000)
     town(ctx)
@@ -152,7 +188,7 @@ export function endingSet(skyline,room,desk){
       a+=w+1
     }
   }
-  function studyPlate(){
+  function* studyPlate(){
     // The runner and shelf trim are strips of the same walnut as the center.
     const width=1900
     fill(-width,-520,941+2*width,2700,down(-420,2500,'#111122','#63321e','#23100c','#151019'))
@@ -188,6 +224,7 @@ export function endingSet(skyline,room,desk){
         g.drawImage(desk,495,5,110,94,a,960,w+1,477)
         fill(a,960,w+1,437,down(960,437,'#0f0608ad','#2e171800','#0b081199'))
         if(left || j>0) books(a+50,1361,241,200)
+        yield
       }
       g.drawImage(desk,855,629,154,122,x,1514,width,580)
       // Follow the lit desktop back to the rear edge behind the mug.
@@ -204,6 +241,7 @@ export function endingSet(skyline,room,desk){
       }
       fill(x,-500,width,2550,across(x,width,...(left?['#0f0c18f5','#13101ca5','#25141418']:['#25141418','#13101ca5','#0f0c18f5'])))
     }
+    yield
     // Continue the cut edges of the chair, potted plants and vine.
     path('M4 1253 Q-38 1281 -22 1361 L6 1499Z',across(-31,36,'#171017','#3f2f29','#191518'),'#160e10',4)
     path('M4 1258 Q-29 1281 -25 1336 Q-21 1278 4 1268','#f0b566')
@@ -222,6 +260,7 @@ export function endingSet(skyline,room,desk){
     prop(941,'M942 160 Q909 160 908 198 L914 219 L884 246 L862 281 L875 279 L873 330 L900 311 L901 352 L930 380 Q889 382 906 459 L942 463Z')
     prop(941,'M943 1272 L919 1274 L905 1300 L880 1307 L870 1333 L888 1326 L896 1342 L886 1345 L891 1407 Q891 1452 921 1449 L943 1450Z',desk)
     prop(0,'M-1 1480 Q38 1486 48 1520 Q103 1506 120 1577 Q199 1569 210 1672 H-1Z',desk,.28)
+    yield
     leaves(-246,1774,1.68,12,-.38)
     books(1079,1410,162,168)
     g.drawImage(room,280,548,348,136,-10,-480,962,482)
@@ -235,10 +274,14 @@ export function endingSet(skyline,room,desk){
     fill(-1230,1670,3350,440,down(1670,250,'#14101a00','#130e16','#090912'))
   }
   function study(ctx){
-    office ??= surface(-1900,-480,4741,2170,.63,studyPlate)
+    if(!office){
+      finish()
+      if(!office) startStudy()
+      finish()
+    }
     ctx.fillStyle='#170f19'
     ctx.fillRect(-10000,-10000,20000,20000)
     office(ctx)
   }
-  return {city,study,release(){town=office=null}}
+  return {city,study,prepare,release(){town=office=job=null}}
 }

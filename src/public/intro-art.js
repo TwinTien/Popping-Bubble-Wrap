@@ -811,10 +811,11 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     const output = g
     g = atlas.getContext('2d')
     g.lineCap = g.lineJoin = 'round'
+    const stale = []
     for (const [j,lane] of lanes.entries()) {
       const d = j ? -1 : 1, offset = idle / (j ? 40.6 : 37.8)
       for (const car of lane) {
-        const {phase,i,x,y,p} = car
+        const {phase,p} = car
         const u = (2 + phase + (offset % 1)*d) % 1
         car.gate = smooth((u-.016)*18)*smooth((1-u)*35)
         if (!car.gate) continue
@@ -822,24 +823,31 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
         // Translate every frame. Refresh the shape sooner on tight bends.
         if (idle < car.until && abs(p[3]-car.dx)+abs(p[4]-car.dy)<.06 &&
             abs(u-car.u)<.005 && abs(glide-car.glide)<.055) continue
-        car.glide = glide
-        car.dx = p[3]
-        car.dy = p[4]
-        car.u = u
-        const stagger = car.until < 0 ? (1+i%8)/8 : 1
-        car.until = idle + stagger * cfg.idleCache.trailsMs / 1000
-        g.clearRect(x,y,w,h)
-        save(() => {
-          ribbon(u,d,i,j,glide,mix(cfg.trafficLights,1.07,glide),car,w,h)
-        })
+        stale.push({car,u,d,j})
       }
+    }
+    // In the ending every trail shortens at once. Repaint the oldest few per frame. The others
+    // keep moving with their last shape, and new ones appear while the mist covers the city.
+    if (endingOnly && stale.length > 14) stale.sort((a,b) => a.car.until-b.car.until).length = 14
+    for (const {car,u,d,j} of stale) {
+      const {i,x,y,p} = car
+      car.glide = glide
+      car.dx = p[3]
+      car.dy = p[4]
+      car.u = u
+      const stagger = car.until < 0 ? (1+i%8)/8 : 1
+      car.until = idle + stagger * cfg.idleCache.trailsMs / 1000
+      g.clearRect(x,y,w,h)
+      save(() => {
+        ribbon(u,d,i,j,glide,mix(cfg.trafficLights,1.07,glide),car,w,h)
+      })
     }
     g = output
     lanes.forEach((lane,j) => save(() => {
       g.clip(laneClips[j])
       if (glide > 0) g.globalCompositeOperation = 'lighter'
-      for (const {gate,x,y,p,ox,oy,w:dw,h:dh} of lane) {
-        if (!gate) continue
+      for (const {gate,x,y,p,ox,oy,w:dw,h:dh,until} of lane) {
+        if (!gate || until < 0) continue
         g.globalAlpha = gate * fade
         g.drawImage(atlas,x,y,w,h,p[0]-ox,p[1]-oy,dw,dh)
       }
@@ -2161,7 +2169,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     board.after(reach)
     const bg = backdrop.getContext('2d',{alpha:false})
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let lastGlow, print
+    let lastGlow, print, playedAt = -Infinity
     function stage(fn) {
       if (margins && !cfg.desk) return moving(fn)
       save(() => {
@@ -2175,7 +2183,13 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
       lastGlow = glow
     }
     return {
-      background,
+      // The stream drifts slowly behind the sheet. Half the display rate looks the same there
+      // and leaves the time to the bubbles. The interlude keeps painting every frame.
+      background(ms) {
+        if (ms >= playedAt && ms - playedAt < 30) return
+        playedAt = ms
+        background(ms)
+      },
       get seconds() { return idle },
       remember(ids, art, title, level) {
         // The board is also our destination after the intro. Cache only the

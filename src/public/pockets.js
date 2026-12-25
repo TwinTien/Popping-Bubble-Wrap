@@ -149,6 +149,7 @@ export function drawPocketProfile(ctx,material,pose){
 // Reuse each folded surface instead of redrawing every crease on every frame.
 const foldedSurfaces=new Map()
 export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0){
+  if(charge && !flat && !pose) return drawCharged(ctx,c,material,charge,bounce)
   if(!flat || pose?.settle) return paintPocket(ctx,c,material,flat,pose,charge,bounce)
   const key=material*100+c.i
   if(!foldedSurfaces.has(key)){
@@ -158,6 +159,41 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
     foldedSurfaces.set(key,tile)
   }
   ctx.drawImage(foldedSurfaces.get(key),c.x-78,c.y-78)
+}
+
+// A waiting charged pocket only swells about its center. Paint its weld and cap once
+// per charge, then scale the cap. Entries leave with the cells of their sheet.
+const chargedSurfaces=new WeakMap(), chargedHalf=112
+const capGrowth=[0,.023,.052,.094,.164,.235]
+function capPose(i,charge,bounce,vent=0){
+  const seed=(i+2)*17.41, b=Math.cos(seed*2.23)
+  const growth=1+capGrowth[charge]+bounce*.046-.18*vent
+  return {angle:Math.sin(seed)*.135,x:growth+.033*b,y:growth-.046-.029*b}
+}
+function drawCharged(ctx,c,material,charge,bounce){
+  // Keep the pocket's own subpixel offset, so a still tile lands exactly on the sheet.
+  const x=Math.floor(c.x)-chargedHalf, y=Math.floor(c.y)-chargedHalf
+  let tile=chargedSurfaces.get(c)
+  if(!tile || tile.charge!==charge || tile.material!==material){
+    const paint=(old,layer)=>{
+      const surface=old || document.createElement('canvas')
+      surface.width=surface.height=2*chargedHalf
+      paintPocket(surface.getContext('2d'),{i:c.i,x:c.x-x,y:c.y-y},material,false,null,charge,0,layer)
+      return surface
+    }
+    tile={charge,material,weld:tile?.material===material ? tile.weld : paint(null,'weld'),cap:paint(tile?.cap,'cap')}
+    chargedSurfaces.set(c,tile)
+  }
+  ctx.drawImage(tile.weld,x,y)
+  if(!bounce) return ctx.drawImage(tile.cap,x,y)
+  const rest=capPose(c.i,charge,0), swell=capPose(c.i,charge,bounce)
+  ctx.save()
+  ctx.translate(c.x,c.y)
+  ctx.rotate(rest.angle)
+  ctx.scale(swell.x/rest.x,swell.y/rest.y)
+  ctx.rotate(-rest.angle)
+  ctx.drawImage(tile.cap,x-c.x,y-c.y)
+  ctx.restore()
 }
 
 // The weld stays on the sheet while the inflated cap bends above it.
@@ -185,7 +221,7 @@ function filmContour(seed,r,press=0,slack=0,dx=0,dy=0,bulge=0){
   return path
 }
 
-function paintPocket(ctx,c,material,flat,pose,charge,bounce){
+function paintPocket(ctx,c,material,flat,pose,charge,bounce,layer=''){
   const [base,ink,light,mid,low]=skins[material]
   const seed=(c.i+2)*17.41,a=Math.sin(seed),b=Math.cos(seed*2.23)
   const d=pose?.depth||0, load=pose?.tension||0
@@ -204,12 +240,13 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
   ctx.translate(c.x,c.y)
   ctx.lineCap='round'
   ctx.lineJoin='round'
-  const seam=filmContour(seed,74)
-  if(!vent){
+  if(!vent && layer!=='cap'){
+    const seam=filmContour(seed,74)
     stroke(seam,base,7)
     fill(seam,base)
     stroke(seam,'#ebffff63',2)
   }
+  if(layer==='weld') return ctx.restore()
   if(flat){
     ctx.rotate(seed)
     const loose=filmContour(seed,65,0,.68)
@@ -253,12 +290,12 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
     stroke('M-52 -16 Q-45 -48 -16 -54',light+'99',4)
     stroke('M27 49 Q47 41 51 23',light+'84',3)
   }else{
-    const growth=1+[0,.023,.052,.094,.164,.235][charge]+bounce*.046-.18*vent
-    const angle=a*.135, cs=Math.cos(angle), sn=Math.sin(angle)
+    const {angle,x:growX,y:growY}=capPose(c.i,charge,bounce,vent)
+    const cs=Math.cos(angle), sn=Math.sin(angle)
     const dx=(pose?.dx||0)*cs+(pose?.dy||0)*sn
     const dy=(pose?.dy||0)*cs-(pose?.dx||0)*sn
     ctx.rotate(angle)
-    ctx.scale(growth+.033*b,growth-.046-.029*b+.058*(pose?.rebound||0))
+    ctx.scale(growX,growY+.058*(pose?.rebound||0))
     const slack=.5+.5*Math.sin(seed*1.37)
     const {bulge=0,taut=0,folds=0}=pose||{}
     const dome=filmContour(seed,69-3*slack+a,d,vent*.78+.28*slack*(1-taut),dx,dy,bulge)
