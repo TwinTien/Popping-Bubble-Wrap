@@ -751,7 +751,7 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
 
 #stage{--giftArt:url("assets/gift.svg")}
 
-#lookout{position:absolute;pointer-events:none;top:1.9%;right:4.9%;width:13.4%;aspect-ratio:1;overflow:visible}
+#lookout{position:absolute;pointer-events:none;background:radial-gradient(ellipse 45% 14% at 50% 53%,#651322 80%,#be2631 90%,transparent 96%);top:1.9%;right:4.9%;width:13.4%;aspect-ratio:1;overflow:visible}
 #lookout canvas{width:80%;height:auto;position:absolute;left:-35%;top:-8%;transform-origin:90% 80%;filter:drop-shadow(0 .4cqw .45cqw #30130088);animation:peekToy .32s ease-out both}
 #lookout::after{content:"";position:absolute;inset:0;background:var(--giftArt) center/contain no-repeat;clip-path:polygon(0 52%,50% 66%,100% 52%,100% 72%,0 72%)}
 .boc:has(#lookout:not([hidden])) #chest::before{clip-path:polygon(0 52%,50% 66%,100% 52%,100% 100%,0 100%)}

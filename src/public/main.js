@@ -201,6 +201,7 @@ async function boot() {
     return !!sequence || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
   }
   function beginMemory(now) {
+    el('lookout').hidden=true
     sequence = new ParcelSequence(cfg.dream, now)
     controls.forEach(id => { el(id).inert = true })
     stage.classList.remove('entering')
@@ -248,6 +249,7 @@ async function boot() {
     refreshSheet()
   }
   function refreshSheet() {
+    el('lookout').hidden=true
     el('parcelMode').classList.toggle('long',game.difficulty===1 || !!game.giant)
     el('parcelMode').textContent=(game.giant?tr('Siêu khó'):[tr('Dễ'),tr('Trung bình'),tr('Khó')][game.difficulty])+' '+(game.level+1)+'/'+parcels.length+' ▾'
     el('goalText').textContent=game.giant?tr('3 món trong 2 lớp, dùng chung 24 lượt'):game.second?tr('18 ô của hai món'):tr('9 ô')
@@ -427,6 +429,10 @@ async function boot() {
     if (paused || !el('outOfMoves').hidden) return
     tape?.cancel()
     frozen = clock()
+    if(scene){
+      game.lastTouch=frozen
+      el('lookout').hidden=true
+    }
     game.cancelHolds(frozen)
     pulse(0)
     if (game.drag) game.up(frozen, game.drag.id, true)
@@ -527,6 +533,7 @@ async function boot() {
     if (sound.ctx?.state === 'suspended') sound.unlock()
     const t=clock()
     if(scene){
+      game.lastTouch=t
       const b=canvas.getBoundingClientRect()
       if(tapSticker(game,t,(e.clientX-b.left)*1530/b.width,(e.clientY-b.top)*2720/b.height)) return
     }

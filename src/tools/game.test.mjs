@@ -1569,7 +1569,8 @@ test('carton impulses favour nearby flaps, settle and respect reduced motion',()
   }
 })
 
-import { toyResponse } from '../public/rewards.js'
+import { giftPose } from '../public/playroom.js'
+import { giftRoute, toyResponse } from '../public/rewards.js'
 test('only a hit moves its own toy, even with both shadows visible',()=>{
   const g=trial(3)
   const rest={x:0,y:0,turn:0,squash:0}
@@ -1801,4 +1802,31 @@ test('mystery shuffles the next parcel without replacing campaign scores or save
   assert.equal(g.limit,12)
   assert.equal(g.toy,0)
   assert.equal(g.clutch,false)
+})
+
+test('only an idle gift may show a collected toy, even with two incoming prizes',()=>{
+  for(const level of [2,3]){
+    const g=trial(level)
+    g.found=new Set([0,1,4,5])
+    g.sheet(0,true)
+    assert.equal(giftPose(g,6050,false),'peek')
+    g.lastTouch=6070
+    assert.equal(giftPose(g,6080,false),'closed')
+    g.claim(6500)
+    for(let t=g.claimAt;t<g.arrival;t+=17){
+      assert.equal(giftPose(g,t,false),t<g.liftAt?'closed':'receiving')
+      assert.equal(giftPose(g,t,true),'closed')
+      assert.equal(g.chestLabel(t),'4/7')
+    }
+    assert.equal(giftPose(g,g.arrival,false),'closed')
+    assert.equal(g.chestLabel(g.arrival),'5/7')
+  }
+})
+
+test('flight clears the level selector before climbing and enters above the gift counter',()=>{
+  for(let i=0;i<=100;i++){
+    const {approach,rise,slide}=giftRoute(i/100)
+    if(rise>.91)assert.equal(approach,1)
+    if(slide>0)assert.ok(1380-1268*rise+20*slide<170)
+  }
 })
