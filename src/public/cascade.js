@@ -240,6 +240,13 @@ export class Cascade extends Game {
   get exhausted() {
     return !this.finishing && this.remaining===0 && !Number.isFinite(this.claimAt)
   }
+  // The last paid pop may still trigger a free win or refund.
+  canRefill(t) {
+    return !this.exhausted && !this.finishing && !Number.isFinite(this.claimAt) && this.spreadProgress(t)===1
+  }
+  canRetry(t) {
+    return this.exhausted && !this.pending.size && t>=this.retryAt
+  }
   refillDelay(row) {
     return (this.rows-1-row)*this.cfg.motion.refillRowMs
   }
