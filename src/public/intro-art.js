@@ -797,8 +797,8 @@ export function createIntroArt(master, board, images, cfg) {
   })
   // Each idle trail spans at most 46 x 22 road pixels plus the glow.
   // Finish all atlas writes before sampling it on the display canvas.
-  function traffic() {
-    const fade = 1 - go(3.14, 4.74), glide = go(1.61, 3.79)
+  function traffic(glide = go(1.61, 3.79)) {
+    const fade = 1 - go(3.14, 4.74)
     if (!fade) return
     const w = 120, h = 72
     if (!idleCars) {
@@ -2088,6 +2088,27 @@ export function createIntroArt(master, board, images, cfg) {
     })
     g = output
   }
+  // Ending preview. Use the same world coordinates for the road and both light
+  // lanes. The camera comes back, but the traffic clock still runs forwards.
+  function drawReturn(seconds, cam, { unfold, mist, light, glide }) {
+    if (seconds < idle) idleCars = idleLights = null
+    if (unfold === 1 && mist === 1) return drawStream(g, seconds)
+    idle = seconds
+    t = 0
+    if (mist < 1) save(() => {
+      g.translate(cam.x, cam.y)
+      g.scale(cam.s, cam.s)
+      pic(skyline, 0, 0, 941, 1672)
+      sky()
+      traffic(glide)
+    })
+    t = cfg.durationMs / 1000
+    alpha(mist, () => {
+      pic(memoryBackdrop, 0, 0, 720, 1280)
+      driftFog(false)
+    })
+    alpha(light, () => streamLight(flowView(cam, unfold), true))
+  }
   function continueStream(start) {
     night.remove()
     releaseRoom()
@@ -2313,5 +2334,5 @@ export function createIntroArt(master, board, images, cfg) {
     })
   }
 
-  return { frame, drawStream, continueStream }
+  return { frame, drawStream, drawReturn, continueStream }
 }
