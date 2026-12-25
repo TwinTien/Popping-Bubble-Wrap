@@ -1,5 +1,7 @@
 let locale = 'vi'
 const translations = {
+  'Bấm Bơm lại bất cứ lúc nào để làm căng cả tấm.':['Tap Refill anytime to inflate the whole sheet.','随时点重新充气，让整张气泡膜鼓起来。'],
+  'Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.':['Tap Refill to retry. Find all the toys to reveal the next sheet.','点重新充气再试一次。找齐玩具后，下一张气泡膜会自动展开。'],
   'Chạm hoặc kéo đồ chơi để chơi':['Tap or drag a toy to play','点击或拖动玩具'],
   'Bóp hết tấm để tự bơm lại. Không giới hạn lượt.':['Pop the whole sheet to refill it. Unlimited moves.','捏完整张自动充气，不限次数。'],
   'Góc tuổi thơ':['Childhood corner','童年角落'],

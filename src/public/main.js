@@ -198,7 +198,7 @@ async function boot() {
     el('action').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
   }
   function leavingBoard() {
-    return !!sequence || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
+    return !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
   }
   function beginMemory(now) {
     el('lookout').hidden=true
@@ -244,6 +244,7 @@ async function boot() {
     el('sound').setAttribute('aria-label', sound.muted ? tr('Bật tiếng') : tr('Tắt tiếng'))
   }
   const basicHelp=el('airHelp').textContent
+  const storyHelp=el('parcelHelp').textContent
   function newSheet(first) {
     game.sheet(clock(), first)
     refreshSheet()
@@ -254,11 +255,13 @@ async function boot() {
     el('parcelMode').textContent=(game.giant?tr('Siêu khó'):[tr('Dễ'),tr('Trung bình'),tr('Khó')][game.difficulty])+' '+(game.level+1)+'/'+parcels.length+' ▾'
     el('goalText').textContent=game.giant?tr('3 món trong 2 lớp, dùng chung 24 lượt'):game.second?tr('18 ô của hai món'):tr('9 ô')
     el('airHelp').textContent=game.level===5?tr('Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.'):game.giant?tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.'):game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
-    el('goalText').parentElement.hidden=game.extraMode==='relax'
+    const relax=game.extraMode==='relax'
+    el('goalText').parentElement.hidden=relax
+    el('toyHelp').hidden=relax
     if(game.extraMode){
       el('parcelMode').textContent=tr(game.extraMode==='relax'?'Bóp tùy thích':'Kiện bí ẩn')+' ▾'
       el('parcelMode').classList.add('long')
-      if(game.extraMode==='relax')el('airHelp').textContent=tr('Bóp hết tấm để tự bơm lại. Không giới hạn lượt.')+' '+basicHelp
+      if(relax)el('airHelp').textContent=basicHelp+' '+tr('Bóp hết tấm để tự bơm lại. Không giới hạn lượt.')
     }
     el('limitText').textContent=game.extraMode==='relax'?'∞':game.limit+tr(' lượt')
     canvas.dataset.level = game.level
@@ -402,10 +405,12 @@ async function boot() {
     practice.replaceChildren(...cells)
     const burst=c=>c.classList.add('flat')
     const lesson=airLesson(cells,burst,c=>c.classList.remove('flat'),hub=>{
-      const prize=document.createElement('b')
-      prize.className='airDuck'
-      prize.append(art[0])
-      hub.append(prize)
+      if(game.extraMode!=='relax'){
+        const prize=document.createElement('b')
+        prize.className='airDuck'
+        prize.append(art[0])
+        hub.append(prize)
+      }
       setTimeout(()=>{if(hub.isConnected && !practice.hidden) replayLesson()},1750)
     },matchMedia('(prefers-reduced-motion: reduce)').matches)
     for(const c of cells){
@@ -443,12 +448,17 @@ async function boot() {
       if (capture && !autoPaused) fps?.setPaused(true)
       return
     }
+    if(scene){
+      const relax=game.extraMode==='relax'
+      el('parcelHelp').textContent=relax?tr('Bấm Bơm lại bất cứ lúc nào để làm căng cả tấm.'):
+        !stream || game.extraMode || game.moreLayers?tr('Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.'):storyHelp
+    }
     practice.hidden=!help || !scene
     if(!practice.hidden) replayLesson()
     el('overlay').hidden = false
     el('overlay').querySelector('h1').textContent = help ? tr('Cách chơi') : tr('Tạm dừng')
     el('resume').textContent = game.mode === 'ready' ? tr('Đã hiểu') : tr('Tiếp tục')
-    el('reset').hidden = (help && !!scene) || game.mode === 'ready'
+    el('reset').hidden = game.mode === 'ready' || (scene && (help || !game.canRefill(frozen)))
     el('resume').focus({preventScroll:true})
     el('overlay').querySelector('article').scrollTop=0
   }
@@ -464,8 +474,7 @@ async function boot() {
     sound.unlock()
   }
   function start() {
-    if (scene && game.exhausted && game.pending.size) return
-    if (leavingBoard() || (scene && (game.finishing || Number.isFinite(game.claimAt) || game.spreadProgress(clock())<1))) return
+    if (paused || sequence || (scene && !game.canRefill(clock()))) return
     sound.unlock()
     if (scene) newSheet(false)
     else game.start(clock())
@@ -478,13 +487,16 @@ async function boot() {
   if (fps) fps.toggle = toggleCapture
   el('pause').onclick = () => pause()
   el('retrySheet').onclick = () => {
+    if (!scene || el('outOfMoves').hidden || !game.canRetry(clock())) return
+    sound.unlock()
+    newSheet(false)
     el('outOfMoves').hidden=true
     controls.forEach(id=>{el(id).inert=false})
-    start()
   }
   el('help').onclick = () => pause(true)
   el('resume').onclick = resume
   el('reset').onclick = () => {
+    if (!paused || el('reset').hidden) return
     resume()
     start()
   }
@@ -574,7 +586,7 @@ async function boot() {
         peek(t,motionPref.matches)
         sound.quietTurn(game.remaining===1 && !Number.isFinite(game.claimAt))
         const spreading=game.spreadProgress(t)<1
-        el('action').disabled=spreading || game.finishing || Number.isFinite(game.claimAt)
+        el('action').disabled=!game.canRefill(t)
         const caption = sheetCaption(game,t)
         const showTurns=!game.finishing && !spreading && !Number.isFinite(game.claimAt) && !game.exhausted
         const turns=game.extraMode==='relax'?'∞':game.underlay && t>=game.revealAt ? game.lowerLimit+tr(' lượt') : showTurns ? (game.remaining===1?tr('1 lượt'):game.remaining+tr(' lượt')) : ''
@@ -582,7 +594,7 @@ async function boot() {
         if (el('hint').textContent!==caption) el('hint').textContent=caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level && !game.extraMode)
         el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
-        if(game.exhausted && t>=game.retryAt) {
+        if(game.canRetry(t)) {
           el('retryScore').textContent=tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong ')+(game.limit+game.extraTurns)+tr(' lượt.')
           controls.forEach(id=>{el(id).inert=true})
           sound.play('emptySheet')

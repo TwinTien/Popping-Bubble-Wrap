@@ -1830,3 +1830,36 @@ test('flight clears the level selector before climbing and enters above the gift
     if(slide>0)assert.ok(1380-1268*rise+20*slide<170)
   }
 })
+
+test('refill stays locked from the last paid pop until the retry sheet starts',()=>{
+  const g=trial()
+  g.moves=g.limit-1
+  assert.ok(g.canRefill(500))
+  g.pop(g.cells.find(c=>!g.cover.includes(c.i)).i,500,{silver:true})
+  assert.equal(g.canRefill(500),false)
+  assert.equal(g.canRetry(g.retryAt-1),false)
+  assert.ok(g.canRetry(g.retryAt))
+  assert.equal(g.canRefill(g.retryAt+1000),false)
+  g.sheet(g.retryAt+1000,false)
+  assert.equal(g.moves,0)
+  assert.ok(g.canRefill(g.startAt))
+  assert.equal(g.canRetry(g.startAt),false)
+})
+
+test('a free wave on the last move keeps retry and refill locked while resolving',()=>{
+  const g=trial()
+  g.moves=g.limit-1
+  g.charge[g.center]=5
+  g.pop(g.center,500,{silver:true})
+  assert.ok(g.pending.size)
+  assert.equal(g.canRetry(3000),false)
+  assert.equal(g.canRefill(3000),false)
+  for(let t=510;t<=3000;t+=10)g.update(t)
+  assert.ok(Number.isFinite(g.claimAt))
+  assert.equal(g.canRetry(g.arrival),false)
+  assert.equal(g.canRefill(g.revealAt),false)
+  assert.equal(g.canRefill(g.arrival),false)
+  g.advanceIfReady(g.arrival+1100)
+  assert.equal(g.canRefill(g.startAt),false)
+  assert.ok(g.canRefill(g.startAt+g.spreadMs))
+})
