@@ -714,7 +714,7 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
   assert.equal(g.count, 1)
 })
 
-import { Cascade, filmArea, parcels } from '../public/cascade.js'
+import { Cascade, filmArea, parcels, stampRank } from '../public/cascade.js'
 import { ParcelSequence, bindTape, FilmReel, introImages, deskImages } from '../public/intro.js'
 
 test('the default intro includes the family reel in playback order', () => {
@@ -952,6 +952,43 @@ function trial(level=0, sound) {
   game.update(410)
   return game
 }
+
+test('parcel stamps count paid presses and keep the best run',()=>{
+  assert.deepEqual([undefined,0,5,6,8,9].map(n=>stampRank(0,n)),[0,0,3,2,2,1])
+  const sounds=[]
+  const g=trial(0,id=>sounds.push(id))
+  g.moves=5
+  g.claim(1000)
+  g.update(g.revealAt+539)
+  assert.equal(sounds.includes('stamp'),false)
+  for(const dt of [540,590]) g.update(g.revealAt+dt)
+  assert.equal(sounds.filter(id=>id==='stamp').length,1)
+  g.sheet(6000,true)
+  g.moves=9
+  g.claim(8000)
+  assert.equal(g.stamp,1)
+  assert.equal(g.best[0],5)
+})
+
+test('only completed story parcels award stamps across both layers',()=>{
+  for(const level of [5,6]){
+    const g=trial(level)
+    g.moves=4
+    g.claim(1000)
+    assert.equal(g.stamp,0)
+    g.sheet(6000,false,true)
+    g.moves+=5
+    g.claim(8000)
+    assert.equal(g.stamp,3)
+    assert.equal(g.best[level],9)
+  }
+  const g=trial()
+  g.awake=true
+  g.playMode('mystery',1000)
+  g.moves=3
+  g.claim(2000)
+  assert.equal(g.stamp,0)
+})
 
 test('reload clears only the game save and starts with the first duck',()=>{
   const key='boc-boc.collection.v1'

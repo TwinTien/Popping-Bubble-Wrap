@@ -9,6 +9,17 @@ Bản triển khai thử dựa trên ghi-chu-gameplay-bong-mau.md ngày 22/12/20
 
 ## Lộ trình thử nghiệm · 7 màn, 7 món đồ chơi
 
+### Tem thành tích
+
+Mỗi kiện hoàn tất nhận tem theo số lượt tự bóp, không tính bóng nổ dây chuyền và không trừ lượt được hoàn. Màn 6 và 7 cộng cả hai lớp rồi mới đóng tem. Vô tận và Bí ẩn không tính tem. Bảng chọn kiện hiện tem theo kỷ lục thấp nhất trong phiên, còn tem trên thùng phản ánh lần vừa chơi.
+
+| Màn | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Vàng, tối đa | 5 | 5 | 5 | 10 | 9 | 9 | 16 |
+| Bạc, tối đa | 8 | 8 | 7 | 13 | 12 | 12 | 21 |
+
+Hoàn thành với nhiều lượt hơn mốc bạc nhận tem đồng. Các mốc trên đang dùng thử.
+
 | Màn | Độ khó | Lưới | Lượt | Xẹp sẵn | Đồ chơi |
 |---|---|---|---|---|---|
 | 1 | Dễ | 5 × 6 | 12 | 0 | Vịt cao su |

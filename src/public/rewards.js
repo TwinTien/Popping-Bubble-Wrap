@@ -81,8 +81,10 @@ function drawShadow(ctx,board,prize,art,t,reduced){
     const motion=toyResponse(board,prize,t,reduced)
     const elapsed=t-game.reactAt
     const idle=reduced || elapsed<600 ? 0 : Math.sin(Math.PI*clamp(((elapsed-600)%3200)/580))**2
-    const wiggle=idle*Math.sin(elapsed*[.016,.044,.021,.013,.032,.035,.024][game.toy])
-    ctx.translate(at.x+motion.x+wiggle*(board.giant?15:4),at.y+motion.y-idle*(game.toy===2?13:4))
+    const almost=!reduced && game.openedCover===8 && !Number.isFinite(board.claimAt)
+    const hop=almost?Math.sin(Math.PI*clamp((elapsed-100)/480))**2:0
+    const wiggle=(idle+hop)*Math.sin(elapsed*[.016,.044,.021,.013,.032,.035,.024][game.toy])
+    ctx.translate(at.x+motion.x+wiggle*(almost?20:board.giant?15:4),at.y+motion.y-idle*(game.toy===2?13:4)-hop*19)
     ctx.rotate(motion.turn+wiggle*(game.toy===3 ? .15 : .052))
     ctx.scale(1+motion.squash*.72,1-motion.squash)
     ctx.drawImage(toy,-240,-240,480,480)
@@ -247,6 +249,68 @@ function discovery(ctx,id,age){
 }
 
 // Clear the level button and badge through the gap on the left of the gift.
+// A scalloped foil seal, shared by the carton and the parcel picker.
+export function drawSeal(ctx,rank,x,y,r){
+  const [pale,mid,edge,ink]=[
+    [],['#ffdaa2','#e78845','#a94921','#742e15'],
+    ['#ffffff','#bfdeef','#638cae','#254d72'],
+    ['#fffbc3','#ffcf36','#ec8610','#873b09']
+  ][rank]
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(r/50,r/50)
+  ctx.lineJoin=ctx.lineCap='round'
+  const foil=ctx.createLinearGradient(-15,-45,15,45)
+  for(const [at,color] of [[0,pale],[.37,mid],[.5,pale],[.72,mid],[1,edge]]) foil.addColorStop(at,color)
+  ctx.beginPath()
+  for(let i=0;i<32;i++){
+    const a=i*Math.PI/16,d=i%2?44:49
+    ctx.lineTo(d*Math.cos(a),d*Math.sin(a))
+  }
+  ctx.closePath()
+  ctx.strokeStyle=ink
+  ctx.fillStyle=foil
+  ctx.lineWidth=4
+  ctx.stroke();ctx.fill()
+  ctx.beginPath()
+  ctx.arc(0,0,36,0,Math.PI*2)
+  ctx.lineWidth=2.6
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(-19,0);ctx.lineTo(-5,14);ctx.lineTo(20,-14)
+  ctx.lineWidth=11
+  ctx.stroke()
+  ctx.restore()
+}
+
+export function drawStamp(ctx,game,t,reduced){
+  const age=t-game.revealAt-430
+  if(!game.stamp || age<0) return
+  const fall=reduced?1:clamp(age/110)
+  const rebound=reduced?0:Math.sin(Math.PI*clamp((age-110)/165))
+  ctx.save()
+  ctx.translate(1100,1830)
+  ctx.rotate(-.16)
+  ctx.globalAlpha=fall
+  const scale=1+.72*(1-fall)**2-.09*rebound
+  ctx.scale(scale,scale)
+  ctx.fillStyle='#743411'
+  ctx.beginPath()
+  ctx.roundRect(-164,-57,328,114,32)
+  ctx.fill()
+  ctx.fillStyle='#fff1bf'
+  ctx.beginPath()
+  ctx.roundRect(-157,-50,314,96,25)
+  ctx.fill()
+  ctx.font='900 52px system-ui'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.fillStyle='#632b0f'
+  ctx.fillText(game.totalMoves+tr(' lượt'),52,-3,177)
+  drawSeal(ctx,game.stamp,-111,-3,79)
+  ctx.restore()
+}
+
 export function giftRoute(u){
   const climb=clamp(u/.76)
   const enter=clamp((u-.68)/.32)

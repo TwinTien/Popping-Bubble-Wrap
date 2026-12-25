@@ -12,6 +12,14 @@ const neighborLists = new WeakMap()
 export const parcels=[
   [0],[1],[2],[3,0],[4,1],[5,6],[2,0,1]
 ]
+export const parcelLimits=[12,11,10,16,15,9,24]
+// Total paid presses, including both layers, before any chain refunds.
+export const goldLimits=[5,5,5,10,9,9,16]
+export const silverLimits=[8,8,7,13,12,12,21]
+export function stampRank(level,moves){
+  if(!Number.isInteger(level) || !goldLimits[level] || !Number.isInteger(moves) || moves<=0) return 0
+  return moves<=goldLimits[level]?3:moves<=silverLimits[level]?2:1
+}
 const choose = arr => arr[Math.floor(Math.random()*arr.length)]
 const progressKey = 'boc-boc.collection.v1'
 
@@ -104,6 +112,8 @@ export class Cascade extends Game {
     this.rollAt=this.revealAt=this.liftAt=Infinity
     this.clutch=false
     this.prizePending=false
+    this.stamp=0
+    this.stampPending=false
     this.rollRow=-1
     this.crushedAt=new Map()
     this.delivered=this.found.size
@@ -115,7 +125,7 @@ export class Cascade extends Game {
     this.maxAir=5
     this.mega=this.highlights=null
     this.lastPocket=0
-    this.limit=[12,11,10,16,15,uncover?this.lowerLimit:9,24][this.level]
+    this.limit=uncover && this.level===5 ? this.lowerLimit : parcelLimits[this.level]
     if(this.endless) this.limit=Infinity
     this.retryAt=Infinity
     const n=this.cells.length
@@ -469,7 +479,11 @@ export class Cascade extends Game {
     this.arrival=this.revealAt+1460+(this.second?650:0)
     this.secondPending=!!this.second
     const size=this.scoreKey
-    if (!this.extraMode && !this.moreLayers && this.totalMoves>0) this.best[size]=Math.min(this.best[size]??Infinity,this.totalMoves)
+    if (!this.extraMode && !this.moreLayers && this.totalMoves>0){
+      this.best[size]=Math.min(this.best[size]??Infinity,this.totalMoves)
+      this.stamp=stampRank(size,this.totalMoves)
+      this.stampPending=true
+    }
     const fresh=!this.found.has(this.toy)
     this.newStickers=this.prizes.filter(p=>!this.found.has(p.toy)).map(p=>p.toy)
     for(const p of this.prizes) this.found.add(p.toy)
@@ -544,6 +558,10 @@ export class Cascade extends Game {
     if(this.prizePending && t>=this.revealAt){
       this.prizePending=false
       this.sound('prize',this.toy,this.setComplete,this.arrival-this.revealAt)
+    }
+    if(this.stampPending && t>=this.revealAt+540){
+      this.stampPending=false
+      if(t<this.arrival) this.sound('stamp')
     }
     if(this.secondPending && t>=this.revealAt+650){
       this.secondPending=false

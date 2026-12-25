@@ -6,9 +6,9 @@ import { Game } from './game.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
-import { Cascade, toyNames, parcels } from './cascade.js'
+import { Cascade, toyNames, parcels, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
 import { toyArt, drawToy } from './toys.js'
-import { sheetCaption } from './rewards.js'
+import { sheetCaption, drawSeal } from './rewards.js'
 import { prepareIntro, playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
 const el = (id) => document.getElementById(id)
@@ -85,14 +85,18 @@ async function boot() {
   const opened = await opening
   const {cfg, sound} = opened
   opened.fps = fps
-  if (cfg.freePlay) {
-    el('stage').classList.add('boc')
-    // Rounded, embossed stitches scale with the face of each control.
-    for(const [id,w,r] of [['pause',100,42],['sound',100,42],['help',100,42],['action',345,28],['nextParcel',322,42],['parcelMode',438,42],['turns',255,40],['back',400,38],['resume',670,38],['reset',670,38],['retrySheet',540,38]]){
+  // Rounded, embossed stitches scale with the face of each control.
+  function stitch(control,w,r){
+      const id=control.id
       const inset=id==='turns'?11:9
       const rect='<rect x="'+inset+'" y="'+inset+'" width="'+(w-2*inset)+'" height="'+(100-2*inset)+'" rx="'+r+'"'
       const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' 100" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-dasharray="10 11">'+rect+' stroke="#ac571c" stroke-opacity=".7" stroke-width="6"/>'+rect+' stroke="'+(id==='turns'?'#dc821a':'#fff2bc')+'" stroke-width="3.5"/></svg>'
-      el(id).style.setProperty('--thread','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")')
+      control.style.setProperty('--thread','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")')
+  }
+  if (cfg.freePlay) {
+    el('stage').classList.add('boc')
+    for(const [id,w,r] of [['pause',100,42],['sound',100,42],['help',100,42],['action',345,28],['nextParcel',322,42],['parcelMode',438,42],['turns',255,40],['back',400,38],['resume',670,38],['reset',670,38],['retrySheet',540,38]]){
+      stitch(el(id),w,r)
     }
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
@@ -286,6 +290,8 @@ async function boot() {
   }
   const basicHelp=el('airHelp').textContent
   const storyHelp=el('parcelHelp').textContent
+  const stampHelp=document.createElement('p')
+  el('parcelHelp').after(stampHelp)
   function newSheet(first) {
     game.sheet(clock(), first)
     refreshSheet()
@@ -293,6 +299,7 @@ async function boot() {
   function refreshSheet() {
     stage.dataset.theme=game.extraMode
     el('lookout').hidden=true
+    el('chest').classList.remove('earned')
     el('parcelMode').classList.toggle('long',game.difficulty===1 || !!game.giant)
     el('parcelMode').textContent=(game.giant?tr('Siêu khó'):[tr('Dễ'),tr('Trung bình'),tr('Khó')][game.difficulty])+' '+(game.level+1)+'/'+parcels.length+' ▾'
     el('goalText').textContent=game.giant?tr('3 món trong 2 lớp'):game.second?tr('18 ô của hai món'):tr('9 ô')
@@ -350,26 +357,65 @@ async function boot() {
         betweenFrames(now)
       }
     }
+    parcelLimits.forEach((limit,i)=>{
+      const tile=document.createElement('div')
+      const button=document.createElement('button')
+      const difficulty=document.createElement('strong')
+      const turns=document.createElement('span')
+      difficulty.textContent=tr(i===0?'Dễ':i<3?'Trung bình':i<6?'Khó':'Siêu khó')
+      turns.textContent=limit+(i===5?' + '+game.lowerLimit:'')+tr(' lượt')
+      button.dataset.pack=i
+      button.textContent=i+1
+      const title=i===6?tr('7 · Kiện hàng khổng lồ'):tr('Màn ')+(i+1)
+      button.dataset.title=[title,difficulty.textContent,turns.textContent].join(', ')
+      const record=document.createElement('div')
+      record.className='packRecord'
+      tile.append(difficulty,button,turns,record)
+      if(i===6){
+        const name=document.createElement('b')
+        name.textContent='★ '+tr('Kiện hàng khổng lồ')
+        tile.append(name)
+      }
+      el('packGrid').append(tile)
+    })
     const extras=document.createElement('div')
-    extras.className='levels extras'
+    extras.className='extras'
     for(const [key,title] of [['relax','Bóp tùy thích'],['mystery','Kiện bí ẩn']]){
       const btn=document.createElement('button')
       btn.dataset.mode=key
-      btn.textContent=tr(title)
+      btn.textContent=tr(key==='relax'?'Vô tận':'Bí ẩn')
+      btn.setAttribute('aria-label',tr(title))
       btn.onclick=()=>chooseMode(key)
       extras.append(btn)
     }
     el('closePacks').before(extras)
+    for(const button of el('packages').querySelectorAll('button')) stitch(button,257,41)
     el('parcelMode').hidden=false
     el('parcelMode').onclick=()=>{
       if(paused || leavingBoard()) return
       pause()
       el('overlay').hidden=true
       extras.hidden=!game.awake
+      for(const btn of extras.children) btn.setAttribute('aria-current',String(game.extraMode===btn.dataset.mode))
+      el('packages').querySelector('small').hidden=game.awake
       el('packages').hidden=false
       el('packages').querySelector('article').scrollTop=0
       for(const button of document.querySelectorAll('[data-pack]')){
         const d=Number(button.dataset.pack)
+        const score=game.best[d],rank=stampRank(d,score)
+        const record=button.parentNode.querySelector('.packRecord')
+        record.replaceChildren()
+        let label=button.dataset.title
+        if(rank){
+          const seal=document.createElement('canvas')
+          seal.width=seal.height=80
+          seal.setAttribute('aria-hidden','true')
+          drawSeal(seal.getContext('2d'),rank,40,40,38)
+          const best=tr('Kỷ lục ')+score
+          record.append(seal,best)
+          label+=', '+tr(['','Tem đồng','Tem bạc','Tem vàng'][rank])+', '+best
+        }
+        button.setAttribute('aria-label',label)
         button.setAttribute('aria-current',String(!game.extraMode && d===game.level))
         button.onclick=()=>{
           if(!game.extraMode && d===game.level) return resume()
@@ -504,6 +550,8 @@ async function boot() {
         instructions=tr('Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.')
       }
       el('parcelHelp').textContent=instructions
+      stampHelp.hidden=!!game.extraMode
+      stampHelp.textContent=tr('Tem vàng')+' ≤ '+goldLimits[game.level]+tr(' lượt')+' · '+tr('Tem bạc')+' ≤ '+silverLimits[game.level]+tr(' lượt')
     }
     practice.hidden=!help || !scene
     if(!practice.hidden) replayLesson()
@@ -655,7 +703,8 @@ async function boot() {
         }
         if((!stream || game.extraMode || game.moreLayers) && game.advanceIfReady(t,motionPref.matches)) refreshSheet()
         peek(t,motionPref.matches)
-        sound.quietTurn(game.remaining===1 && !Number.isFinite(game.claimAt))
+        sound.quietTurn(t>=game.claimAt && t<game.claimAt+150 ? 'reveal' :
+          game.remaining===1 && !Number.isFinite(game.claimAt))
         const spreading=game.spreadProgress(t)<1
         el('action').disabled=!game.canRefill(t)
         const caption = sheetCaption(game,t)
@@ -672,7 +721,7 @@ async function boot() {
           el('outOfMoves').hidden=false
           el('retrySheet').focus({preventScroll:true})
         }
-        el('chest').classList.toggle('earned', (game.endless || game.newStickers.length>0) && t>=game.arrival && t-game.arrival<1100)
+        el('chest').classList.toggle('earned',t>=game.arrival && t-game.arrival<420)
         const label=game.chestLabel(t)
         if (el('giftCount').textContent!==label) el('giftCount').textContent=label
       }

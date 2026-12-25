@@ -144,7 +144,8 @@ export class Sound {
   quietTurn(quiet){
     if(!this.musicLevel || this.quiet===quiet) return
     this.quiet=quiet
-    this.musicLevel.gain.setTargetAtTime(this.cfg.musicVolume*(quiet?.33:1),this.ctx.currentTime,.09)
+    const reveal=quiet==='reveal'
+    this.musicLevel.gain.setTargetAtTime(this.cfg.musicVolume*(reveal?.12:quiet?.33:1),this.ctx.currentTime,reveal?.026:.09)
   }
   connectEffects() {
     const ctx = this.ctx
@@ -334,12 +335,18 @@ export class Sound {
         this.sample(this.buffers[0], .28, .52, 0, .15)
         break
       case 'airTransfer':
-        if(n===5) this.sample(this.buffers[5],.22,1.72,0,.085)
+        if(n>=4) this.sample(this.buffers[5],n===5?.26:.14,n===5?1.68:1.32,0,.105)
         this.chime(265+65*n,.054,.16,.065,385+118*n)
         if(n===3) this.chime(785,.075,.21,.2,1046)
         break
       case 'mega':
+        this.chime(n===5?142:182,.12,.14,.01,57)
         return this.sample(this.toys[7],.85,n===5 ? .76 : .89)
+      case 'stamp':
+        this.sample(this.buffers[0],.44,.54)
+        this.chime(145,.16,.095,0,52)
+        this.sample(this.buffers[5],.12,1.14,0,.043)
+        break
       case 'cascade':
         this.chime(470,.11,.28,0,135)
         break

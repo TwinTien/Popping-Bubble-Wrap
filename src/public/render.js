@@ -1,6 +1,6 @@
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
-import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
+import { drawRewards, drawFlight, prizeConfetti, drawStamp } from './rewards.js'
 import { fillSheet, drawPocket, warmPocket, filmPose, sheetRim, drawRoll, drawReadyShine, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
@@ -174,11 +174,12 @@ export function sheetMotion(game, t, reduced = false) {
     // A taut pocket compresses adjacent film. A burst pushes a travelling ripple outward.
     for(const c of cells){
       const level=game.charge[c.i]
-      if(level<4) continue
+      if(level<3) continue
       for(const j of game.neighbors(c.i)){
         if(game.isFlat(j)||game.presses.has(j)) continue
         const m=offsets.get(j)??{x:0,y:0,squeeze:0}
-        const f=(level===5?-.56:.36)*clamp((t-game.chargedAt[c.i])/230)
+        const fill=clamp((t-game.chargedAt[c.i])/320)
+        const f=-(level-2)*(.23*fill+.17*sin(Math.PI*fill))
         m.x+=(cells[j].col-c.col)*f*6
         m.y+=(cells[j].row-c.row)*f*6
         m.squeeze+=abs(f)
@@ -192,7 +193,7 @@ export function sheetMotion(game, t, reduced = false) {
         const dx=c.col-origin.col,dy=c.row-origin.row,d=Math.hypot(dx,dy)
         const u=clamp((megaAge(t-game.mega.t)-47*d)/210)
         if(!u||u===1) continue
-        const f=sin(tau*u)*(1-u)*1.8
+        const f=sin(tau*u)*(1-u)*(game.mega.power===5?2.45:1.95)
         offsets.set(c.i,{x:dx*f*8/d,y:dy*f*8/d,squeeze:f})
       }
     }
@@ -1247,7 +1248,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         if(!level || level>=3 || game.presses.has(c.i) || game.isFlat(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(waiting(c)) continue
-        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : 0
+        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280)*1.6 : 0
         drawPocket(g,c,game.material,false,null,level,swell)
       }
       drawRewards(g, game, art, t, reduced)
@@ -1256,8 +1257,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         if(!game.isGold(c.i) || game.presses.has(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(waiting(c)) continue
-        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280) : game.charge[c.i]===5 ? .67*sin(age/37) : game.charge[c.i]===4 ? .45*sin(age/39) : .24*sin(age/85)
-        drawPocket(g,c,game.material,false,null,game.charge[c.i],swell)
+        const level=game.charge[c.i]
+        const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280)*1.55 : level===5 ? .82*sin(age/57)+.21*sin(age/23) : level===4 ? .49*sin(age/65) : .24*sin(age/85)
+        drawPocket(g,c,game.material,false,null,level,swell)
       }
     }
     if(scene && !reduced){
@@ -1412,6 +1414,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if(giant && sample.i===24 && !game.isFlat(24)) profile.charge=giant.air
       label(game,t,profile,reduced,boxPose)
       prizeConfetti(output,game,t,reduced)
+      if(game.stamp && rolled===1) drawStamp(output,game,t,reduced)
       if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
         const lens = !rolled && !(giant && preview?.cell===24) && magnifierPose(game, preview, t, reduced)
