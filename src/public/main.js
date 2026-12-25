@@ -1,4 +1,5 @@
-import { makeLookout, morningRoom, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
+import { makeLookout, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
+import { endingImages, playEnding } from './ending.js'
 import { tr, applyLanguage, airLesson } from './language.js'
 import { tapSticker } from './toy-phone.js'
 import { Game } from './game.js'
@@ -168,7 +169,7 @@ async function boot() {
     lastStatus = ''
   const clock = () => (paused ? frozen : performance.now() - offset)
   const stage = el('stage'), next = el('nextParcel'), blade = el('nextTape')
-  let sequence, tape, autoPaused = false, morning=null
+  let sequence, tape, autoPaused = false, ending=false, endingArt
   const peek=scene?makeLookout(stage,art,game):null
   const motionPref=matchMedia('(prefers-reduced-motion: reduce)')
   function chooseMode(key,level=0){
@@ -177,20 +178,36 @@ async function boot() {
     refreshSheet()
     enterBoard()
   }
-  function wake(){
+  async function wake(){
     sequence=null
-    stage.classList.remove('between')
+    ending=true
     frozen=clock()
     paused=true
     game.awake=true
     game.save()
-    controls.forEach(id=>{el(id).inert=true})
+    sound.quietTurn(false)
+    stage.inert=true
     el('lookout').hidden=true
-    morning=morningRoom(stage,game,art,sound,key=>{
-      morning=null
+    function reveal(){
+      stage.classList.remove('between')
+      chooseMode('relax')
+      stage.inert=true
+    }
+    try {
+      const pictures=await endingArt
+      const ids=toyNames.map((_,i)=>i).filter(i=>game.found.has(i))
+      if(pictures) await playEnding(stage,cfg,art,pictures,ids,stream?.seconds??0,sound,reveal)
+    } catch(err) {
+      console.warn('Ending unavailable, continuing to free play',err)
+    } finally {
+      // Skip and decode failures lead to the same sheet as a full viewing.
+      if(!game.extraMode) reveal()
+      endingArt=null
+      ending=false
+      stage.inert=false
+      game.readyAt=clock()
       controls.forEach(id=>{el(id).inert=false})
-      chooseMode(key)
-    })
+    }
   }
   function enterBoard() {
     if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -220,6 +237,7 @@ async function boot() {
   function betweenFrames(now) {
     if (sequence.done(now)) {
       sequence = null
+      game.readyAt=now
       canvas.setAttribute('aria-label', (game.cells.length-(game.giant?3:0)) + tr(' bóng. Nhấn giữ để bóp.'))
       controls.forEach(id => { el(id).inert = false })
       stage.classList.remove('between')
@@ -244,6 +262,8 @@ async function boot() {
     el('sound').setAttribute('aria-label', sound.muted ? tr('Bật tiếng') : tr('Tắt tiếng'))
   }
   const basicHelp=el('airHelp').textContent
+  const nextHelp=el('freeHelp').lastElementChild
+  const storyHelp=nextHelp.textContent
   function newSheet(first) {
     game.sheet(clock(), first)
     refreshSheet()
@@ -254,13 +274,17 @@ async function boot() {
     el('parcelMode').textContent=(game.giant?tr('Siêu khó'):[tr('Dễ'),tr('Trung bình'),tr('Khó')][game.difficulty])+' '+(game.level+1)+'/'+parcels.length+' ▾'
     el('goalText').textContent=game.giant?tr('3 món trong 2 lớp, dùng chung 24 lượt'):game.second?tr('18 ô của hai món'):tr('9 ô')
     el('airHelp').textContent=game.level===5?tr('Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.'):game.giant?tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.'):game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
-    el('goalText').parentElement.hidden=game.extraMode==='relax'
+    el('goalText').parentElement.hidden=game.endless
+    nextHelp.textContent=game.endless
+      ? tr('Không giới hạn lượt. Mở hết vùng đồ chơi để cuộn lên và chơi lớp bên dưới. Qua màn 7 sẽ trở lại màn 1.')
+      : storyHelp
     if(game.extraMode){
-      el('parcelMode').textContent=tr(game.extraMode==='relax'?'Bóp tùy thích':'Kiện bí ẩn')+' ▾'
+      el('parcelMode').textContent=tr(game.endless?'Bóp tùy thích':'Kiện bí ẩn')+' ▾'
       el('parcelMode').classList.add('long')
-      if(game.extraMode==='relax')el('airHelp').textContent=tr('Bóp hết tấm để tự bơm lại. Không giới hạn lượt.')+' '+basicHelp
+      if(game.endless && game.level===5) el('airHelp').textContent=basicHelp
+      if(game.endless && game.giant) el('airHelp').textContent=tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi nhấn giữ cho nổ lan. Cuối lớp 2, giữ bóng lớn lần nữa để mở quà.')
     }
-    el('limitText').textContent=game.extraMode==='relax'?'∞':game.limit+tr(' lượt')
+    el('limitText').textContent=game.endless?'∞':game.limit+tr(' lượt')
     canvas.dataset.level = game.level
     canvas.setAttribute('aria-label', (game.cells.length-(game.giant?3:0)) + tr(' bóng. Nhấn giữ để bóp.'))
     el('chest').textContent = game.chestLabel(clock())
@@ -295,7 +319,7 @@ async function boot() {
         tape.reset()
         sound.unlock()
         sound.play('turn')
-        if(game.level===6 && !game.moreLayers){wake();return}
+        if(game.lastStorySheet){wake();return}
         newSheet(false)
         // Reuse this exact board when the flaps open. Do not roll a second layout.
         render(now)
@@ -472,6 +496,7 @@ async function boot() {
     el('action').hidden = !cfg.freePlay
   }
   function toggleCapture() {
+    if (ending) return
     if (!paused) pause(false, true)
     else if (stage.inert) resume()
   }
@@ -500,6 +525,7 @@ async function boot() {
     if (!sound.muted) sound.play('turn')
   }
   document.addEventListener('visibilitychange', () => {
+    if (ending) return
     if (sequence) {
       if (document.hidden && !paused) {
         autoPaused = true
@@ -516,7 +542,7 @@ async function boot() {
     }
   })
   document.addEventListener('keydown', (e) => {
-    if (morning || !el('outOfMoves').hidden) return
+    if (ending || !el('outOfMoves').hidden) return
     if ((!paused || el('stage').inert) && framePauseKey(e)) {
       toggleCapture()
     } else if (e.key === 'Escape') paused ? resume() : pause()
@@ -557,6 +583,13 @@ async function boot() {
       const t = clock()
       if (!sequence) {
         game.update(t)
+        // Decode during the last delivery, never on startup or while playing earlier sheets.
+        if (game.lastStorySheet && Number.isFinite(game.arrival) && !endingArt) {
+          endingArt=Promise.all(endingImages.map(loadImage)).catch(err=>{
+            console.warn('Ending images unavailable',err)
+            return null
+          })
+        }
         if (stream && !game.extraMode && !game.moreLayers && t >= game.arrival + (game.newStickers.length ? 960 : 180)) beginMemory(t)
       }
       if (sequence && betweenFrames(t)) {
@@ -565,7 +598,7 @@ async function boot() {
         return
       }
       if (scene) {
-        if(!stream && game.level===6 && !game.moreLayers && t>=game.arrival+1100){
+        if(!stream && game.lastStorySheet && t>=game.arrival+1100){
           wake()
           requestAnimationFrame(frame)
           return
@@ -577,7 +610,7 @@ async function boot() {
         el('action').disabled=spreading || game.finishing || Number.isFinite(game.claimAt)
         const caption = sheetCaption(game,t)
         const showTurns=!game.finishing && !spreading && !Number.isFinite(game.claimAt) && !game.exhausted
-        const turns=game.extraMode==='relax'?'∞':game.underlay && t>=game.revealAt ? game.lowerLimit+tr(' lượt') : showTurns ? (game.remaining===1?tr('1 lượt'):game.remaining+tr(' lượt')) : ''
+        const turns=game.endless?'∞':game.underlay && t>=game.revealAt ? game.lowerLimit+tr(' lượt') : showTurns ? (game.remaining===1?tr('1 lượt'):game.remaining+tr(' lượt')) : ''
         if (el('turns').textContent!==turns) el('turns').textContent=turns
         if (el('hint').textContent!==caption) el('hint').textContent=caption
         el('caption').classList.toggle('tip', game.moves===0 && !game.level && !game.extraMode)
@@ -589,7 +622,7 @@ async function boot() {
           el('outOfMoves').hidden=false
           el('retrySheet').focus()
         }
-        el('chest').classList.toggle('earned', game.newStickers.length>0 && t>=game.arrival && t-game.arrival<1100)
+        el('chest').classList.toggle('earned', (game.endless || game.newStickers.length>0) && t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
       }

@@ -56,17 +56,28 @@ export class Cascade extends Game {
     this.level=mode==='relax'?0:mode==='mystery'?choose([1,2,3,4]):level
     this.sheet(t,true)
   }
+  get endless(){ return this.extraMode==='relax' }
+  get nextLevel(){ return this.moreLayers ? this.level : (this.level+1)%parcels.length }
   get lowerLimit(){return 7}
   get moreLayers(){ return this.level>=5 && this.layer===1 }
+  get lastStorySheet(){ return !this.extraMode && this.level===parcels.length-1 && !this.moreLayers }
   advanceIfReady(t,reduced=false) {
-    if(!Number.isFinite(this.arrival) || t<this.arrival+1100 || this.pending.size) return false
+    if(!Number.isFinite(this.arrival) || t<this.arrival+(this.endless?220:1100) || this.pending.size) return false
     const alreadyVisible=!!this.underlay
     this.sheet(t,false,true)
-    if(alreadyVisible) return true
-    this.spreadMs=reduced ? 0 : 820
-    this.sound('inflate',820)
+    if(!alreadyVisible){
+      this.spreadMs=reduced ? 0 : 820
+      this.sound('inflate',820)
+    }
+    this.readyAt=t+this.spreadMs
     if(this.exhausted) this.retryAt=t+this.spreadMs+430
     return true
+  }
+  // The cue follows input availability and never delays a press.
+  readyShine(t) {
+    const age=t-this.readyAt, ms=this.cfg.motion.readyShineMs
+    if(age<0 || age>=ms || this.exhausted || Number.isFinite(this.claimAt)) return null
+    return age/ms
   }
   spreadProgress(t) {
     if(!this.spreadMs) return 1
@@ -74,12 +85,18 @@ export class Cascade extends Game {
     return u*u*(3-2*u)
   }
   sheet(t, first = false, fresh = false) {
+    this.readyAt=-Infinity
     this.spreadMs=0
     const advancing = !first && Number.isFinite(this.claimAt)
     const uncover=advancing && this.moreLayers
+    const level=!advancing ? this.level : this.extraMode==='mystery'
+      ? choose([1,2,3,4].filter(n=>n!==this.level)) : this.nextLevel
+    // Activate the exact sheet seen underneath the roll, including its prize locations.
+    const layout=(advancing && this.underlay) || this.makeLayout(level,uncover)
+    this.underlay=null
+    Object.assign(this,layout.grid)
     this.layer=uncover?2:1
-    if (advancing && !uncover) this.level=this.extraMode==='mystery'?choose([1,2,3,4].filter(n=>n!==this.level)):(this.level+1)%parcels.length
-    this.difficulty=this.level===0?0:this.level<3?1:2
+    this.stirAt=t+3400
     this.firstMoves=uncover && this.level===5 ? this.moves : 0
     if(!uncover || this.level===5) this.moves=0
     this.arrival=Infinity
@@ -97,19 +114,11 @@ export class Cascade extends Game {
     this.maxAir=5
     this.mega=this.highlights=null
     this.lastPocket=0
-    this.cols=5+this.difficulty
     this.limit=[12,11,10,16,15,uncover?this.lowerLimit:9,24][this.level]
-    if(this.extraMode==='relax') this.limit=Infinity
+    if(this.endless) this.limit=Infinity
     this.retryAt=Infinity
-    this.rows = this.cols + 1
-    this.material = [0,1,3][this.difficulty]
-    const n = this.cols * this.rows
-    this.cells = Array.from({length:n}, (_,i)=>({
-      i, col:i%this.cols, row:Math.floor(i/this.cols),
-      x:157+(i%this.cols)*156.55, y:554+Math.floor(i/this.cols)*156.55
-    }))
+    const n=this.cells.length
     this.finalAt=Infinity
-    this.giant=null
     if(!uncover) this.extraTurns=0
     this.waves=new Map()
     this.refundAt=-Infinity
@@ -126,18 +135,10 @@ export class Cascade extends Game {
     this.lastFold=-Infinity
     this.aftershock=null
     this.rings = []
-    // Reuse exactly the layout uncovered by the first roll, including all creases.
-    const layout=(uncover && this.underlay) || this.makeLayout(t,uncover)
-    this.underlay=null
     Object.assign(this,layout.primary)
     this.second=layout.second
     this.prizes=this.second?[this,this.second]:[this]
     this.prizeSlots=this.second && !layout.left ? [this.second,this] : this.prizes
-    if(this.extraMode==='relax'){
-      this.prizes=this.prizeSlots=[]
-      this.cover=[]
-      this.spot=-1
-    }
     this.total=this.prizes.length*9
     this.scoreKey=this.level
     this.preFlat=layout.flat
@@ -145,50 +146,57 @@ export class Cascade extends Game {
     this.save()
     if (!first && !fresh && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
   }
-  makeLayout(t,uncover){
-    const hard=this.difficulty===2
+  // Preparing another level must not mutate the active board during the toy flight.
+  makeLayout(level,uncover){
+    const difficulty=level===0?0:level<3?1:2
+    const cols=5+difficulty, rows=cols+1
+    const cells=Array.from({length:cols*rows}, (_,i)=>({
+      i, col:i%cols, row:Math.floor(i/cols),
+      x:157+(i%cols)*156.55, y:554+Math.floor(i/cols)*156.55
+    }))
+    const grid={level,difficulty,cols,rows,cells,material:[0,1,3][difficulty],giant:null}
+    const hard=difficulty===2
     const left=Math.random()<.5
     const place=(toy,side)=>{
-      const row=this.level===6 ? choose(side?[2,5]:[1,6]) : 1+Math.floor(Math.random()*(this.rows-2))
-      const col=hard ? (side?1:5) : 1+Math.floor(Math.random()*(this.cols-2))
-      const center=row*this.cols+col
-      return {toy,center,cover:[center,...this.neighbors(center)],reactAt:-Infinity,noteAt:-Infinity}
+      const row=level===6 ? choose(side?[2,5]:[1,6]) : 1+Math.floor(Math.random()*(rows-2))
+      const col=hard ? (side?1:5) : 1+Math.floor(Math.random()*(cols-2))
+      const center=row*cols+col
+      return {toy,center,cover:[center,...this.neighbors(center,cells)],reactAt:-Infinity,noteAt:-Infinity}
     }
-    let [firstToy,other]=parcels[this.level]
+    let [firstToy,other]=parcels[level]
     if(this.extraMode==='mystery'){
       const pool=toyNames.map((_,i)=>i)
       firstToy=choose(pool.filter(i=>i!==this.toy))
       other=choose(pool.filter(i=>i!==firstToy))
     }
     const primary=place(uncover?other:firstToy,left)
-    const second=this.level===6 ? (uncover?place(parcels[6][2],!left):null)
-      : hard && this.level!==5?place(other,!left):null
+    const second=level===6 ? (uncover?place(parcels[6][2],!left):null)
+      : hard && level!==5?place(other,!left):null
     const prizes=second?[primary,second]:[primary]
     const flat=new Set()
     const flatten=i=>flat.add(i)
-    if(this.level===6){
+    if(level===6){
       // The four central squares share one membrane and one pressure reservoir.
       const tiles=[24,25,31,32]
       const rim=[16,17,18,19,23,26,30,33,37,38,39,40]
-      this.giant={i:24,tiles,rim,x:this.cells[24].x+78.275,y:this.cells[24].y+78.275,air:0,at:-Infinity}
+      grid.giant={i:24,tiles,rim,x:cells[24].x+78.275,y:cells[24].y+78.275,air:0,at:-Infinity}
       for(const i of [3,10,45,52,uncover?17:38,uncover?37:18]) flatten(i)
       // Stagger the two approaches. Keep every rim reachable from an edge.
       for(const i of [2,9,46,53,uncover?28:21,uncover?27:34]){
         if(!prizes.some(p=>p.cover.includes(i))) flatten(i)
       }
-      this.stirAt=t+3400
       for(const p of prizes){
         const side=p.center%7===1?1:-1
         flatten(p.center+side)
         flatten(p.center-side+choose([-7,7]))
       }
-    }else if(this.difficulty){
+    }else if(difficulty){
       const pick=list=>choose(list.filter(i=>!flat.has(i)))
       // Leave one intact bridge between the two halves of the Hard sheet.
-      const maze=this.level===4
+      const maze=level===4
       const bridge=maze?choose([24,31]):hard?(1+Math.floor(Math.random()*6))*7+3:-1
       const protectedPath=hard?[bridge-1,bridge,bridge+1]:[]
-      if(hard) for(const c of this.cells) if(c.col===3 && c.i!==bridge) flatten(c.i)
+      if(hard) for(const c of cells) if(c.col===3 && c.i!==bridge) flatten(c.i)
       for(const p of prizes){
         const edge=p.cover.slice(1).filter(i=>!protectedPath.includes(i))
         if(maze){
@@ -199,7 +207,7 @@ export class Cascade extends Game {
           pair.forEach(flatten)
           continue
         }
-        if(this.level===2){
+        if(level===2){
           const col=choose([-1,1])
           flatten(p.center+col)
           flatten(p.center+col+choose([-6,6]))
@@ -208,12 +216,12 @@ export class Cascade extends Game {
           if(hard) flatten(pick(edge))
         }
       }
-      const outside=this.cells.map(c=>c.i).filter(i=>!protectedPath.includes(i) && !prizes.some(p=>p.cover.includes(i)))
-      const goal=[0,5,7,11,12,14][this.level]
+      const outside=cells.map(c=>c.i).filter(i=>!protectedPath.includes(i) && !prizes.some(p=>p.cover.includes(i)))
+      const goal=[0,5,7,11,12,14][level]
       while(flat.size<goal) flatten(pick(outside))
     }
     for(const p of prizes) p.spot=choose(p.cover.filter(i=>!flat.has(i)))
-    return {primary,second,left,flat}
+    return {grid,primary,second,left,flat}
   }
   get totalMoves(){return this.firstMoves+this.moves}
   get openedCover() {
@@ -235,9 +243,9 @@ export class Cascade extends Game {
   refillDelay(row) {
     return (this.rows-1-row)*this.cfg.motion.refillRowMs
   }
-  neighbors(i) {
-    const a = this.cells[i]
-    return this.cells.filter(b=>b.i!==i && Math.max(Math.abs(b.col-a.col),Math.abs(b.row-a.row))===1).map(b=>b.i)
+  neighbors(i,cells=this.cells) {
+    const a = cells[i]
+    return cells.filter(b=>b.i!==i && Math.max(Math.abs(b.col-a.col),Math.abs(b.row-a.row))===1).map(b=>b.i)
   }
   point(x,y) {
     const u = (1530*x-filmArea.x)*this.cols/filmArea.w
@@ -306,7 +314,7 @@ export class Cascade extends Game {
   }
   hasSheetMotion(t) {
     // A popped press remains as a record of the tear after its preview expires.
-    return (this.sticker && t-this.sticker.t<700) || !!this.preview(t) || this.rubs.size > 0 || t-this.waveAt < 1200 ||
+    return this.readyShine(t)!==null || (this.sticker && t-this.sticker.t<700) || !!this.preview(t) || this.rubs.size > 0 || t-this.waveAt < 1200 ||
       (this.mega && t-this.mega.t<670) || t-this.lastSnap < 1600 || this.pending.size > 0 || this.rings.length > 0 ||
       this.streams.length > 0 || (Number.isFinite(this.claimAt) && t<this.arrival+60)
   }
@@ -343,7 +351,7 @@ export class Cascade extends Game {
     const wave=this.waves.get(i) || {hits:0}
     wave.hits++
     this.waves.delete(i)
-    if(this.giant && wave.hits===8 && this.extraTurns<3 && !this.finishing && !Number.isFinite(this.claimAt)){
+    if(!this.endless && this.giant && wave.hits===8 && this.extraTurns<3 && !this.finishing && !Number.isFinite(this.claimAt)){
       this.extraTurns++
       this.refundAt=t
     }
@@ -362,7 +370,7 @@ export class Cascade extends Game {
     this.charge[i]=0
     this.lastPocket=i
     this.pending.delete(i)
-    if (press && !Number.isFinite(this.claimAt)) this.moves++
+    if (press && !this.endless && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press,Math.min(9,wave.hits))
     if(press || wave.hits>1) this.sound('filmSnap',i,power,2*a.col/(this.cols-1)-1,press?1:0)
     if(gold || t-this.lastFold>190){
@@ -407,7 +415,7 @@ export class Cascade extends Game {
       if(!this.difficulty && this.isGold(j) && !this.neighbors(j).some(k=>!this.isFlat(k) && !this.pending.has(k))) this.charge[j]=0
     }
     if (this.total && this.claimAt===-Infinity && this.progressCount===this.total) {
-      if(this.level===6 && !this.moreLayers){
+      if(this.giant && !this.moreLayers){
         if(!this.finishing){
           this.cancelHolds(t)
           this.finalAt=Math.max(t,...this.pending.values())
@@ -438,7 +446,7 @@ export class Cascade extends Game {
     }
   }
   claim(t){
-    if(this.level===5 && this.moreLayers) this.underlay=this.makeLayout(t,true)
+    if(this.endless || (this.level===5 && this.moreLayers)) this.underlay=this.makeLayout(this.nextLevel,this.moreLayers)
     this.claimAt=t
     this.clutch=this.remaining===0
     this.noteAt=-Infinity
@@ -460,7 +468,7 @@ export class Cascade extends Game {
   burstGiant(t,press){
     const a=this.giant
     if(!press || a.air<3) return
-    if(!this.finishing) this.moves++
+    if(!this.endless && !this.finishing) this.moves++
     if(this.exhausted) this.cancelHolds(t)
     for(const i of a.tiles) this.popAt[i]=t
     this.lastSnap=t
@@ -513,7 +521,6 @@ export class Cascade extends Game {
   update(t) {
     super.update(t)
     if (!this.pending) return
-    if(this.extraMode==='relax' && this.complete && t>=this.finishAt+620){this.sheet(t,false);return}
     if(this.giant && t>=this.stirAt && !this.finishing && !this.exhausted && !Number.isFinite(this.claimAt)){
       this.stirAt=t+4800
       const p=choose(this.prizes.filter(p=>this.opened(p)<9))

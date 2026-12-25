@@ -1,7 +1,7 @@
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
 import { drawRewards, drawFlight, prizeConfetti } from './rewards.js'
-import { fillSheet, drawPocket, filmPose, sheetRim, drawRoll, emptyBox } from './pockets.js'
+import { fillSheet, drawPocket, filmPose, sheetRim, drawRoll, drawReadyShine, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
 
@@ -1013,18 +1013,45 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   }
   let restingCells = null
   let lowerSheet=null
+  function drawGiant(ctx,grid,t,reduced,flat=false,pose=null){
+    const {x,y,air,at,final,nudge}=grid.giant
+    const growth=final ? clamp((t-at)/600) : 1
+    const bounce=reduced?0:sin(Math.PI*clamp((t-at)/330))*.09
+    const wobble=reduced?0:Math.sin(t/106)*.026*(air>=3)
+    const scale=flat?1.96:final?1.35+growth*1.28:1.72+.059*air
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.scale(scale+bounce+wobble,scale+bounce-wobble)
+    drawPocket(ctx,{x:0,y:0,i:24},grid.material,flat,pose,air)
+    if(!flat && !final){
+      ctx.translate(0,32)
+      if(!reduced && t-nudge<350) ctx.translate(3*sin((t-nudge)/23),0)
+      for(let k=0;k<5;k++){
+        ctx.beginPath()
+        ctx.arc((k-2)*13,0,4.6,0,tau)
+        ctx.fillStyle=k<air?'#fff490':'#45669399'
+        ctx.fill()
+        ctx.lineWidth=1.5
+        ctx.strokeStyle=k===2?'#ffbd36':'#fff9df'
+        ctx.stroke()
+      }
+    }
+    ctx.restore()
+  }
   function drawLowerSheet(){
+    const {grid,flat}=game.underlay
     if(lowerSheet?.layout!==game.underlay){
-      const layer=document.createElement('canvas')
+      const layer=lowerSheet?.layer ?? document.createElement('canvas')
       layer.width=board.width
       layer.height=board.height
       const ctx=layer.getContext('2d')
-      ctx.drawImage(board,0,0)
-      for(const i of game.underlay.flat) drawPocket(ctx,game.cells[i],game.material,true)
+      fillSheet(ctx,grid)
+      for(const i of flat) drawPocket(ctx,grid.cells[i],grid.material,true)
+      if(grid.giant) drawGiant(ctx,grid,0,true)
       lowerSheet={layout:game.underlay,layer}
     }
-    sheetRim(output,game.material,game.cols)
-    output.drawImage(lowerSheet.layer,78.725,475.725,pitch*game.cols,pitch*game.rows,
+    sheetRim(output,grid.material,grid.cols)
+    output.drawImage(lowerSheet.layer,78.725,475.725,pitch*grid.cols,pitch*grid.rows,
       filmArea.x,filmArea.y,filmArea.w,filmArea.h)
   }
   return function render(t, stream, idle = false) {
@@ -1035,7 +1062,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     const cols = game.cols || 5
     if (scene && game.cells !== cells) {
       cells = game.cells
-      lowerSheet=null
+      if(lowerSheet) lowerSheet.layout=null
       fillSheet(board.getContext("2d"), game)
     }
     const frames = cells.map((c) => game.frame(c.i, t))
@@ -1194,23 +1221,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       })
       if (press.id != null) touchPoint(press)
     }
-    if(giant) scope(()=>{
-      const {x,y,air,at,final,nudge}=giant
-      const flat=game.isFlat(24)
-      const pose=filmPose(game,24,t,reduced)
-      const growth=final ? clamp((t-at)/600) : 1
-      const bounce=reduced?0:sin(Math.PI*clamp((t-at)/330))*.09
-      const wobble=reduced?0:Math.sin(t/106)*.026*(air>=3)
-      const scale=flat?1.96:final?1.35+growth*1.28:1.72+.059*air
-      g.translate(x,y)
-      g.scale(scale+bounce+wobble,scale+bounce-wobble)
-      drawPocket(g,{x:0,y:0,i:24},game.material,flat,pose,air)
-      if(!flat && !final){
-        g.translate(0,32)
-        if(!reduced && t-nudge<350) g.translate(3*sin((t-nudge)/23),0)
-        for(let k=0;k<5;k++) circle((k-2)*13,0,4.6,k<air?'#fff490':'#45669399',k===2?'#ffbd36':'#fff9df',1.5)
-      }
-    })
+    if(giant) drawGiant(g,game,t,reduced,game.isFlat(24),filmPose(game,24,t,reduced))
     if(burst>=0 && megaAge(burst)<350) scope(()=>{
       const origin=giant && game.mega.i===24?giant:cells[game.mega.i], u=megaAge(burst)/350
       g.translate(origin.x,origin.y)
@@ -1290,6 +1301,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         sheetRim(output,game.material,game.cols)
         output.drawImage(canvas,78.725,475.725,pitch*cols,pitch*game.rows,
           filmArea.x,filmArea.y,filmArea.w,filmArea.h)
+        const shine=game.readyShine(t)
+        if(shine!==null) drawReadyShine(output,game,shine,reduced)
         output.restore()
         if(!reduced && rolled>0) drawRoll(output,game,edge,rolled,!!incoming)
       }

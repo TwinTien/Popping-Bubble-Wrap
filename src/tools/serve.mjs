@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { introImages, deskImages, introFoley } from '../public/intro.js'
+import { endingImages } from '../public/ending.js'
 import { huskImages } from '../public/language.js'
 import { backgroundMusic, duckSound, toySounds, popSound } from '../public/audio.js'
 const lan = process.argv.includes('--lan')
@@ -33,6 +34,8 @@ const allow = new Set([
   'language.js',
   'opening.js',
   'intro-art.js',
+  'ending.js',
+  ...endingImages.map(name => 'assets/' + name),
   'intro.js',
   ...[...introImages, ...deskImages].map(name => 'assets/' + name),
   ...huskImages.map(name => 'assets/' + name),

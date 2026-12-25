@@ -7,13 +7,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { introImages } from '../public/intro.js'
+import { endingImages } from '../public/ending.js'
 import { huskImages } from '../public/language.js'
 
 const assets = new URL('../public/assets/', import.meta.url)
 const { dream } = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url), 'utf8'))
-const names = ['wrap.png', 'memory-toys.png', ...introImages, ...dream.family, ...huskImages].filter(name => name.endsWith('.png'))
+const names = [...new Set(['wrap.png', 'memory-toys.png', ...introImages, ...dream.family, ...huskImages, ...endingImages])].filter(name => name.endsWith('.png'))
 // 1 is lossless in Chromium. Toys and small husks are shown at full size on transparent edges.
-const quality = name => name === 'memory-toys.png' || /husk\d/.test(name) ? 1 : .98
+const quality = name => {
+  if (name === 'memory-toys.png' || /husk\d/.test(name)) return 1
+  return endingImages.includes(name) && !introImages.includes(name) ? .76 : .98
+}
 const browser = [process.env.BROWSER_PATH,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(path => path && existsSync(path))

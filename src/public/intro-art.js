@@ -24,7 +24,7 @@ export function deskWrapPose(seconds, cfg) {
 }
 
 // The animated stream continues on the gameplay canvas.
-export function createIntroArt(master, board, images, cfg) {
+export function createIntroArt(master, board, images, cfg, {endingOnly=false} = {}) {
   let [skyline, desk, nod, rest, menu, mist, parcelArt, family] = images
   let idle = 0, muted = false
   const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
@@ -149,7 +149,7 @@ export function createIntroArt(master, board, images, cfg) {
       }
     })
   }
-  const closedRef = still(566, 1006, () => {
+  const closedRef = !endingOnly && still(566, 1006, () => {
     pic(parcelArt, 0, 0, 566, 1006)
     label(285, 572, 66, 60, -0.48, false)
   })
@@ -1630,8 +1630,8 @@ export function createIntroArt(master, board, images, cfg) {
       u > 1 - ramp ? 1 - ramp - (1 - u) ** 2 / (2 * ramp) : u - ramp / 2
     return mix(710, 1850, travel / (1 - ramp))
   }
-  const sharpBox = still(566, 1006, () => rotateParcel(0))
-  const softBox = still(566, 1006, () => {
+  const sharpBox = !endingOnly && still(566, 1006, () => rotateParcel(0))
+  const softBox = !endingOnly && still(566, 1006, () => {
     g.filter = 'blur(3px)'
     pic(sharpBox)
   }, 0.25)
@@ -1961,6 +1961,8 @@ export function createIntroArt(master, board, images, cfg) {
     for (let x = 1; x < 720; x += 4) line(x, 0, x, 1280, '#0756730a', 1)
     for (let y = 1; y < 1280; y += 4) line(0, y, 720, y, '#f3ffdf0c', 1)
   }, 1)
+  // A replay owns only its canvas. Never attach duplicate scenery or observers.
+  if (endingOnly) return {drawReturn}
   // Keep the portrait stage and all hit targets unchanged. Paint the side
   // margins once per viewport size, independently of the animation loop.
   const stage = document.getElementById('stage')
@@ -2092,7 +2094,7 @@ export function createIntroArt(master, board, images, cfg) {
     })
     g = output
   }
-  // Ending preview. Use the same world coordinates for the road and both light
+  // Ending. Use the same world coordinates for the road and both light
   // lanes. The camera comes back, but the traffic clock still runs forwards.
   function drawReturn(seconds, cam, { unfold, mist, light, glide }) {
     if (seconds < idle) idleCars = idleLights = null
@@ -2146,6 +2148,7 @@ export function createIntroArt(master, board, images, cfg) {
     }
     return {
       background,
+      get seconds() { return idle },
       remember(ids, art, title, level) {
         // The board is also our destination after the intro. Cache only the
         // transparent carton to avoid sampling previously painted frames.

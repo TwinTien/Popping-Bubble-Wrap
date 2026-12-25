@@ -66,5 +66,25 @@
   "film/husk-zh-Hans.png": {
     "file": "packed/film/husk-zh-Hans.webp",
     "source": "427f67fa042a6ebf682a24140fae4890ec4a72c6f0e6191a4b5f8bf83955d6e3"
+  },
+  "intro/midnight.png": {
+    "file": "packed/intro/midnight.webp",
+    "source": "eb471f11133599aee8fad6bb06316d85cf447327abb6aa457501071e0fc6d1d1"
+  },
+  "ending/room.png": {
+    "file": "packed/ending/room.webp",
+    "source": "10edaaf9d29a2d1498e45662ea9e6502de19bc7c3a1209341fd9ca4543aaa2fa"
+  },
+  "ending/desk.png": {
+    "file": "packed/ending/desk.webp",
+    "source": "7ae743f1361cc8c915248d29050a95ba4a3e757a4d6c98373d7638b8cfc1374c"
+  },
+  "ending/arrival.png": {
+    "file": "packed/ending/arrival.webp",
+    "source": "7aabe9df61d3c63e1f221f4ede276ddabf21de43dda4c7f696dc691a47346ec3"
+  },
+  "ending/open.png": {
+    "file": "packed/ending/open.webp",
+    "source": "a3b3c4557de5be18342e2d1bdb69e4606221e848c7c79bbe0ea902a3af33ae94"
   }
 }

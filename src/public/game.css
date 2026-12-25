@@ -22,7 +22,7 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
-#stage {
+#stage, #ending {
   position: relative;
   aspect-ratio: 941/1672;
   container-type: inline-size;
@@ -246,6 +246,12 @@ body:has(.scenery) #stage { box-shadow: none; }
 }
 /* An open panel dims the whole window. The panel itself still dims the stage. */
 #stage { z-index: 1; grid-area: 1/1; }
+#ending {
+  grid-area: 1/1;
+  z-index: 2;
+  box-shadow: 0 0 0 100vmax #081526;
+}
+#ending canvas { cursor: default; }
 .scenery { z-index: -1; }
 #flaps {
   grid-area: 1/1;
@@ -277,7 +283,7 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 #intro > button:hover { box-shadow: inset 0 0 3cqw #fff6, 0 0 3cqw #ffbe4d55; }
 #intro > button:active { background: #71390529; }
 #sleep { inset: 88.4% 21% 1.6%; }
-#intro #skip {
+#intro #skip, #ending button {
   right: 2%;
   top: 93.4%;
   translate: 0 -50%;
@@ -291,14 +297,14 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
   background: #112337ed;
   box-shadow: 0 .5cqw .8cqw #0006;
 }
-#skip::after {
+#skip::after, #ending button::after {
   content: '';
   position: absolute;
   inset: 50% 0 auto;
   translate: 0 -50%;
   height: max(44px, 100%);
 }
-#intro #skip:hover { background: #25415d; }
+#intro #skip:hover, #ending button:hover { background: #25415d; }
 #skip svg { width: 2.7cqw; stroke: #ffd07b; stroke-linejoin: round; }
 #gear { inset: 1.6% 85% 91.8% 2.6%; }
 #speaker { inset: 1.6% 2.6% 91.8% 85%; }

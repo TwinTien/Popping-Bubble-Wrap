@@ -123,15 +123,6 @@ export function createParcelLabel(g,art){
     }
     g.restore()
     const count=game.prizeSlots.length
-    if(game.extraMode==='relax'){
-      g.save()
-      g.fillStyle='#16867f'
-      g.textAlign='center'
-      g.textBaseline='middle'
-      g.font='900 135px system-ui'
-      g.fillText('∞',-89,-8)
-      g.restore()
-    }
     game.prizeSlots.forEach((p,k)=>{
       const x=-89+(k-(count-1)/2)*100
       const size=count===1?142:92

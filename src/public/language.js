@@ -1,12 +1,12 @@
 let locale = 'vi'
 const translations = {
   'Chạm hoặc kéo đồ chơi để chơi':['Tap or drag a toy to play','点击或拖动玩具'],
-  'Bóp hết tấm để tự bơm lại. Không giới hạn lượt.':['Pop the whole sheet to refill it. Unlimited moves.','捏完整张自动充气，不限次数。'],
+  'Không giới hạn lượt. Mở hết vùng đồ chơi để cuộn lên và chơi lớp bên dưới. Qua màn 7 sẽ trở lại màn 1.':['Unlimited moves. Uncover all the toys to roll up the sheet and play the layer below. Level 7 loops back to level 1.','不限次数。找出所有玩具后，泡泡膜会卷起，露出下一层。第7关结束后回到第1关。'],
+  'Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi nhấn giữ cho nổ lan. Cuối lớp 2, giữ bóng lớn lần nữa để mở quà.':['Pop nearby bubbles to charge the giant to 3 or more, then hold it for a chain reaction. Hold it again at the end of layer 2 to reveal the toys.','捏破周围的气泡，蓄气至少3格后长按大气泡引爆连锁。第2层结束时再次长按大气泡打开礼物。'],
   'Góc tuổi thơ':['Childhood corner','童年角落'],
   'Chào buổi sáng!':['Good morning!','早上好！'],
   'Giấc mơ đã qua. Đồ chơi vẫn ở đây.':['The dream is over. Your toys are still here.','梦醒了，玩具还在。'],
   'Bóp tùy thích':['Free pop','自由捏泡泡'],
-  'Bóp thỏa thích • Không giới hạn':['Pop away • No limit','无限畅玩'],
   'Kiện bí ẩn':['Mystery box','神秘包裹'],
   'Chơi lại từ đầu':['Back to level 1','回到第一关'],
   'Vừa kịp lượt cuối!':['Last move rescue!','最后一步成功！'],
@@ -25,6 +25,7 @@ const translations = {
  "Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.":["Pop around the giant to charge it to 3 or more, then hold it. Chains of 8 earn a move, up to 3 extra. The final pop is free.","捏破周围气泡蓄气至少3格，再按住大泡。连爆8个奖励1步，最多3步。最后一次免费。"],
  "Đang gom hơi…":["Gathering air…","正在聚气…"],
  "Giữ bóng lớn để kết thúc!":["Hold the giant to finish!","按住大泡完成挑战！"],
+ "Giữ bóng lớn để mở quà!":["Hold the giant to reveal the toys!","按住大泡打开礼物！"],
  "Giữ bóng lớn!":["Hold the giant!","按住大泡！"],
  "Bóp quanh bóng lớn":["Pop around it","捏破大泡周围的气泡"],
  "Nổ chuỗi! +1 lượt":["Chain! +1 move","连爆！+1步"],

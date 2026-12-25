@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { introImages, deskImages, introFoley } from '../public/intro.js'
+import { endingImages } from '../public/ending.js'
 import { huskImages } from '../public/language.js'
 import { backgroundMusic, duckSound, toySounds, popSound } from '../public/audio.js'
 const root = new URL('../public/', import.meta.url)
@@ -23,7 +24,7 @@ function assetFile(name) {
   return name
 }
 const legacySheets = packed.config.freePlay ? [] : ['domes.webp', 'wrap.png']
-for (const name of [...legacySheets, ...modeAssets]) {
+for (const name of new Set([...legacySheets, ...modeAssets, ...(packed.config.freePlay ? endingImages : [])])) {
   const file = assetFile(name), ext = file.split('.').pop()
   const mime = ext === 'mp3' ? 'audio/mpeg' : ext === 'wav' ? 'audio/wav' : 'image/' + ext
   packed.assets[name] =
@@ -43,7 +44,7 @@ const bundle = names => names
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
 const first = bundle(['language', 'toy-audio', 'audio', 'opening'])
-const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'main'])
+const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
     .replace('assets/gift.svg', 'data:image/svg+xml,' + read('assets/gift.svg').trim().replace(/>\s+</g,'><').replaceAll('"',"'").replaceAll('#','%23').replaceAll('<','%3C').replaceAll('>','%3E'))
@@ -71,7 +72,7 @@ console.log(fileURLToPath(file))
 if (!preview && packed.config.freePlay) {
   // A self-contained, gameplay-only entry point for slower browsers.
   const quick = new URL('Bup-Bup-Quick.html', output)
-  const assets = Object.fromEntries(['board.webp','memory-toys.png',duckSound,...toySounds,popSound,backgroundMusic].map(name=>[name,packed.assets[name]]))
+  const assets = Object.fromEntries(['board.webp','memory-toys.png',...endingImages,duckSound,...toySounds,popSound,backgroundMusic].map(name=>[name,packed.assets[name]]))
   writeFileSync(quick,offlinePage({...packed.config,gameplayOnly:true,quickStart:true},{},assets))
   console.log(fileURLToPath(quick))
   const page = read('../tools/toy-sounds.html')

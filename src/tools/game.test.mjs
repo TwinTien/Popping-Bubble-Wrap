@@ -1432,11 +1432,13 @@ test('the first six parcels advance once after the last delivery, keeping prizes
     assert.equal(g.moves,0)
     assert.equal(g.progressCount,0)
     assert.equal(g.spreadProgress(start+410),.5)
+    assert.equal(g.readyShine(start+819),null)
     const c=g.cells.find(c=>!g.isFlat(c.i))
     g.down(start+819,c.x,c.y,1)
     assert.equal(g.presses.size,0)
     g.down(start+820,c.x,c.y,2)
     assert.equal(g.presses.size,1)
+    assert.equal(g.readyShine(start+820),0)
   }
 })
 test('no automatic level change on a retry, reduced motion skips the incoming roll',()=>{
@@ -1449,7 +1451,46 @@ test('no automatic level change on a retry, reduced motion skips the incoming ro
   g.update(t)
   assert.equal(g.advanceIfReady(t,true),true)
   assert.equal(g.spreadProgress(t),1)
+  assert.equal(g.readyShine(t),0)
   assert.equal(g.level,1)
+})
+
+test('endless shines once when the uncovered sheet accepts touches, independent of idle frames',()=>{
+  const g=trial(6)
+  g.awake=true
+  g.playMode('relax',1000)
+  for(const i of g.cover) g.pop(i,1400)
+  const start=g.arrival+220, duration=tuning.motion.readyShineMs
+  assert.equal(g.readyShine(g.revealAt),null)
+  assert.equal(g.advanceIfReady(start-1),false)
+  assert.equal(g.readyShine(start-1),null)
+  assert.equal(g.advanceIfReady(start),true)
+  assert.equal(g.readyShine(start),0)
+  const midway=start+duration/2
+  assert.equal(g.readyShine(midway),.5)
+  // Repainting at the frozen game time must not advance the sweep.
+  g.update(midway)
+  assert.equal(g.hasSheetMotion(midway),true)
+  assert.equal(g.readyShine(midway),.5)
+  assert.equal(g.readyShine(start+duration),null)
+  assert.equal(g.hasSheetMotion(start+duration),false)
+  assert.equal(g.readyShine(start+duration*3),null)
+  g.sheet(start+duration*4)
+  assert.equal(g.readyShine(g.startAt),null)
+})
+
+test('the first press can pop a bubble during the ready shine',()=>{
+  const g=trial(6)
+  g.awake=true
+  g.playMode('relax',1000)
+  for(const i of g.cover) g.pop(i,1400)
+  const start=g.arrival+220
+  g.advanceIfReady(start)
+  const i=g.center
+  squeeze(g,i,start)
+  assert.ok(g.isFlat(i))
+  assert.ok(g.readyShine(start+tuning.pressMs)>0)
+  assert.equal(g.totalMoves,0)
 })
 
 test('Easy can reach Mega Pop by charging a real pocket and spending only one move on the wave',()=>{
@@ -1570,7 +1611,7 @@ test('carton impulses favour nearby flaps, settle and respect reduced motion',()
 })
 
 import { giftPose } from '../public/playroom.js'
-import { giftRoute, toyResponse } from '../public/rewards.js'
+import { giftRoute, toyResponse, sheetCaption } from '../public/rewards.js'
 test('only a hit moves its own toy, even with both shadows visible',()=>{
   const g=trial(3)
   const rest={x:0,y:0,turn:0,squash:0}
@@ -1757,26 +1798,143 @@ test('toy takes the spotlight before a shorter flight, preserving the delivery d
   }
 })
 
-test('extra play is locked until morning and free pop keeps chains without claiming a prize',()=>{
+test('only the second layer of the last story parcel can lead into the ending',()=>{
+  for(let i=0;i<parcels.length;i++){
+    const g=trial(i)
+    assert.equal(g.lastStorySheet,false)
+    if(!g.moreLayers) continue
+    g.claim(500)
+    g.advanceIfReady(g.arrival+1100,true)
+    assert.equal(g.lastStorySheet,i===parcels.length-1)
+  }
+})
+
+test('the gold reveal keeps the last parcel, collection and best score when entering endless play',()=>{
+  const g=trial(parcels.length-1)
+  let saved
+  g.storage={setItem:(_,value)=>{saved=JSON.parse(value)}}
+  g.claim(500)
+  g.advanceIfReady(g.arrival+1100,true)
+  g.moves=17
+  g.claim(g.startAt+1000)
+  const found=[...g.found]
+  assert.equal(found.length,3)
+  g.awake=true
+  g.save()
+  g.playMode('relax',g.arrival+1100)
+  assert.equal(g.lastStorySheet,false)
+  assert.equal(g.extraMode,'relax')
+  assert.equal(g.remaining,Infinity)
+  assert.equal(saved.awake,true)
+  assert.equal(saved.level,parcels.length-1)
+  assert.deepEqual(saved.found,found)
+  assert.equal(saved.best[saved.level],17)
+  g.playMode('mystery',g.startAt+800)
+  assert.equal(g.extraMode,'mystery')
+  assert.equal(g.lastStorySheet,false)
+})
+
+test('endless unlocks with the ending and allows chains without charging a move',()=>{
   const g=trial(3)
   g.playMode('relax',1000)
   assert.equal(g.extraMode,'')
   g.awake=true
   g.playMode('relax',1100)
   assert.equal(g.remaining,Infinity)
-  assert.equal(g.prizes.length,0)
+  assert.equal(g.toy,0)
+  assert.equal(g.total,9)
   g.charge[12]=5
   squeeze(g,12,1600)
   for(let t=2000;t<3000;t+=10)g.update(t)
   assert.ok(g.count>=8)
-  for(const c of g.cells)if(!g.isFlat(c.i))g.pop(c.i,3200,{silver:true})
+  assert.equal(g.moves,0)
   assert.equal(g.exhausted,false)
-  assert.equal(g.found.size,0)
-  assert.equal(g.claimAt,-Infinity)
-  g.update(3820)
-  assert.equal(g.count,0)
-  assert.equal(g.waveAt,3820)
   assert.equal(g.extraMode,'relax')
+})
+
+test('endless rolls after just the duck silhouette, even with an already full collection',()=>{
+  const heard=[]
+  const g=trial(6,(event,id)=>{if(event==='prize') heard.push(id)})
+  g.found=new Set(toyNames.keys())
+  g.awake=true
+  g.playMode('relax',1000)
+  for(const i of g.cover.slice(0,8)) g.pop(i,1400)
+  assert.equal(g.openedCover,8)
+  assert.equal(g.underlay,null)
+  assert.match(sheetCaption(g,1500),/8\/9/)
+  squeeze(g,g.cover[8],1600)
+  assert.equal(g.count,9)
+  assert.equal(g.newStickers.length,0)
+  assert.equal(g.underlay.primary.toy,1)
+  assert.equal(g.underlay.grid.cols,6)
+  g.update(g.revealAt-1)
+  assert.deepEqual(heard,[])
+  g.update(g.revealAt)
+  assert.deepEqual(heard,[0])
+  assert.ok(sheetCaption(g,g.revealAt).includes(toyNames[0]))
+  assert.ok(!g.advanceIfReady(g.arrival-1))
+  assert.ok(g.advanceIfReady(g.arrival+220))
+  assert.equal(g.level,1)
+  assert.equal(g.found.size,7)
+})
+
+test('endless plays two full loops with every underlay, giant hold and toy sound intact',()=>{
+  const heard=[]
+  const g=trial(4,(event,id)=>{if(event==='prize') heard.push(id)})
+  let saved
+  g.storage={setItem:(_,value)=>{saved=JSON.parse(value)}}
+  g.awake=true
+  g.best={4:8}
+  g.playMode('relax',1000)
+  const route=[[0,1,[0]],[1,1,[1]],[2,1,[2]],[3,1,[3,0]],[4,1,[4,1]],
+    [5,1,[5]],[5,2,[6]],[6,1,[2]],[6,2,[0,1]]]
+  for(const [level,layer,ids] of [...route,...route]){
+    assert.equal(g.level,level)
+    assert.equal(g.layer,layer)
+    assert.equal(g.lastStorySheet,false)
+    assert.equal(g.remaining,Infinity)
+    assert.deepEqual(g.prizes.map(p=>p.toy),ids)
+    const start=g.startAt+900, cells=g.cells
+    heard.length=0
+    for(const p of g.prizes) for(const i of p.cover){
+      g.charge[i]=0
+      if(!g.isFlat(i))g.pop(i,start,{silver:true})
+    }
+    g.update(start+1)
+    if(level===6 && layer===2){
+      assert.equal(g.finishing,true)
+      assert.equal(sheetCaption(g,start+720),'Giữ bóng lớn để mở quà!')
+      g.down(start+720,g.giant.x,g.giant.y,4)
+      g.update(start+1300)
+    }
+    assert.ok(Number.isFinite(g.arrival))
+    assert.equal(g.totalMoves,0)
+    assert.equal(g.extraTurns,0)
+    assert.equal(g.cells,cells)
+    const next=g.underlay
+    assert.ok(next)
+    assert.equal(next.grid.level,g.nextLevel)
+    assert.doesNotMatch(sheetCaption(g,g.revealAt),/lượt|Kỷ lục/)
+    g.update(g.revealAt)
+    g.update(g.arrival)
+    assert.deepEqual(heard,ids)
+    assert.ok(g.advanceIfReady(g.arrival+220))
+    assert.equal(g.cells,next.grid.cells)
+    assert.equal(g.giant,next.grid.giant)
+    assert.equal(g.center,next.primary.center)
+    assert.equal(g.preFlat,next.flat)
+    assert.equal(g.spreadProgress(g.startAt),1)
+    assert.equal(g.progressCount,0)
+    assert.equal(saved.level,4)
+    assert.deepEqual(saved.best,{4:8})
+  }
+  assert.equal(g.found.size,7)
+  assert.equal(g.level,0)
+  assert.equal(g.toy,0)
+  assert.ok(g.endless)
+  g.playMode('',g.startAt+250,0)
+  assert.equal(g.remaining,12)
+  assert.equal(g.endless,false)
 })
 test('mystery shuffles the next parcel without replacing campaign scores or saved level',()=>{
   const g=trial(6)

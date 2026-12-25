@@ -1,7 +1,7 @@
 import { tr } from './language.js'
 import { drawToy } from './toys.js'
 import { clamp } from './game.js'
-import { filmArea, toyNames } from './cascade.js'
+import { filmArea, toyNames, parcels } from './cascade.js'
 
 const spacing = 156.55
 
@@ -304,7 +304,16 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
 }
 
 export function sheetCaption(game,t){
-  if(game.extraMode==='relax') return tr('Bóp thỏa thích • Không giới hạn')
+  if(game.endless){
+    const level=tr('Màn ')+(game.level+1)+'/'+parcels.length+' • '
+    if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để mở quà!')
+    if(t>=game.revealAt) return level+tr(toyNames[game.second && t>=game.revealAt+650?game.second.toy:game.toy])
+    if(game.giant && !game.isFlat(24) && (game.giant.air>=3 || t-game.giant.nudge<1400 || t-game.startAt<2200))
+      return level+tr(game.giant.air>=3?'Giữ bóng lớn!':'Bóp quanh bóng lớn')
+    const layer=game.level>=5?tr('Lớp ')+game.layer+'/2 • ':''
+    const progress=game.prizeSlots.map(p=>game.opened(p)+'/9').join(' • ')
+    return level+layer+(game.progressCount || game.second ? progress : tr('Tìm đồ chơi'))
+  }
   if(game.clutch && t>=game.revealAt && t<game.arrival) return tr('Vừa kịp lượt cuối!')
   if(game.extraMode==='mystery' && Number.isFinite(game.claimAt)) return tr('Kiện bí ẩn')+' • '+game.totalMoves+tr(' lượt')
   if(game.level===6 && !game.moreLayers && t>=game.arrival) return tr('Chào buổi sáng!')

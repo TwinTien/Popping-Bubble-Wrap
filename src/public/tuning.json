@@ -1,6 +1,37 @@
 {
   "freePlay": true,
   "gameplayOnly": false,
+  "ending": {
+    "duration": 17.2,
+    "pop": 8.18,
+    "turn": 8.39,
+    "daughter": 9.52,
+    "secondPop": 10.31,
+    "laugh": 10.43,
+    "carry": 11.16,
+    "give": 12.16,
+    "wonder": 13.38,
+    "reach": 14.46,
+    "lift": 14.89,
+    "open": 15.16,
+    "lid": {
+      "graspDegrees": 9, "liftDegrees": 80, "releaseDegrees": 86, "openDegrees": 143,
+      "fallSeconds": 0.32, "halfWidth": 0.955
+    },
+    "gold": [15.13, 16.52],
+    "reveal": [16.53, 17.2],
+    "fold": [0.85, 2.84],
+    "dissolve": [2.36, 3.91],
+    "trails": [2.96, 4.28],
+    "headlights": [3.28, 4.9],
+    "pullback": [4.15, 7.56],
+    "shine": [6.1, 7.75],
+    "road": [358, 365, 2.06],
+    "window": [87, 34, 772, 407],
+    "city": [140, 190, 715],
+    "shelves": [[696, 4], [919, 3]],
+    "sizes": [165, 174, 176, 178, 178, 178, 187]
+  },
   "language": { "tapMs": 132, "holdMs": 520, "waveMs": 590,
     "idle": { "loadMs": 1200, "waveEveryMs": 1350, "waveStepMs": 110, "everyMs": 2300, "quietMs": 1500, "refillMs": 3600, "lights": 16, "lightSpeed": 9, "glow": 0.8 },
     "film": {
@@ -95,6 +126,7 @@
     "gainStep": 0.018
   },
   "motion": {
+    "readyShineMs": 780,
     "waveStepMs": 40,
     "refillRowMs": 80,
     "inflateMs": 320,

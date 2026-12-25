@@ -51,11 +51,25 @@ Successful pops within `combo.windowMs` (700 ms) of each other build a chain. Pi
 
 `motion` tunes the short box kick, elastic recoil, neighboring displacement and diagonal inflation wave. In memory mode the 806 ms wave runs during the preview on start, retry and review. Touching a silver pocket takes priority over the wave. Reduced motion skips the wave, box movement, elastic recoil and neighbor motion.
 
+## Story ending and review
+
+After completing both layers of parcel 7, press **Tiếp** on the last postcard. Quick starts the film automatically after delivery. The memory stream turns into traffic, the camera pulls back to the collected toys and the father hears a pop. The gold light reveals a playable **Bóp tùy thích** sheet. Skipping the film or failing to decode a picture takes the same route. The top menu still offers the story parcels and **Kiện bí ẩn**.
+
+**Bóp tùy thích** repeats levels 1–7 without counting moves or changing campaign scores. Uncovering all toy regions rolls the sheet off the next playable layout. Levels 6 and 7 keep both layers, including the final giant hold. Every toy plays its sound and flies to the gift even if already collected. After level 7 the duck returns without a postcard or another ending.
+
+From src run `npm run ending` and open `../baodevtoolbox/output/Ending.html` to review the shared film with a timeline. Tap the picture or press Space to pause and drag the timeline to inspect a frame. Scrubbing is silent. Click Pop! to unlock sound and play from the desk. Use `?t=4.2&set=three` for a paused preview in seconds. The selector also offers the full set and a read-only saved set when the browser shares collection storage. Separate file URLs may have isolated storage.
+
+Level 1 runs in a sandboxed frame with `gameplayOnly` enabled and isolated storage. Scrubbing back or replaying after interacting reloads the board. This temporary test skips the language sheet and does not implement endless play.
+
+The `ending` section of `public/tuning.json` sets timing in seconds, camera framing and shelf positions in illustration pixels. Both builds use `public/ending.js` to place current `toyArt` sprites on the shelves by collection ID. Rebuild both pages after changing the settings or sprites.
+
 ## Family film preview
 
 From src, run `npm run build -- --sunlit` for `../baodevtoolbox/output/Sunlit.html` or `npm run lan -- --sunlit` to serve it. The standard build keeps its original memory stream. In the preview a single black film frame arrives, projects nine family poses automatically and fades as the parcel approaches. Append `?debug=fps` to either URL to show painted frames per second and the longest frame interval in each sample.
 
 ## Asset provenance and use
+
+- The four pictures in `public/assets/ending/` are OpenAI ImageGen artwork under OpenAI terms, based on the project's Ending-Storyboard-v3, family-wrap, midnight and subsequent ending illustrations. The film uses the game's existing skyline, memory stream, toy art and two samples from its bubble-pops recording.
 
 - The four sheets in `public/assets/intro/` are OpenAI ImageGen artwork under OpenAI terms. The original family scene was restyled using the project desk illustration for `family-wrap.png`. It provided the reference for `family-box.png` and `family-curiosity.png`. The latter provided the reference for `family-secret.png`.
 

@@ -536,6 +536,58 @@ export function drawRoll(ctx,game,edge,progress,fresh=false){
   ctx.restore()
 }
 
+// Match the language picker gloss, with one shared reflection across the sheet.
+export function drawReadyShine(ctx,game,u,reduced){
+  const {x,y,w,h}=filmArea
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(w,h)
+  const slope=.4
+  const front=-.07+1.54*u
+  if(reduced){
+    ctx.fillStyle='rgba(255,255,230,'+.32*Math.sin(Math.PI*u)+')'
+  }else{
+    // A constant x + slope*y describes a diagonal band in normalized film space.
+    const dx=.18/(1+slope*slope)
+    const band=ctx.createLinearGradient(front-dx,-dx*slope,front+dx,dx*slope)
+    for(const [at,color] of [[0,'#beffff00'],[.19,'#deffff66'],[.25,'#ffffff12'],
+      [.42,'#fffbd970'],[.51,'#fffffff2'],[.59,'#fffef5b0'],[.73,'#edffff42'],[1,'#ceffff00']])
+      band.addColorStop(at,color)
+    ctx.fillStyle=band
+    ctx.globalAlpha=.24
+    ctx.fillRect(0,0,1,1)
+    ctx.globalAlpha=.92
+  }
+  const giant=game.giant
+  for(const {i,col,row} of game.cells){
+    if(game.isFlat(i) || game.presses.has(i)) continue
+    const large=giant?.tiles.includes(i)
+    if(large && i!==giant.i) continue
+    const half=large?1:.5
+    const cx=(col+half)/game.cols, cy=(row+half)/game.rows
+    const rx=(large ? .75 : .427)/game.cols, ry=(large ? .72 : .404)/game.rows
+    const distance=cx+slope*cy-front
+    if(!reduced && Math.abs(distance)>.18+rx+slope*ry) continue
+    dot(ctx,cx,cy,rx,ry,ctx.fillStyle)
+    if(reduced || (col+row*3)%5!==0) continue
+    const flash=1-Math.abs(distance-.05)/.1
+    if(flash<=0) continue
+    ctx.save()
+    ctx.translate(cx-rx*.45,cy-ry*.48)
+    ctx.scale(.022*flash,.029*flash)
+    ctx.beginPath()
+    ctx.moveTo(0,-1)
+    ctx.quadraticCurveTo(.09,-.1,1,0)
+    ctx.quadraticCurveTo(.09,.1,0,1)
+    ctx.quadraticCurveTo(-.09,.1,-1,0)
+    ctx.quadraticCurveTo(-.09,-.1,0,-1)
+    ctx.fillStyle='#ffffef'
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
 export function sheetRim(ctx,material,cols=5){
   const {x,y,w,h}=filmArea
   ctx.save()
