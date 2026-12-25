@@ -48,13 +48,27 @@ export async function toyArt(atlas){
   duck.width=duck.height=338
   duck.getContext('2d').drawImage(atlas,22,56,299,338,19,0,299,338)
   const toys=await Promise.all(bodies.map(async make=>{
-    const poses=await Promise.all(Array.from({length:9},(_,k)=>decodeSticker(make(k/8))))
+    const still=await decodeSticker(make(0))
     const sprite=document.createElement('canvas')
     sprite.width=sprite.height=440
-    sprite.getContext('2d').drawImage(poses[0],0,0)
-    sprite.poses=poses
+    sprite.getContext('2d').drawImage(still,0,0)
     return sprite
   }))
+  // The first board only needs stills. Decode one toy's moving poses per
+  // idle slot, retaining the still if any optional frame fails to decode.
+  const schedule=fn=>globalThis.requestIdleCallback
+    ? globalThis.requestIdleCallback(fn,{timeout:400}) : setTimeout(fn,40)
+  function prepare(index){
+    if(index>=toys.length) return
+    schedule(async()=>{
+      const sprite=toys[index]
+      const frames=await Promise.all(Array.from({length:8},(_,i)=>
+        decodeSticker(bodies[index]((i+1)/8)).catch(()=>sprite)))
+      sprite.poses=[sprite,...frames]
+      prepare(index+1)
+    })
+  }
+  prepare(0)
   return [duck,...toys]
 }
 

@@ -1,5 +1,6 @@
 let locale = 'vi'
 const translations = {
+  'Bơm lại hoặc hết lượt sẽ quay về lớp 1. Đồ chơi đã nhận vẫn được giữ.':['Refilling or running out of moves restarts layer 1. You keep your toys.','重新充气或用完步数会回到第一层。已收集的玩具会保留。'],
   'Bấm Bơm lại bất cứ lúc nào để làm căng cả tấm.':['Tap Refill anytime to inflate the whole sheet.','随时点重新充气，让整张气泡膜鼓起来。'],
   'Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.':['Tap Refill to retry. Find all the toys to reveal the next sheet.','点重新充气再试一次。找齐玩具后，下一张气泡膜会自动展开。'],
   'Chạm hoặc kéo đồ chơi để chơi':['Tap or drag a toy to play','点击或拖动玩具'],
@@ -23,7 +24,7 @@ const translations = {
  "Siêu khó":["Expert","超难"],
  "Siêu khó · 24 lượt":["Expert · 24 moves","超难 · 24 步"],
  "7 · Kiện hàng khổng lồ":["7 · Giant parcel","7 · 巨型包裹"],
- "3 món trong 2 lớp, dùng chung 24 lượt":["3 toys, 2 layers, 24 shared moves","两层共3件玩具，合计24步"],
+ "3 món trong 2 lớp":["3 toys across 2 layers","两层共3件玩具"],
  "Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.":["Pop around the giant to charge it to 3 or more, then hold it. Chains of 8 earn a move, up to 3 extra. The final pop is free.","捏破周围气泡蓄气至少3格，再按住大泡。连爆8个奖励1步，最多3步。最后一次免费。"],
  "Đang gom hơi…":["Gathering air…","正在聚气…"],
  "Giữ bóng lớn để kết thúc!":["Hold the giant to finish!","按住大泡完成挑战！"],
@@ -225,7 +226,8 @@ export function practiceCluster(grid,width,height){
   let best=[],score=-Infinity
   for(const c of cells){
     const near=cells.filter(q=>c!==q && Math.hypot(q.x-c.x,q.y-c.y)<grid.size*1.04)
-    const rank=near.length*3-Math.hypot(c.x/grid.size+2.3,c.y/grid.size)*.7
+    // Keep the same upright hub when browser chrome changes the visible height.
+    const rank=near.length*3-Math.hypot(c.x/grid.size+2,c.y/grid.size+(width<=height ? .53 : 0))*.7
     if(near.length>=3 && rank>score){
       best=[c,...near.sort((a,b)=>a.y-b.y||a.x-b.x)]
       score=rank
@@ -234,10 +236,17 @@ export function practiceCluster(grid,width,height){
   return best
 }
 
-export function airLesson(cells,burst,refill,win,reduced){
+export function airLesson(cells,burst,refill,win,reduced,previous=[]){
   if(cells.length<4) return
   const [hub,...ring]=cells
   const used=new Set()
+  // A landscape cluster can have fewer neighbours. Preserve the charge even
+  // when a previously pressed neighbour no longer fits in the visible area.
+  for(const i of previous){
+    const cell=ring[i] || ring.find(c=>!used.has(c))
+    if(cell) used.add(cell)
+  }
+  for(const cell of used) cell.classList.add('flat')
   let closed=false
   const hand=document.createElement('b')
   hand.className='airHand'
@@ -262,7 +271,8 @@ export function airLesson(cells,burst,refill,win,reduced){
     dots.remove()
     hand.remove()
   }
-  return {stop, touch:()=>hand.remove(), holds:c=>used.has(c)&&!closed,
+  return {stop, progress:()=>[...used].map(c=>ring.indexOf(c)).sort((a,b)=>a-b),
+    touch:()=>hand.remove(), holds:c=>used.has(c)&&!closed,
     hit(c){
       if(closed || !cells.includes(c)) return
       if(c!==hub){
@@ -622,10 +632,10 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     node.style.removeProperty('transform')
     spots.set(node,{x,y,r,seed})
   }
-  let lesson,learned=false
-  function guide(){
+  let lesson,learned=false,bounds
+  function guide(previous){
     if(chosen || learned || !ready) return
-    const cluster=practiceCluster(grid,innerWidth,innerHeight)
+    const cluster=practiceCluster(grid,bounds.width,bounds.height)
     const cells=cluster.map(q=>[...spots.keys()].find(n=>spots.get(n).x===q.x && spots.get(n).y===q.y))
     if(!cells.length || cells.some(c=>!c)) return
     cells.forEach(inflate)
@@ -639,15 +649,39 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       prize.append(root.practiceDuck)
       hub.append(prize)
       later(()=>prize.remove(),1700)
-    },reduced)
+    },reduced,previous)
   }
   function fill() {
+    const rect=root.getBoundingClientRect()
+    if(!rect.width || !rect.height) return
+    if(chosen){
+      // The cloth uses the coordinates at release. Scale its two layers together
+      // if the address bar moves or the phone rotates mid-fall.
+      const scale=Math.max(rect.width/bounds.width,rect.height/bounds.height)
+      for(const layer of [wrap,effects,root.querySelector('.plate')]){
+        if(!layer) continue
+        layer.style.width=bounds.width+'px'
+        layer.style.height=bounds.height+'px'
+        layer.style.transform='translate('+(rect.width-bounds.width)/2+'px,'+(rect.height-bounds.height)/2+'px) scale('+scale+')'
+      }
+      return
+    }
+    if(bounds && bounds.width===rect.width && bounds.height===rect.height){
+      bounds=rect
+      return
+    }
+    cancel()
+    if(active) return
+    bounds=rect
+    const previous=lesson?.progress()
     lesson?.stop()
     lesson=null
+    strokes.clear()
+    for(const [cell,squeeze] of squeezes) if(squeeze.voiced) voice('release',cell,0)
     squeezes.clear()
     bodies.clear()
     spots = new Map()
-    grid = languageGrid(innerWidth, innerHeight)
+    grid = languageGrid(bounds.width, bounds.height)
     wrap.style.setProperty('--cell',grid.size+'px')
     if (ready) grid.choices.forEach(({x,y},i)=>place(keys[i],x,y,grid.large,.15+.3*i))
     covered = []
@@ -665,7 +699,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       place(cell,x,y,grid.radius,mix)
     }
     wrap.replaceChildren(...[...spots.keys()].map(cell => holders.get(cell)))
-    if(ready) guide()
+    if(ready) guide(previous)
   }
   // The sheet keeps itself company while nobody touches it. Only transforms move, as during a squeeze.
   const later = (fn, ms) => setTimeout(()=>{ if (!dropped) fn() },ms)
@@ -745,12 +779,11 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
         cell.animate([{transform:'scale(.25)'},{transform:'scale(1.25)',offset:.45},{transform:'scale(.94)',offset:.72},
           {transform:'scale(1)'}],{duration:440,easing:'ease-out'}).id = 'idle'
       },120)
-    },i*65))
-    later(reveal,760)
+    },reduced ? 0 : i*32))
+    later(reveal,reduced ? 0 : 400)
   }
   // The clear pockets shrink away and one large dome swells up in their place. Only a finger pops anything.
   function reveal() {
-    document.getElementById('quickStart')?.remove()
     ready = true
     later(()=>{if(!lesson) guide()},550)
     readyAt = performance.now()
@@ -825,7 +858,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   function pick(x,y) {
     let best, nearest = Infinity
     for(const [cell,spot] of spots) {
-      const gap = Math.hypot(x-innerWidth/2-spot.x,y-innerHeight/2-spot.y)-spot.r
+      const gap = Math.hypot(x-bounds.left-bounds.width/2-spot.x,y-bounds.top-bounds.height/2-spot.y)-spot.r
       if (gap < nearest) { nearest = gap; best = cell }
     }
     return best
@@ -852,7 +885,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     // A longer squeeze stores more air, so it bursts harder.
     const force = Math.min(1, (performance.now()-squeeze.start)/clear.holdMs)
     if (squeeze.voiced) voice('snap',cell)
-    voice('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/innerWidth)))
+    voice('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/bounds.width)))
     buzz(cfg.haptics.popMs)
     burst(cell, squeeze.seed, force, !squeeze.voiced)
     lesson?.hit(cell)
@@ -862,7 +895,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       const flat=plain.filter(n=>n.classList.contains('flat'))
       if(flat.length>=plain.length*.78 && !root.classList.contains('refilling')){
         root.classList.add('refilling')
-        flat.forEach(n=>later(()=>inflate(n),reduced?0:700*(.5-spots.get(n).y/innerHeight)))
+        flat.forEach(n=>later(()=>inflate(n),reduced?0:700*(.5-spots.get(n).y/bounds.height)))
         later(()=>root.classList.remove('refilling'),900)
       }
     }
@@ -884,8 +917,8 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     const c = spots.get(cell), large = cell.tagName==='BUTTON'
     const width = large ? c.r*2 : grid.size
     const blast = document.createElement('b')
-    blast.style.cssText += 'left:'+(innerWidth/2+c.x)+'px;top:'+
-      (innerHeight/2+c.y)+'px;width:'+width+'px;font-size:'+width+'px;--turn:'+
+    blast.style.cssText += 'left:'+(bounds.width/2+c.x)+'px;top:'+
+      (bounds.height/2+c.y)+'px;width:'+width+'px;font-size:'+width+'px;--turn:'+
       Math.round(seed*360)+'deg;--reach:'+(2.1+.6*force).toFixed(2)
     if (large) for(const k of [0,1]) blast.style.setProperty('--air'+k,'var(--air'+k+'-'+cell.lang+')')
     // Swipes stack many bursts, so each one gets a layer less.
@@ -965,7 +998,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   function placeDent(cell, x, y) {
     const c = spots.get(cell)
     const spot = off => Math.round(50+100*Math.max(-.2,Math.min(.2,off/(c.r*2))))
-    const px = spot(x-innerWidth/2-c.x), py = spot(y-innerHeight/2-c.y)
+    const px = spot(x-bounds.left-bounds.width/2-c.x), py = spot(y-bounds.top-bounds.height/2-c.y)
     cell.style.setProperty('--px',px+'%')
     cell.style.setProperty('--py',py+'%')
     const [ux,uy] = bulgeDirection(px,py)
@@ -1038,7 +1071,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   // The film loses its upper edge, sags, folds over itself and drops off the screen.
   function fallAway(button) {
     if (reduced) return root.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}).finished
-    const from = spots.get(button).x > 0 ? -1 : 1, W = innerWidth, H = innerHeight
+    const from = spots.get(button).x > 0 ? -1 : 1, W = bounds.width, H = bounds.height
     const film = new FallingSheet(W,H,from,cfg.dream.sheet), {nx,ny} = film
     const at = spots.get(button)
     film.kick(at.x,at.y,3.2)
@@ -1060,6 +1093,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     const ctx = plate.getContext('2d'), tone = shade.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
     root.prepend(plate)
+    fill()
     const rim = []
     for(let i=0;i<=nx;i++) rim.push(film.at(i,0))
     for(let j=1;j<=ny;j++) rim.push(film.at(nx,j))
@@ -1128,6 +1162,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       const began = last
       function tick(now) {
         // A slow frame drops time instead of exploding the cloth.
+        if (!root.isConnected) return done()
         owed = Math.min(.05,owed+(now-last)/1000)
         last = now
         while (owed >= 1/120) {
@@ -1144,7 +1179,8 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   fill()
   arrive()
   later(waveWord,450)
-  on(window,'resize',()=>{ cancel(); if(!active) fill() })
+  const layoutObserver=new ResizeObserver(fill)
+  layoutObserver.observe(root)
   on(window,'blur',cancel)
   on(document,'visibilitychange',cancel)
   on(root,'contextmenu',e=>e.preventDefault())
@@ -1200,20 +1236,24 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       // The sheet stays up while the game prepares the scene behind it.
       root.classList.add('spent')
       const burstAt = performance.now()
+      function removeSheet(){
+        if (!root.isConnected) return
+        layoutObserver.disconnect()
+        root.remove()
+        for(const event of wakeEvents) window.removeEventListener(event,wake,true)
+        textures.forEach(url => URL.revokeObjectURL(url))
+      }
       resolve({
         language:button.lang,learned,
         age:() => performance.now()-burstAt,
         seconds:() => (performance.now()-started)/1000,
-        drop() {
+        drop(immediate=false) {
+          if (immediate) removeSheet()
           if (dropped) return
           dropped = true
           cancelAnimationFrame(animation)
           stage.inert = false
-          fallAway(button).then(()=>{
-            root.remove()
-            for(const event of wakeEvents) window.removeEventListener(event,wake,true)
-            textures.forEach(url => URL.revokeObjectURL(url))
-          })
+          if (!immediate) fallAway(button).then(removeSheet,removeSheet)
         },
       })
     }

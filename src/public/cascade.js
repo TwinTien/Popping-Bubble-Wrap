@@ -1,13 +1,14 @@
 import { Game } from './game.js'
 
 export const toyNames = ['Vịt cao su','Trống bỏi','Ếch lên cót','Lật đật','Thú ảo','Còi chim đất','Máy xếp hình']
-export const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
+export const materials = ['Bạc','Ngọc','Mật ong','Pha lê','Ánh trăng','Biển xanh']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
 export const parcelScale = 1.37
 export const filmArea = {
   x:765-425*parcelScale, y:1360-474*parcelScale,
   w:850*parcelScale, h:948*parcelScale
 }
+const neighborLists = new WeakMap()
 export const parcels=[
   [0],[1],[2],[3,0],[4,1],[5,6],[2,0,1]
 ]
@@ -154,7 +155,8 @@ export class Cascade extends Game {
       i, col:i%cols, row:Math.floor(i/cols),
       x:157+(i%cols)*156.55, y:554+Math.floor(i/cols)*156.55
     }))
-    const grid={level,difficulty,cols,rows,cells,material:[0,1,3][difficulty],giant:null}
+    const material=this.endless ? 5 : this.extraMode==='mystery' ? 4 : [0,1,3][difficulty]
+    const grid={level,difficulty,cols,rows,cells,material,giant:null}
     const hard=difficulty===2
     const left=Math.random()<.5
     const place=(toy,side)=>{
@@ -251,8 +253,11 @@ export class Cascade extends Game {
     return (this.rows-1-row)*this.cfg.motion.refillRowMs
   }
   neighbors(i,cells=this.cells) {
+    // Asked for many times per frame. The layout of a sheet is fixed, so callers share one list.
+    let lists = neighborLists.get(cells)
+    if(!lists) neighborLists.set(cells,lists=[])
     const a = cells[i]
-    return cells.filter(b=>b.i!==i && Math.max(Math.abs(b.col-a.col),Math.abs(b.row-a.row))===1).map(b=>b.i)
+    return lists[i] ??= cells.filter(b=>b.i!==i && Math.max(Math.abs(b.col-a.col),Math.abs(b.row-a.row))===1).map(b=>b.i)
   }
   point(x,y) {
     const u = (1530*x-filmArea.x)*this.cols/filmArea.w

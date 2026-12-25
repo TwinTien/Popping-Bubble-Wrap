@@ -2122,7 +2122,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     g = ctx
     paintMemory()
     streamLight(overhead)
-    alpha(glow * .76, () => {
+    if (glow > 0) alpha(glow * .76, () => {
       g.globalCompositeOperation = 'lighter'
       pic(lightLayer, 0, 0, 720, 1280)
     })
@@ -2169,7 +2169,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     board.after(reach)
     const bg = backdrop.getContext('2d',{alpha:false})
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let lastGlow, print, playedAt = -Infinity
+    let lastGlow, print, lastPaint = -Infinity
     function stage(fn) {
       if (margins && !cfg.desk) return moving(fn)
       save(() => {
@@ -2179,17 +2179,13 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
       })
     }
     function background(ms, glow = 0) {
-      drawStream(bg, start + ms / 1000, glow, !reduced.matches || lastGlow !== glow)
+      const redraw = lastGlow !== glow || (!reduced.matches && (ms < lastPaint || ms - lastPaint >= 65))
+      if (redraw) lastPaint = ms
+      drawStream(bg, start + ms / 1000, glow, redraw)
       lastGlow = glow
     }
     return {
-      // The stream drifts slowly behind the sheet. Half the display rate looks the same there
-      // and leaves the time to the bubbles. The interlude keeps painting every frame.
-      background(ms) {
-        if (ms >= playedAt && ms - playedAt < 30) return
-        playedAt = ms
-        background(ms)
-      },
+      background,
       get seconds() { return idle },
       remember(ids, art, title, level) {
         // The board is also our destination after the intro. Cache only the

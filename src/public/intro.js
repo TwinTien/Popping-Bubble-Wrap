@@ -58,7 +58,9 @@ export function bindTape(cut, view, sound, blocked, onSlice, listen = (target, t
     const box = view.getBoundingClientRect()
     const width = box.width * 386 / 566
     const tip = box.left + box.width * 90 / 566 + progress * width
-    const grab = Math.min(width * 0.2, Math.max(0, e.clientX - tip))
+    // A swipe can start midway along the tape. Keep the remaining distance
+    // reachable without making a tiny touch near the right edge finish it.
+    const grab = Math.min(width * .8, Math.max(0, e.clientX - tip))
     const travel = Math.max(width * 0.08, width * (1 - progress) - grab)
     drag = { id: e.pointerId, x: e.clientX, start: progress, travel }
   })
@@ -250,9 +252,9 @@ export async function playIntro(sound, cfg, prepared, fps, sheet) {
     last = performance.now()
     playEffects(openAt, cfg.durationMs / 1000)
   }, listen)
-  async function dropSheet() {
-    const {settleMs, streamMs} = cfg.sheet
-    await new Promise(done => setTimeout(done, Math.max(0, settleMs - (sheet?.age() ?? settleMs))))
+  let dropTimer
+  function dropSheet() {
+    const {streamMs} = cfg.sheet
     look = streamMs / 1000
     dream()
     if (sheet) sound.play('sheetFall')
@@ -334,10 +336,11 @@ export async function playIntro(sound, cfg, prepared, fps, sheet) {
         animationId = requestAnimationFrame(tick)
       }
       animationId = requestAnimationFrame(tick)
-      if (!cfg.desk) dropSheet()
+      if (!cfg.desk) dropTimer=setTimeout(dropSheet,Math.max(0,cfg.sheet.settleMs-(sheet?.age()??cfg.sheet.settleMs)))
     })
     return art.continueStream(idle)
   } finally {
+    clearTimeout(dropTimer)
     if (fps) fps.toggle = null
     cancelAnimationFrame(animationId)
     for (const remove of unbind) remove()

@@ -28,7 +28,7 @@ Màn 3 có một cặp ô xẹp kề nhau bên cạnh quà. Màn 4 có cầu n�
 - Sau khoảng lặng, vùng có đồ chơi có thể cựa nhẹ và phát tiếng. Bóng đen chỉ hiện sau khi nổ trúng vùng quà. Mỗi món chiếm 9 ô. Lớp một tìm ếch, lớp hai tìm cả vịt và trống. Bộ sưu tập vẫn gồm 7 món.
 - Khi mở đủ cả hai vùng ở lớp hai, đợi chuỗi nổ dứt rồi gom hơi vào bóng lớn. Giữ 520 ms để kết thúc miễn phí kể cả khi còn 0 lượt. Pháo giấy bung ra, tấm xốp cuộn xuống, hai món bay về hộp và ảnh kỷ niệm hiện cả ba món.
 
-Nút giữa phía trên cho chọn trực tiếp từng màn. Đổi màn giữ đồ chơi và kỷ lục. Sau màn 7, bấm tiếp ở ảnh kỷ niệm rồi mở kiện để trở về màn 1 và giữ bộ sưu tập cùng kỷ lục. Tải lại trang xóa tiến độ. Khi mở bản lưu 8 màn, giữ bộ sưu tập và kỷ lục màn 1, bắt đầu từ màn 1.
+Nút giữa phía trên cho chọn trực tiếp từng màn. Đổi màn giữ đồ chơi và kỷ lục. Sau màn 7, bấm Tiếp ở ảnh kỷ niệm để xem cảnh thức giấc. Xem xong hoặc bấm Bỏ qua sẽ vào Bóp tùy thích ở màn 1 và giữ bộ sưu tập cùng kỷ lục. Tải lại trang xóa tiến độ. Khi mở bản lưu 8 màn, giữ bộ sưu tập và kỷ lục màn 1, bắt đầu từ màn 1.
 
 ### Bóng xẹp sẵn và đường truyền hơi
 
@@ -123,7 +123,7 @@ Mỗi bóng tự tay bóp vỡ tính một lượt. Sóng nổ, thả sớm và 
 
 ## Những lựa chọn để chơi thử
 
-- Hiệu ứng gồm bảy mảnh sáng, vòng sáng theo chuỗi 700 ms, nảy lân cận, ánh sáng ấm khi kết thúc. Quả cuối do người chơi giữ cần 420 ms. Giảm chuyển động theo thiết lập thiết bị.
+- Hiệu ứng gồm bảy mảnh sáng, vòng sáng theo chuỗi 700 ms, nảy lân cận, ánh sáng ấm khi kết thúc. Giữ bóng thường 350 ms, bóng thường cuối cùng còn căng trên tấm 550 ms. Bóng lớn cần 420 ms và lần giữ miễn phí để kết thúc màn 7 cần 520 ms. Giảm chuyển động theo thiết lập thiết bị.
 - Máy xếp hình là ô bí mật trên kệ, hiện khi có sáu món hoặc đã tìm được chính nó.
 - Không có đồng hồ đếm ngược. Cần chơi thử để cân bằng giới hạn lượt.
 
@@ -191,7 +191,7 @@ Thùng và tấm xốp được phóng đều 37% quanh tâm so với kích thư
 ## Góc tuổi thơ và các chế độ sau màn 7
 
 - Thắng lớp cuối màn 7 mở cảnh thức giấc. Bản đầy đủ giữ bưu thiếp ký ức cuối, bấm tiếp để mở mắt. Bản nhẹ vào thẳng cảnh này. Các món đã tìm được lần lượt nhảy lên bệ cửa sổ. Chơi lại từ màn đầu vẫn giữ bộ sưu tập. Việc tải lại trang vẫn đặt lại tiến trình theo quy tắc cũ.
-- Bóp tùy thích dùng 5 × 6 ô, giữ dồn hơi, nổ lan và Mega Pop. Không có đồ chơi ẩn hoặc giới hạn lượt. Tự bơm lại sau 620 ms khi nổ hết. Có thể bấm bơm lại bất cứ lúc nào trong khi chơi.
+- Bóp tùy thích không giới hạn lượt. Vẫn có đồ chơi ẩn, dồn hơi, nổ lan và Mega Pop. Tìm đủ quà thì tấm cũ cuộn lên để lộ lớp kế tiếp. Sau khi đồ chơi bay về hộp 220 ms, người chơi có thể bóp tấm bên dưới. Chơi hết màn 7 sẽ quay về màn 1. Nút Bơm lại tạm khóa trong lúc chuyển tấm hoặc gom hơi cho cú bóp cuối.
 - Kiện bí ẩn chọn ngẫu nhiên một cấu hình màn 2–5, đổi bố cục và món chính sau mỗi lần mở. Giữ số lượt và quy tắc chặn hơi của cấu hình đó. Không ghi đè kỷ lục các màn chính. Chọn lại hai chế độ từ menu chọn kiện sau khi mở khóa.
 - Hộp quà hé sau 6 giây nghỉ nếu đã có đồ chơi, thu lại khi bóp nổ, hé đón món tiếp theo. Ba lượt cuối nhãn nhún, lượt cuối giảm nhạc nền. Thắng sát lượt có thêm pháo giấy hai bên và rung nắp. Giảm chuyển động tắt các hiệu ứng trang trí này.
 - Màn trung bình đồ chơi xoay nhún thêm. Hai món ở màn khó bật lệch nhịp, chạm nhau trước khi bay đi. Ở màn cuối, các món đã thu thập cùng xuất hiện trong cảnh buổi sáng.

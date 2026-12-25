@@ -200,6 +200,34 @@ test('seven toy effects have audible attacks, bounded peaks and clean ends', () 
   }
 })
 
+test('recorded toys skip synthesis and missing clips share one fallback bank', async t => {
+  const sound = new Sound(tuning)
+  let allocated=0
+  const clip={numberOfChannels:1, length:8, sampleRate:24000, getChannelData:()=>new Float32Array(8).fill(.1)}
+  sound.ctx={
+    createBuffer(c,n,rate){
+      allocated++
+      const data=new Float32Array(n)
+      return {duration:n/rate,getChannelData:()=>data}
+    },
+    async decodeAudioData(){return clip}
+  }
+  const missing=new Set()
+  t.mock.method(sound,'open',()=>{})
+  t.mock.method(globalThis,'fetch',async name=>({ok:!missing.has(name),arrayBuffer:async()=>new ArrayBuffer(0)}))
+  t.mock.method(console,'warn',()=>{})
+  await sound.prepare(name=>name,{effectsOnly:true})
+  assert.equal(allocated,1,'only the trimmed duck cue')
+  assert.equal(sound.toys[7],clip)
+  allocated=0
+  missing.add('toy2.wav')
+  missing.add('toy7.wav')
+  await sound.prepare(name=>name,{effectsOnly:true})
+  assert.equal(allocated,8)
+  assert.equal(sound.toys[1],clip)
+  assert.ok(sound.toys[2].duration>0 && sound.toys[7].duration>0)
+})
+
 test('one shadow tap plays a full cue for each toy, even after a nearby hint', () => {
   const sound = new Sound(tuning), lengths = []
   sound.toys = makeToyBuffers({createBuffer(c,n,rate){
@@ -828,6 +856,12 @@ test('a partial swipe survives pause, ignores other fingers and resets for anoth
   blade.hidden = false
   blade.ownerDocument.dispatchEvent(Object.assign(new Event('keydown'), {key:'ArrowRight'}))
   assert.equal(cuts.at(-1), .125)
+  tape.reset()
+  drag('down',283)
+  drag('move',260)
+  assert.equal(cuts.at(-1),.125)
+  drag('up',476)
+  assert.equal(cuts.at(-1),1)
 })
 
 test('each new parcel is fully inflated and the seventh cycles back to the duck', () => {
@@ -1560,6 +1594,14 @@ test('special parcel hides the second toy until a new hit and retries both layer
   assert.equal(g.toy,5)
 })
 
+test('mobile browser bars do not shift the guided cluster to another row',()=>{
+  for(const w of [320,360,375,390,412,430]){
+    const layout=h=>practiceCluster(languageGrid(w,h),w,h).map(c=>[c.col,c.row])
+    const tall=layout(w*2.16)
+    assert.equal(tall.length,7)
+    for(const ratio of [1.55,1.67,1.69,1.7,1.78,2]) assert.deepEqual(layout(w*ratio),tall)
+  }
+})
 test('practice cluster fits the viewport and never takes a letter or a language button',()=>{
   for(const [w,h] of [[320,568],[450,800],[390,844],[844,390],[842,900],[768,1024]]){
     const grid=languageGrid(w,h)
@@ -1935,6 +1977,25 @@ test('endless plays two full loops with every underlay, giant hold and toy sound
   g.playMode('',g.startAt+250,0)
   assert.equal(g.remaining,12)
   assert.equal(g.endless,false)
+})
+test('bonus sheets keep their distinct palettes through a roll and restore story colors',()=>{
+  const g=trial(0)
+  const story=g.material
+  g.awake=true
+  g.playMode('relax',500)
+  const sea=g.material
+  g.claim(2000)
+  assert.equal(g.underlay.grid.material,sea)
+  assert.ok(g.advanceIfReady(g.arrival+1100))
+  assert.equal(g.material,sea)
+  g.playMode('mystery',10000)
+  const night=g.material
+  assert.equal(new Set([story,sea,night]).size,3)
+  g.claim(11500)
+  assert.ok(g.advanceIfReady(g.arrival+1100))
+  assert.equal(g.material,night)
+  g.playMode('',20000,0)
+  assert.equal(g.material,story)
 })
 test('mystery shuffles the next parcel without replacing campaign scores or saved level',()=>{
   const g=trial(6)

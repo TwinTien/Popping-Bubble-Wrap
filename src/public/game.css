@@ -8,11 +8,17 @@
 [hidden] {
   display: none !important;
 }
+/* Confine the wide film and offstage buttons to the viewport. Focus must
+   never pan the underlying page while a menu is opening. */
+html {overflow:hidden;background:#237790}
 body {
+  position:fixed;
+  inset:0;
   margin: 0;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  overflow: clip;
   display: grid;
   place-items: center;
   font-family: system-ui, sans-serif;
@@ -330,7 +336,7 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 #intro .blade:hover, .blade:active { box-shadow: none; background: transparent; transform: none; }
 .blade:active { cursor: grabbing; }
 .scenery.night ~ .boc:has(#intro:not([hidden])) { background:#071f30; }
-.boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#action,#turns) {
+.boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#action,#turns,#back,#resume,#reset,#retrySheet) {
   --face:linear-gradient(#ffe976,#ffca37 43%,#f49719 92%,#e47b10);
   background:var(--thread) center/100% 100% no-repeat,
     radial-gradient(ellipse 1.25cqw .54cqw at 18% 16%,#fffac8,transparent),var(--face);
@@ -353,8 +359,10 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 .boc #sound{left:4.6%}
 .boc #help{right:4.6%}
 .boc #sound,.boc #help{bottom:1.95%}
-.boc #action{
+.boc #action,.boc #back,.boc #resume,.boc #retrySheet{
   --face:linear-gradient(#ffba47,#f19122 51%,#cc5712);
+}
+.boc #action{
   left:35%;bottom:2.63%;width:30%;height:5.15%;
   border-radius:3.5cqw;font-size:4.15cqw;letter-spacing:-.09cqw;
 }
@@ -406,19 +414,20 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
   background:transparent; border:0; box-shadow:none; font-size:3.4cqw; align-items:end;
   text-shadow:1px 1px 2px #572306,-1px -1px 2px #572306;
 }
-#chest:not(:empty) {padding-bottom:.1cqw}
-#chest:not(:empty)::after {
-  content:"";position:absolute;bottom:-.55cqw;width:10cqw;height:5cqw;z-index:-1;
-  background:#12364b;border:.35cqw solid #ffdf86;border-radius:4cqw;
-}
-#chest {isolation:isolate}
-#chest::before {
-  content:"";position:absolute;inset:0 0 auto;aspect-ratio:1;z-index:-2;
+#chest {isolation:isolate;overflow:visible}
+#chest > i,#lookout {
+  position:absolute;inset:0 3% auto;aspect-ratio:1;pointer-events:none;
   filter:drop-shadow(0 .65cqw .5cqw #010f2077) drop-shadow(0 0 1.45cqw #fff996bf);
-  background:center/contain no-repeat var(--giftArt);
 }
-#chest:empty::after{
-  content:"";position:absolute;inset:-19% -35% auto;aspect-ratio:1;pointer-events:none;z-index:-3;
+#chest > i {background:center/contain no-repeat var(--giftArt)}
+#giftCount:not(:empty) {
+  position:absolute;top:12.95cqw;width:10.8cqw;height:5cqw;
+  display:grid;place-items:center;line-height:1;pointer-events:auto;
+  background:#12364b;border:.35cqw solid #ffdf86;border-radius:4cqw;
+  text-shadow:0 .23cqw .18cqw #021d2a;
+}
+#giftCount:empty {
+  position:absolute;inset:-19% -35% auto;aspect-ratio:1;pointer-events:none;z-index:-1;
   background:repeating-conic-gradient(#fff79e66 0deg 10deg,transparent 11deg 30deg);
   mask-image:radial-gradient(black 28%,transparent 70%);
 }
@@ -443,6 +452,13 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
 #outOfMoves {z-index:5}
 #retryScore {font-weight:800;color:#9c440d}
 #shelf article { width:93%; padding:4cqw; }
+#shelf #back {
+  width:32cqw; height:8cqw; margin:4cqw auto 0;
+  font-size:3.65cqw; border-radius:4cqw; -webkit-text-stroke-width:.45cqw;
+}
+#shelf #back::after {
+  content:""; position:absolute; width:100%; height:max(100%,44px);
+}
 #toys { display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw; }
 #toys button {margin:0;height:29cqw;border-radius:4cqw;flex-direction:column;background:#ffdf98;
  color:#603414;text-shadow:none;font-size:3.15cqw;gap:.9cqw}
@@ -454,7 +470,7 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
 .boc #overlay p {margin:2cqw 0}
 .boc #overlay article button {height:11cqw;margin-top:3cqw}
 @media(prefers-reduced-motion:no-preference){
-  #chest.earned::before {animation:gleam .42s alternate 2}
+  #chest.earned > i {animation:gleam .42s alternate 2}
   #stage[inert] #chest, #stage[inert] #action { animation-play-state: paused; }
   @keyframes gleam {to{filter:drop-shadow(0 0 2cqw #ffdf4c) brightness(1.24);transform:scale(1.13) rotate(7deg)}}
 }
@@ -510,7 +526,7 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
 }
 
 /* Each colored pocket shares the film and reflection of the small pockets. */
-#language{position:fixed;inset:0;z-index:100;overflow:hidden;overflow:clip;
+#language{position:fixed;inset:0;height:100dvh;z-index:100;overflow:hidden;overflow:clip;
  background:#258da1}
 /* The stream arrives already diffused at low resolution. No live CSS filter here: it costs phones every frame. */
 #language > canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:scale(1.14)}
@@ -757,25 +773,25 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
 
 .boc #overlay article,.boc #freeHelp,.boc #freeHelp p,.boc #freeHelp p *{touch-action:pan-y}
 
-/* Remains usable if the optional film or the language animation stalls. */
-#quickStart {
-  position:fixed;bottom:8%;left:50%;transform:translateX(-50%);z-index:150;
-  background:linear-gradient(#ffeb83,#ffa826);color:#55290b;text-decoration:none;
-  font:bold 17px system-ui;padding:12px 22px;border:2px solid #924711;
-  border-radius:32px;box-shadow:0 4px 0 #823914;white-space:nowrap;
-  animation:offerQuick .1s 6s backwards;
-}
-@keyframes offerQuick {from{visibility:hidden;opacity:0}to{visibility:visible;opacity:1}}
-
 #stage{--giftArt:url("assets/gift.svg")}
 
-#lookout{position:absolute;pointer-events:none;background:radial-gradient(ellipse 45% 14% at 50% 53%,#651322 80%,#be2631 90%,transparent 96%);top:1.9%;right:4.9%;width:13.4%;aspect-ratio:1;overflow:visible}
-#lookout canvas{width:80%;height:auto;position:absolute;left:-35%;top:-8%;transform-origin:90% 80%;filter:drop-shadow(0 .4cqw .45cqw #30130088);animation:peekToy .32s ease-out both}
-#lookout::after{content:"";position:absolute;inset:0;background:var(--giftArt) center/contain no-repeat;clip-path:polygon(0 52%,50% 66%,100% 52%,100% 72%,0 72%)}
-.boc:has(#lookout:not([hidden])) #chest::before{clip-path:polygon(0 52%,50% 66%,100% 52%,100% 100%,0 100%)}
-.boc:has(#shelf:not([hidden]),#packages:not([hidden]),#overlay:not([hidden]),#outOfMoves:not([hidden])) #lookout{display:none}
-@media(max-aspect-ratio:9/16){#lookout{top:calc(50% - 85.55cqw)}}
-@keyframes peekToy{from{opacity:0;transform:translateX(65%) scale(.3)}to{transform:rotate(-20deg)}}
+/* One local coordinate system for the open box, toy and lid. */
+#lookout:not([hidden]) + i {display:none}
+#lookout {background:radial-gradient(ellipse 44% 15% at 50% 53%,#651322 86%,#be2631 90%,transparent 98%)}
+#lookout canvas {
+  width:79%;height:auto;position:absolute;left:-2%;top:-4%;
+  transform-origin:50% 80%;filter:drop-shadow(0 .4cqw .45cqw #30130088);
+  animation:peekToy .32s ease-out both;
+}
+#lookout::after {
+  content:"";position:absolute;inset:0;background:url("assets/gift-front.svg") center/contain no-repeat;
+}
+#lookout::before {
+  position:absolute;content:"";inset:0;background:var(--giftArt) center/contain no-repeat;
+  clip-path:polygon(0 0,100% 0,100% 52%,50% 66%,0 52%);
+  transform:translate(36%,-19%) rotate(35deg) scale(.92);
+}
+@keyframes peekToy{from{opacity:0;transform:translateY(18%) scale(.3)}to{transform:rotate(-8deg)}}
 @media(prefers-reduced-motion:no-preference){
   #caption.low #turns{animation:lastTurns .42s ease-out}
   @keyframes lastTurns{40%{transform:translateY(-1.5cqw) scale(1.12)}}
@@ -785,6 +801,47 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
 #packages .extras button{font-size:3.55cqw;background:linear-gradient(#55baa9,#176378);color:white;text-shadow:0 .3cqw #104151}
 #packages:has(.extras:not([hidden])) article{padding-block:2cqw}
 #packages:has(.extras:not([hidden])) button{height:10cqw}
+/* The postcard is centred on the same 9:16 play area as the parcel. */
+body:has(#stage[data-theme="mystery"]){background:linear-gradient(#171837,#553581 50%,#161739)}
+body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 18%,#52dbd8 20%,#118baa 78%,#4cd1c5 91%,#ffda96 93%)}
+#stage.boc[data-theme="mystery"]:not(:has(#intro)){
+  background:url("assets/night-mail.svg") center/100% auto no-repeat,linear-gradient(#131638,#161738);
+  --button:linear-gradient(#bd9bff,#9260de 42%,#56309b);
+  --banner:linear-gradient(#71449e,#3e2864);
+  --rim:#482455;--trim:#ffda91;--ink:#452454;
+}
+#stage.boc[data-theme="relax"]:not(:has(#intro)){
+  background:url("assets/sea-mail.svg") center/100% auto no-repeat,linear-gradient(#48bade,#ffdc93);
+  --button:linear-gradient(#ffb877,#ff7c53 42%,#d94334);
+  --banner:linear-gradient(#198da2,#075674);
+  --rim:#943a25;--trim:#fff0c2;--ink:#813222;
+}
+#stage:is([data-theme="relax"],[data-theme="mystery"]) #streamBackdrop,
+#stage[data-theme="mystery"] .parcelSky::before{display:none}
+#stage[data-theme="mystery"] .parcelSky i{display:none}
+#stage[data-theme="relax"] .parcelSky b{display:none}
+#stage:is([data-theme="relax"],[data-theme="mystery"]) :is(#pause,#sound,#help,#action,#parcelMode){
+  --face:var(--button);border-color:var(--rim);-webkit-text-stroke-color:var(--ink);
+  box-shadow:inset 0 .4cqw .3cqw #fff7bdc9,inset 0 -.7cqw .5cqw #54044338,
+    0 .55cqw var(--rim),0 1.2cqw 1.1cqw #06204a55;
+  text-shadow:0 .35cqw var(--ink);
+}
+#stage:is([data-theme="relax"],[data-theme="mystery"]) #parcelMode{
+  --face:var(--banner);color:#fff7d5;left:28%;width:44%;border-color:var(--trim);
+  font-size:3.8cqw;gap:1.4cqw;text-shadow:0 .35cqw #13203a;
+}
+#stage:is([data-theme="relax"],[data-theme="mystery"]) #caption{background:var(--banner);border-color:var(--trim);box-shadow:0 .45cqw var(--rim),0 .8cqw 1cqw #131a344d}
+#stage[data-theme="relax"] #turns{font-size:5cqw;line-height:1;color:#883421;--face:linear-gradient(#fffada,#ffdc95)}
+#stage[data-theme="mystery"] #caption:not(.low) #turns{--face:linear-gradient(#fff5b2,#ffb73a)}
+#stage :is(#packages,#morning) button[data-mode="mystery"]{background:linear-gradient(#9253cd,#40286c);color:#fff6d5;border-color:#582952}
+#stage :is(#packages,#morning) button[data-mode="relax"]{background:linear-gradient(#20b5b7,#07607e);color:#fff6d5;border-color:#0b5367}
+#stage[data-theme="mystery"] #parcelMode::before,#stage button[data-mode="mystery"]::before{
+  content:"";width:4cqw;height:4cqw;border-radius:50%;box-shadow:inset 1.35cqw -.7cqw #ffe696;transform:rotate(-18deg)
+}
+#stage[data-theme="relax"] #parcelMode::before,#stage button[data-mode="relax"]::before{
+  content:"";width:4.6cqw;height:4cqw;background:#ffebb6;clip-path:polygon(0 67%,100% 67%,80% 100%,20% 100%,0 67%,46% 67%,46% 0,6% 57%,55% 57%,55% 17%,90% 57%,55% 57%,55% 67%)
+}
+#stage button:is([data-mode="mystery"],[data-mode="relax"]){gap:1.4cqw}
 #morning{position:absolute;inset:0;z-index:30;background:repeating-linear-gradient(90deg,#f5c58b 0 8cqw,#edb986 8cqw 8.6cqw);display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden}
 #morning .sunrise,#morning .windowFrame{position:absolute;top:-3%;width:86%;height:50%;border:2cqw solid #955931;border-radius:0 0 4cqw 4cqw}
 #morning .sunrise{background:radial-gradient(circle at 66% 35%,#fffbd2 0 9cqw,#ffcf63 9.3cqw 10cqw,transparent 10.3cqw),radial-gradient(circle at 66% 35%,#ffe890,transparent 33%),linear-gradient(#4eabcb,#beeae1 55%,#ffdc9a);overflow:hidden}
@@ -811,7 +868,7 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
   @keyframes wakeCard{from{visibility:hidden;opacity:0;transform:translateY(12cqw)}to{visibility:visible;opacity:1}}
 }
 
-#lookout::before{position:absolute;content:"";inset:0;background:var(--giftArt) center/contain no-repeat;clip-path:polygon(0 0,100% 0,100% 52%,50% 66%,0 52%);transform:translate(17%,-12%) rotate(24deg)}
+
 #morning .drapes{position:absolute;inset:0 0 55%;pointer-events:none;filter:drop-shadow(0 1cqw .6cqw #6d341e55)}
 .drapes::before,.drapes::after{content:"";position:absolute;top:-5%;left:-6%;height:84%;width:32%;border:.9cqw solid #274a56;border-radius:0 0 92% 10%;background:repeating-linear-gradient(80deg,#328799,#65c2bc 5cqw,#3e9eaa 7cqw,#25647d 7.6cqw);box-shadow:inset 0 -2cqw #fcd979,inset 0 -2.8cqw #814734}
 .drapes::after{left:auto;right:-6%;transform:scaleX(-1)}

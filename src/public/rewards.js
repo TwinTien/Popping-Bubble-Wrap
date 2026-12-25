@@ -12,11 +12,15 @@ function underFilm(game,image) {
   const opened=game.openedCover
   const cached=revealLayers.get(center)
   if(cached?.opened===opened) return cached.layer
-  const layer=document.createElement('canvas')
-  layer.width=layer.height=480
+  // Only the diffuse shadow needs a blur. Reuse it as more pockets open.
+  const layer=cached?.layer ?? document.createElement('canvas')
+  if(!cached) layer.width=layer.height=240
   const g=layer.getContext('2d')
+  g.save()
+  g.clearRect(0,0,240,240)
+  g.scale(.5,.5)
   const extent=spacing*2.68, inset=(480-extent)/2
-  g.filter='blur('+(11-opened*.75)+'px)'
+  g.filter='blur('+((11-opened*.75)/2)+'px)'
   g.drawImage(image,inset,inset,extent,extent)
   g.filter='none'
   g.globalCompositeOperation='source-in'
@@ -33,6 +37,7 @@ function underFilm(game,image) {
     g.fillStyle=shine
     g.fillRect(x-45,y-45,90,90)
   }
+  g.restore()
   revealLayers.set(center,{opened,layer})
   return layer
 }
@@ -80,7 +85,7 @@ function drawShadow(ctx,board,prize,art,t,reduced){
     ctx.translate(at.x+motion.x+wiggle*(board.giant?15:4),at.y+motion.y-idle*(game.toy===2?13:4))
     ctx.rotate(motion.turn+wiggle*(game.toy===3 ? .15 : .052))
     ctx.scale(1+motion.squash*.72,1-motion.squash)
-    ctx.drawImage(toy,-240,-240)
+    ctx.drawImage(toy,-240,-240,480,480)
   }
   ctx.restore()
   if(note<650){
