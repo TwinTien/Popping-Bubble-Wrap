@@ -241,6 +241,14 @@ function discovery(ctx,id,age){
   ctx.restore()
 }
 
+// Clear the level button and badge through the gap on the left of the gift.
+export function giftRoute(u){
+  const climb=clamp(u/.76)
+  const enter=clamp((u-.68)/.32)
+  const ease=v=>v*v*(3-2*v)
+  return {approach:ease(clamp(u/.60)),rise:ease(climb),slide:ease(enter)}
+}
+
 function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const age=t-game.revealAt-delay
   const c=game.cells[prize.center], w=filmArea.w/game.cols,h=filmArea.h/game.rows
@@ -259,12 +267,12 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const leap=Math.sin(Math.PI*ramp(75,335))
   const land=Math.sin(Math.PI*ramp(355,185))
   const ready=Math.sin(Math.PI*ramp(620,170))
-  const focus=rise*(1-p)
   const tx=spotlightX(game,c)
   const ty=game.second?1370:1380
-  const px=x+(tx-x)*focus+(1360-x)*p
-  const py=y+(ty-y)*focus+(145-y)*p-132*leap+30*land+32*ready-220*Math.sin(Math.PI*p)
-  const scale=1+((game.second?174:230)/w-1)*focus+.19*leap-.84*p
+  const route=giftRoute(reduced?0:u)
+  const px=x+(tx-x)*rise*(1-route.approach)+(1160-x)*route.approach+193*route.slide
+  const py=y+(ty-y)*rise*(1-route.rise)+(112-y)*route.rise+20*route.slide-132*leap+30*land+32*ready
+  const scale=(1+((game.second?174:230)/w-1)*rise)*(1-route.rise)+.16*route.rise+.19*leap
   const squeeze=.16*dip+.11*land+.07*ready-.07*leap
   ctx.save()
   if(!reduced && age>=75 && age<695){
@@ -318,11 +326,11 @@ export function sheetCaption(game,t){
       return label+(game.progressCount?game.progressCount+'/9':tr('Tìm đồ chơi'))
     }
   }
+  if(game.extraMode==='mystery' && game.spreadProgress(t)<1) return tr('Kiện bí ẩn')+tr(' • Đang trải tấm mới…')
   if(game.spreadProgress(t)<1) return tr('Màn ')+(game.level+1)+tr(' • Đang trải tấm mới…')
   const score=game.totalMoves===1?tr('1 lượt'):game.totalMoves+tr(' lượt')
   const best=tr('Kỷ lục ')+(game.best[game.scoreKey]??'–')
   if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
-  if(game.level===6 && t>=game.arrival) return score+tr(' • Xong màn 7! Trở về màn 1')
   if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?tr(toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
   if(game.mega && t-game.mega.t<800 && !game.exhausted) return 'Mega Pop!  ×'+game.mega.power
   if(game.exhausted) return game.pending.size ? tr('Đang nổ lan…') : tr('Hết lượt • Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')

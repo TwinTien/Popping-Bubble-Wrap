@@ -123,6 +123,18 @@ export function shelfDetail(ctx,id,ms,action){
   ctx.restore()
 }
 
+// A delivery owns the open lid until the last toy has landed.
+function giftIdle(game,t){
+  return t-Math.max(game.startAt,game.lastSnap,game.waveAt,game.lastTouch??-Infinity)
+}
+export function giftPose(game,t,reduced){
+  if(reduced || game.exhausted) return 'closed'
+  if(Number.isFinite(game.claimAt)) return t>=game.liftAt && t<game.arrival ? 'receiving':'closed'
+  const idle=giftIdle(game,t)
+  if(!game.delivered || idle<6000 || game.finishing || game.preview(t)?.id!=null) return 'closed'
+  return (idle-6000)%9600<1900 ? 'peek':'closed'
+}
+
 export function makeLookout(stage,art,game){
   const peek=document.createElement('div')
   peek.id='lookout'
@@ -134,24 +146,23 @@ export function makeLookout(stage,art,game){
   stage.append(peek)
   let last=-1,previous=-Infinity
   return (t,reduced)=>{
-    const idle=t-Math.max(game.startAt,game.lastSnap,game.waveAt)
-    const since=t-game.revealAt
-    const greeting=since>430 && t<game.arrival+300
+    const pose=giftPose(game,t,reduced)
+    if(pose==='closed'){if(!peek.hidden)peek.hidden=true;return}
+    if(portrait.hidden!==(pose==='receiving'))portrait.hidden=pose==='receiving'
+    if(peek.hidden)peek.hidden=false
+    if(portrait.hidden)return
+    const idle=giftIdle(game,t)
     const cycle=(idle-6000)%9600
-    const visible=game.delivered && !reduced && !game.exhausted &&
-      (greeting || (!Number.isFinite(game.claimAt)&&idle>=6000 && cycle<1900))
-    if(!visible){if(!peek.hidden)peek.hidden=true;return}
     const ids=[...game.found].slice(0,game.delivered)
-    const id=ids[Math.floor(idle/9600)%ids.length]??ids[0]
+    const id=ids[Math.floor((idle-6000)/9600)%ids.length]??ids[0]
     if(last!==id || t-previous>65){
       const g=portrait.getContext('2d')
       g.setTransform(1,0,0,1,90,90)
       g.clearRect(-90,-90,180,180)
       g.scale(1.64,1.64)
-      drawToy(g,art[id],id,greeting?since-430:cycle,false)
+      drawToy(g,art[id],id,cycle,false)
       previous=t;last=id
     }
-    if(peek.hidden)peek.hidden=false
   }
 }
 
