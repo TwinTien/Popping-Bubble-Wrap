@@ -52,7 +52,12 @@ function drawShadow(ctx,board,prize,art,t,reduced){
     const toy = underFilm(game,art[game.toy])
     const u=clamp((t-game.reactAt)/390)
     const pulse=reduced || u>=1 ? 0 : Math.sin(u*Math.PI*2)*(1-u)*game.reactStrength
-    ctx.translate(at.x,at.y+10*pulse)
+    const elapsed=t-game.reactAt
+    const idle=reduced || elapsed<600 ? 0 : Math.sin(Math.PI*clamp(((elapsed-600)%3200)/580))**2
+    const wiggle=idle*Math.sin(elapsed*[.016,.044,.021,.013,.032,.035,.024][game.toy])
+    ctx.translate(at.x+wiggle*4,at.y+10*pulse-idle*(game.toy===2?13:4))
+    ctx.rotate(wiggle*(game.toy===3 ? .15 : .052))
+
     ctx.rotate([.09,-.06,.07,.17,-.04,.025,-.09][game.toy]*pulse)
     ctx.scale(1+.09*pulse,1-.14*pulse)
     ctx.drawImage(toy,-240,-240)
@@ -141,7 +146,7 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const bounce=reduced?0:Math.sin(Math.PI*clamp(age/460))
   const scale=1+.13*bounce-.84*p
   ctx.save()
-  ctx.translate(x+(1351-x)*p,y+(184-y)*p-46*bounce-225*Math.sin(Math.PI*p))
+  ctx.translate(x+(1360-x)*p,y+(145-y)*p-46*bounce-225*Math.sin(Math.PI*p))
   ctx.rotate(.19*Math.sin(Math.PI*p)-.08*bounce)
   ctx.scale(w*scale,h*scale)
   ctx.globalAlpha=clamp((1-u)*(reduced?2:9))
@@ -154,12 +159,20 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
 }
 
 export function sheetCaption(game,t){
+  if(game.level===7 && !game.exhausted){
+    if(game.moreLayers && Number.isFinite(game.claimAt)) return t<game.revealAt?tr('Đã mở lớp 1!'):tr('Còi chim đất')+tr(' • Còn một lớp!')
+    if(!Number.isFinite(game.claimAt)){
+      const label=tr('Lớp ')+game.layer+'/2 • '
+      return label+(game.progressCount?game.progressCount+'/9':tr('Tìm đồ chơi'))
+    }
+  }
   if(game.spreadProgress(t)<1) return tr('Màn ')+(game.level+1)+tr(' • Đang trải tấm mới…')
   const score=game.moves===1?tr('1 lượt'):game.moves+tr(' lượt')
   const best=tr('Kỷ lục ')+(game.best[game.scoreKey]??'–')
   if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
   if(game.level===7 && t>=game.arrival) return score+tr(' • Xong màn 8! Trở về màn 1')
   if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?tr(toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
+  if(game.mega && t-game.mega.t<800 && !game.exhausted) return 'Mega Pop!  ×'+game.mega.power
   if(game.exhausted) return game.pending.size ? tr('Đang nổ lan…') : tr('Hết lượt • Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
   if(game.difficulty){
     if(!game.moves) return (game.second?tr('Tìm 2 món • Giữ đường truyền hơi'):tr('Ô xẹp chặn đường truyền hơi'))

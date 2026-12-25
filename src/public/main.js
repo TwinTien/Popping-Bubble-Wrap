@@ -3,7 +3,7 @@ import { Game } from './game.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
-import { Cascade, toyNames } from './cascade.js'
+import { Cascade, toyNames, parcels } from './cascade.js'
 import { toyArt, drawToy, toyLines } from './toys.js'
 import { sheetCaption } from './rewards.js'
 import { prepareIntro, playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
@@ -122,7 +122,7 @@ async function boot() {
       haptics(event, ...args)
     }, storage, reload)
     await breathe()
-    const art = scene ? toyArt(toys) : []
+    const art = scene ? await toyArt(toys) : []
     await breathe()
     const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
     // Deal and paint the first board and the stream now. Doing it after the language dome bursts
@@ -170,13 +170,14 @@ async function boot() {
     stage.classList.add('between')
     el('action').classList.remove('next')
     el('chest').classList.remove('earned')
-    const names = game.prizes.map(p => tr(toyNames[p.toy])).join(tr(' và '))
+    const ids = parcels[game.level]
+    const names = ids.map(id => tr(toyNames[id])).join(tr(' và '))
     canvas.setAttribute('aria-label', tr('Ký ức vừa mở • ') + names)
     el('status').textContent = tr('Đã mở ký ức ') + names
     // Render just the transparent carton, without the backdrop.
     render(now)
     sound.play('postcard')
-    stream.remember(game.prizes.map(p => p.toy), art, names, game.level + 1)
+    stream.remember(ids, art, names, game.level + 1)
   }
   function betweenFrames(now) {
     if (sequence.done(now)) {
@@ -211,7 +212,7 @@ async function boot() {
   }
   function refreshSheet() {
     el('parcelMode').textContent=[tr('Dễ'),tr('Thường'),tr('Khó')][game.difficulty]+' '+(game.level+1)+'/8 ▾'
-    el('goalText').textContent=game.second?tr('18 ô của hai món'):tr('9 ô')
+    el('goalText').textContent=game.level===7?tr('9 ô mỗi lớp, 2 lớp dùng chung lượt'):game.second?tr('18 ô của hai món'):tr('9 ô')
     el('airHelp').textContent=game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
     el('limitText').textContent=game.limit+tr(' lượt')
     canvas.dataset.level = game.level
@@ -453,7 +454,7 @@ async function boot() {
       const t = clock()
       if (!sequence) {
         game.update(t)
-        if (stream && t >= game.arrival + 180) beginMemory(t)
+        if (stream && !game.moreLayers && t >= game.arrival + (game.newStickers.length ? 960 : 180)) beginMemory(t)
       }
       if (sequence && betweenFrames(t)) {
         fps?.(tr('Chuyển cảnh'))
@@ -461,7 +462,7 @@ async function boot() {
         return
       }
       if (scene) {
-        if(!stream && game.advanceIfReady(t,matchMedia('(prefers-reduced-motion: reduce)').matches)) refreshSheet()
+        if((!stream || game.moreLayers) && game.advanceIfReady(t,matchMedia('(prefers-reduced-motion: reduce)').matches)) refreshSheet()
         const spreading=game.spreadProgress(t)<1
         el('action').disabled=spreading || Number.isFinite(game.claimAt)
         const caption = sheetCaption(game,t)
@@ -478,7 +479,7 @@ async function boot() {
           el('outOfMoves').hidden=false
           el('retrySheet').focus()
         }
-        el('chest').classList.toggle('earned', t>=game.arrival && t-game.arrival<1100)
+        el('chest').classList.toggle('earned', game.newStickers.length>0 && t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
         if (el('chest').textContent!==label) el('chest').textContent=label
       }

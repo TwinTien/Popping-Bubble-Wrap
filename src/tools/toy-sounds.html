@@ -66,7 +66,7 @@ async function play(index, sequence){
   reveal.hidden = true
   const run = serial
   try {
-    ready ??= sound.prepare(file => file === rattleSound ? 'RATTLE_URL' : 'DUCK_URL', { effectsOnly:true })
+    ready ??= sound.prepare(file => file === duckSound ? 'DUCK_URL' : (/* SAMPLES */)[file], { effectsOnly:true })
     await Promise.all([ready, sound.ctx.resume()])
     if(run !== serial) return
     if(!sound.sfx) sound.connectEffects()
@@ -98,7 +98,7 @@ reveal.onclick = () => {
 all.onclick = () => playingAll ? stop() : play(0,true)
 document.onvisibilitychange = () => { if(document.hidden) stop() }
 await atlas.decode()
-const sprites = toyArt(atlas)
+const sprites = await toyArt(atlas)
 function renderList(){
   selected = null
   stop()

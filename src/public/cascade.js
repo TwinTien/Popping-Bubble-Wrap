@@ -1,9 +1,9 @@
 import { Game } from './game.js'
 
-export const toyNames = ['Vịt cao su','Điện thoại','Kèn bóp','Đàn piano','Máy ảnh','Búp bê','Xúc xắc vịt']
+export const toyNames = ['Vịt cao su','Trống bỏi','Ếch lên cót','Lật đật','Thú ảo','Còi chim đất','Máy xếp hình']
 export const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
-export const parcelScale = 1.22
+export const parcelScale = 1.37
 export const filmArea = {
   x:765-425*parcelScale, y:1360-474*parcelScale,
   w:850*parcelScale, h:948*parcelScale
@@ -42,11 +42,13 @@ export class Cascade extends Game {
     catch { /* Keep the collection in memory. */ }
   }
   // The pausable game clock also drives delivery and the next sheet.
+  get moreLayers(){ return this.level===7 && this.layer===1 }
   advanceIfReady(t,reduced=false) {
     if(!Number.isFinite(this.arrival) || t<this.arrival+1100 || this.pending.size) return false
     this.sheet(t,false,true)
     this.spreadMs=reduced ? 0 : 820
     this.sound('inflate',820)
+    if(this.exhausted) this.retryAt=t+this.spreadMs+430
     return true
   }
   spreadProgress(t) {
@@ -57,20 +59,25 @@ export class Cascade extends Game {
   sheet(t, first = false, fresh = false) {
     this.spreadMs=0
     const advancing = !first && Number.isFinite(this.claimAt)
-    if (advancing) this.level=(this.level+1)%parcels.length
+    const uncover=advancing && this.moreLayers
+    this.layer=uncover?2:1
+    if (advancing && !uncover) this.level=(this.level+1)%parcels.length
     this.difficulty=this.level<2?0:this.level<5?1:2
-    this.moves=0
+    if(!uncover) this.moves=0
     this.arrival=Infinity
     this.rollAt=this.revealAt=this.liftAt=Infinity
     this.prizePending=false
     this.rollRow=-1
     this.crushedAt=new Map()
     this.delivered=this.found.size
+    this.newStickers=[]
     this.streams=[]
     this.secondPending=false
     this.reactAt=this.hintAt=this.bonusAt=this.nearAt=-Infinity
     this.relayAt=-Infinity
-    this.maxAir=this.difficulty ? 5 : 3
+    this.maxAir=5
+    this.mega=this.highlights=null
+    this.lastPocket=0
     this.cols=5+this.difficulty
     this.limit=[12,11,16][this.difficulty]
     this.retryAt=Infinity
@@ -99,11 +106,11 @@ export class Cascade extends Game {
       return {toy,center,cover:[center,...this.neighbors(center)],reactAt:-Infinity,reactStrength:0,noteAt:-Infinity}
     }
     const [firstToy,other]=parcels[this.level]
-    Object.assign(this,place(firstToy,left))
-    this.second=hard?place(other,!left):null
+    Object.assign(this,place(uncover?other:firstToy,left))
+    this.second=hard && this.level!==7?place(other,!left):null
     this.prizes=this.second?[this,this.second]:[this]
     // Match the counters to the board without changing the reward sequence.
-    this.prizeSlots=hard && !left ? [this.second,this] : this.prizes
+    this.prizeSlots=this.second && !left ? [this.second,this] : this.prizes
     this.total=this.prizes.length*9
     this.scoreKey=this.level
     this.preFlat=new Set()
@@ -181,6 +188,14 @@ export class Cascade extends Game {
     p.noteAt=t
     this.sound('toy',p.toy)
   }
+  deformation(press,t) {
+    // Reach peak compression 60 ms before the normal snap threshold.
+    if(this.charge?.[press.cell]>=4 && press.released==null){
+      const duration=press.duration??this.cfg.pressMs
+      return super.deformation({...press,duration:Math.max(1,duration-60)},t)
+    }
+    return super.deformation(press,t)
+  }
   available(i) {
     return !this.isFlat(i) && !this.pending.has(i) && this.presses.get(i)?.id == null
   }
@@ -195,7 +210,8 @@ export class Cascade extends Game {
   }
   canReuseSheet(t) {
     return !Number.isFinite(this.claimAt) && !this.charge.some(n=>n>=3) &&
-      this.prizes.every(p=>t-p.noteAt>=650 && t-p.reactAt>=390)
+      this.prizes.every(p=>t-p.noteAt>=650 && t-p.reactAt>=390 &&
+        !(t-p.reactAt>=600 && (t-p.reactAt-600)%3200<580))
   }
   transfer(i,t,amount=1) {
     let highest=0
@@ -227,12 +243,17 @@ export class Cascade extends Game {
     const prize=target || nearToy
     const bonus=press && !gold && hit && !this.opened(target)
     this.charge[i]=0
+    this.lastPocket=i
     this.pending.delete(i)
     if (press && !Number.isFinite(this.claimAt)) this.moves++
     super.pop(i,t,press)
     const left=this.cells.length-this.count
     this.rings.push({i,t,power,chain:press?.chain || 1})
     if (gold && (press || this.difficulty)) {
+      if(power>=4 && (press || !this.mega || t-this.mega.t>420)){
+        this.mega={i,t,power}
+        this.sound('mega',power)
+      }
       if(!press) this.relayAt=t
       const targets=this.neighbors(i).filter(j=>this.available(j))
       if(this.difficulty) targets.sort((x,y)=>this.charge[y]-this.charge[x])
@@ -266,8 +287,9 @@ export class Cascade extends Game {
       this.arrival=this.liftAt+1000+(this.second?650:0)
       this.secondPending=!!this.second
       const size=this.scoreKey
-      if (this.moves>0) this.best[size]=Math.min(this.best[size]??Infinity,this.moves)
+      if (!this.moreLayers && this.moves>0) this.best[size]=Math.min(this.best[size]??Infinity,this.moves)
       const fresh=!this.found.has(this.toy)
+      this.newStickers=this.prizes.filter(p=>!this.found.has(p.toy)).map(p=>p.toy)
       for(const p of this.prizes) this.found.add(p.toy)
       this.save()
       this.prizePending=true

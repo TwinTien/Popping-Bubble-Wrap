@@ -2,10 +2,10 @@ import { filmArea, parcelScale } from './cascade.js'
 
 // The sheet and the magnifier share one painted cell, including its pressure pose.
 const skins=[
-  ['#d4c2a9','#285b76','#e8ffff','#9de3ed','#58bad8','#a6ccce'],
-  ['#d6c198','#337c79','#edfff6','#89eaca','#47b5ac','#8cc8b8'],
+  ['#c4e4d6','#306663','#f5fff2','#9aedcc','#53bfaa','#83b8a8'],
+  ['#c9def1','#405d88','#f5fbff','#a7d9ff','#669fe3','#93afcf'],
   ['#f6da95','#ac6727','#fffbd9','#ffdc78','#ef9e3e','#deb473'],
-  ['#d5b99f','#64649e','#f8f6ff','#c5c8ff','#898dda','#b6b6d7']
+  ['#e3d7ed','#64487c','#fff9ff','#d7b6ff','#ae86de','#aa99c4']
 ]
 function dot(ctx,x,y,rx,ry,fill,angle=0){
   ctx.beginPath()
@@ -63,7 +63,7 @@ export function drawPocketProfile(ctx,material,pose){
   ctx.stroke()
   const r=64+depth*7+charge
   const x=depth*Math.max(-21,Math.min(21,(pose.dx||0)*.37))
-  const valley=-4-h*(69+charge*2-59*depth+6*(pose.rebound||0))
+  const valley=-4-h*(69+charge*3.5-59*depth+6*(pose.rebound||0))
   const crest=valley-h*depth*(38+14*tension)
   const dome=new Path2D()
   dome.moveTo(-r,0)
@@ -111,6 +111,12 @@ export function drawPocketProfile(ctx,material,pose){
   ctx.moveTo(r-12,-9)
   ctx.quadraticCurveTo(r-13,crest*.41,r-22,shoulder*.55)
   ctx.stroke()
+  if(depth>.12){
+    ctx.beginPath()
+    ctx.moveTo(x+15+19*depth,shoulder+7)
+    ctx.quadraticCurveTo(r-24,shoulder+5,r-14,shoulder*.42)
+    ctx.stroke()
+  }
   ctx.globalAlpha=collapse*.8
   ctx.beginPath()
   ctx.moveTo(-62,2)
@@ -142,7 +148,7 @@ function filmContour(seed,r,press=0,slack=0){
   const points=[]
   for(let n=0;n<24;n++){
     const angle=n*Math.PI/12, x=Math.cos(angle), y=Math.sin(angle)
-    const ripple=.024*Math.sin(3*angle+seed)+.017*Math.cos(5*angle-seed)
+    const ripple=.019*Math.sin(2*angle-seed)+.015*Math.sin(3*angle+seed)+.01*Math.cos(5*angle-seed)
     const crease=slack*(.075*Math.sin(7*angle+seed)+.05*Math.cos(11*angle+seed))
     const radius=r*(1+ripple+crease-.024*Math.cos(4*angle))
     points.push([x*radius*(1+.05*press),y*radius*(1-press*(.083+.16*(1-x*x)**3))])
@@ -181,18 +187,17 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
   if(!vent){
     stroke(seam,base,7)
     fill(seam,base)
-    stroke(seam,'#fff7dfad',3)
+    stroke(seam,'#ebffff63',2)
   }
   if(flat){
     ctx.rotate(seed)
     const loose=filmContour(seed,65,0,.68)
     const clear=ctx.createLinearGradient(-20,-63,14,54)
-    clear.addColorStop(0,'#938577')
-    clear.addColorStop(.34,'#cfbba6')
-    clear.addColorStop(.6,'#bca593')
-    clear.addColorStop(1,'#e6d5bc')
+    clear.addColorStop(0,ink+'aa')
+    clear.addColorStop(.52,base)
+    clear.addColorStop(1,ink+'72')
     fill(loose,clear)
-    stroke(loose,'#fff4d999',4)
+    stroke(loose,ink+'8a',4)
     ctx.clip(loose)
     // Long collapsed pleats, offset from the centre, with uneven folded lips.
     for(let j=0;j<7;j++){
@@ -214,30 +219,30 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
     stroke('M-54 6 Q-31 -5 -13 3 L8 -4 Q27 5 50 -15','#6753458a',6)
     stroke('M-55 10 Q-31 -1 -13 7 L8 0 Q27 9 50 -11','#fff8ecd6',4)
   }else{
-    const growth=1+charge*.015+bounce*.046-.18*vent
-    ctx.rotate(a*.06+d*(pose?.dx||0)*.003)
-    ctx.scale(growth+.016*b,growth-.018*b+.058*(pose?.rebound||0))
-    const dome=filmContour(seed,70+1.4*a,d,vent*.65)
+    const growth=1+[0,.023,.052,.094,.164,.235][charge]+bounce*.046-.18*vent
+    ctx.rotate(a*.135+d*(pose?.dx||0)*.003)
+    ctx.scale(growth+.033*b,growth-.046-.029*b+.058*(pose?.rebound||0))
+    const slack=.5+.5*Math.sin(seed*1.37)
+    const dome=filmContour(seed,69-3*slack+a,d,vent*.65+.28*slack)
     ctx.save()
     ctx.translate(2,5-d*4)
-    fill(dome,'#50342585')
-    stroke(dome,'#55382342',6)
+    fill(dome,'#583b2578')
+    stroke(dome,'#59381f2b',4)
     ctx.restore()
-    const body=ctx.createRadialGradient(-12+10*b,-9+6*a,3,-2,-2,75)
-    body.addColorStop(0,'#eddabb')
-    body.addColorStop(.42,material===0?(b>0?'#a4e5dd':'#aed4e3'):mid)
-    body.addColorStop(.69,low)
-    body.addColorStop(.85,ink)
-    body.addColorStop(.98,light)
+    // Painted bands follow the compressed cap, with the weld staying on the sheet.
+    const body=ctx.createLinearGradient(-19,-65,10,66)
+    body.addColorStop(0,light)
+    body.addColorStop(.33,mid)
+    body.addColorStop(.71,mid)
+    body.addColorStop(1,low)
     fill(dome,body)
     ctx.save()
     ctx.clip(dome)
-    const glaze=ctx.createLinearGradient(0,-68,0,62)
-    glaze.addColorStop(0,'#faffffed')
-    glaze.addColorStop(.37,mid+'6d')
-    glaze.addColorStop(.66,'#fff5d31f')
-    glaze.addColorStop(1,ink+'70')
-    fill(dome,glaze)
+    ctx.save()
+    ctx.translate(0,-d*13)
+    fill('M-78 14 Q-18 47 38 23 Q57 16 77 -13 L80 82 H-80Z',low+'c9')
+    fill('M-74 -5 Q-45 -36 2 -30 Q49 -28 71 -4 L72 -80 H-78Z',light+'67')
+    ctx.restore()
     if(charge){
       const hot=ctx.createRadialGradient(-21,-23,4,0,0,73)
       hot.addColorStop(0,'#fff9be')
@@ -249,47 +254,65 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
       fill(dome,hot)
       ctx.restore()
     }
-    ctx.save()
-    ctx.rotate(.16*b)
-    ctx.translate(0,-d*19)
-    fill('M-73 28 Q-67 -31 14 -26 Q58 -23 70 2 L68 -76 H-72Z','#ffffff30')
-    ctx.restore()
-    if(d>.01){
+    // The near side sinks under the touch and light gathers on the far side.
+    const dx=pose?.dx||0,dy=pose?.dy||0
+    const shine=(x,y,w,h,core,halo)=>{
       ctx.save()
-      ctx.translate((pose.dx||0)*.28,(pose.dy||0)*.18)
-      ctx.rotate(-.13+a*.1)
-      ctx.globalAlpha*=Math.min(1,d*2.2)
-      ctx.scale(.5+.53*d,.50+.62*d)
-      const dip=new Path2D('M-49 -7 C-45 -41 39 -43 49 -10 C63 30 4 41 -32 28 Q-57 19 -49 -7Z')
-      const dent=ctx.createLinearGradient(0,-32,0,33)
-      dent.addColorStop(0,shade)
-      dent.addColorStop(.5,warm?'#ffc54a':'#c0c8b6')
-      dent.addColorStop(.95,'#fff7d8')
-      fill(dip,dent)
-      stroke('M-42 -17 Q-6 -45 39 -21',shade+'cf',5)
-      stroke('M-39 22 Q1 46 42 17','#fffdf1',5+load*2)
+      ctx.translate(x,y)
+      ctx.scale(w,h)
+      const spot=ctx.createRadialGradient(0,0,0,0,0,1)
+      spot.addColorStop(0,core)
+      spot.addColorStop(.48,halo)
+      spot.addColorStop(1,'#ffffff00')
+      ctx.fillStyle=spot
+      ctx.fillRect(-1,-1,2,2)
       ctx.restore()
     }
+    if(d>.01){
+      ctx.save()
+      ctx.translate(dx*.49,dy*.49)
+      ctx.globalAlpha*=d
+      ctx.scale(.58+.53*d,.52+.45*d)
+      const dip=ctx.createRadialGradient(0,-7,1,0,0,59)
+      dip.addColorStop(0,shade+'a5')
+      dip.addColorStop(.53,shade+'78')
+      dip.addColorStop(.77,light+'c9')
+      dip.addColorStop(1,light+'00')
+      ctx.fillStyle=dip
+      ctx.fillRect(-62,-62,124,124)
+      shine(0,36,43,15,'#ffffffe0','#ffffff85')
+      ctx.restore()
+      stroke(dome,light+'ac',d*(7+load*5))
+    }
     ctx.save()
-    ctx.rotate(.25*b)
-    ctx.translate(-32-d*20,-36+d*19)
-    ctx.rotate(-.68-.65*d)
-    ctx.scale(1+.13*a-.37*d,1-.5*d)
-    fill('M-25 -1 C-18 -17 19 -16 24 -5 C29 8 7 5 -5 10 C-19 17 -31 11 -25 -1','#fffef9')
+    ctx.rotate(-.74+.13*b)
+    ctx.translate(-d*dx*.19,-d*dy*.16)
+    ctx.translate(a*6,d*14)
+    ctx.scale(1+b*.15,1-d*.32)
+    fill('M-35 -38 Q-28 -55 -6 -54 Q9 -53 4 -44 Q1 -39 -11 -37 L-27 -32 Q-40 -29 -35 -38','#fffdf3')
+    dot(ctx,16,-48,5.5,5,'#fffdf3')
+    stroke('M-14 50 Q10 54 30 43',light+'c9',6)
     ctx.restore()
-    dot(ctx,-51-d*7,2+10*a,5.4,7.5,'#fffdf1ea',.2)
-    dot(ctx,-4+24*d+6*b,-51+11*d,7+10*d,4.3,'#ffffffcb',-.23+.72*d)
+    ctx.restore()
+    // Creases at the weld stay short and follow each pocket's contour.
     ctx.save()
-    ctx.rotate(.18*a)
-    ctx.translate(6*d,-13*d)
-    fill('M8 55 Q43 46 51 14 Q55 6 58 15 Q54 51 15 61 Q1 62 8 55',warm?'#fff4aa':'#e4ffffe8')
-    stroke('M25 44 Q34 38 39 30','#fffefa9a',4)
+    ctx.rotate(seed)
+    ctx.globalAlpha*=.27+.32*d
+    for(let k=0;k<5;k++){
+      ctx.rotate(1.24+.26*a)
+      const h=6+3*Math.sin(seed+k)+slack*5
+      if(k%2===0 && !charge){
+        stroke('M'+(67-h)+' 3 Q62 7 73 6','#faffffab',2.6)
+        stroke('M61 11 Q69 10 75 13','#81583568',2)
+      }
+      stroke('M'+(68-h)+' -4 Q68 0 75 1','#82533255',2.4)
+      stroke('M'+(68-h)+' -6 Q68 -1 75 -1','#fff6deac',2)
+    }
     ctx.restore()
-    ctx.restore()
-    stroke(dome,shade,6.5)
+    stroke(dome,shade,5.6)
     ctx.save()
     ctx.clip(dome)
-    stroke(dome,light+'b3',9)
+    stroke(dome,light+'82',8)
     ctx.restore()
   }
   ctx.restore()
@@ -476,7 +499,8 @@ export function fillSheet(ctx,game){
       ctx.translate(c.x-78,c.y-78)
       const seam=new Path2D('M-55 -6 Q-21 -11 -8 -47 Q-10 -14 13 -15 Q5 3 54 7 Q12 8 5 45 Q4 5 -55 -6')
       ctx.rotate(Math.PI*.5*(c.i%4)+.14*Math.cos(c.i*3))
-      ctx.fillStyle='#69452f47'
+      ctx.globalAlpha*=.44
+      ctx.fillStyle='#22495647'
       ctx.fill(seam)
       ctx.lineCap='round'
       ctx.strokeStyle='#fffae482'
