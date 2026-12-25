@@ -33,7 +33,7 @@
     "sizes": [165, 174, 176, 178, 178, 178, 187]
   },
   "language": { "tapMs": 132, "holdMs": 520, "waveMs": 590,
-    "idle": { "loadMs": 1200, "waveEveryMs": 1350, "waveStepMs": 110, "everyMs": 2300, "quietMs": 1500, "refillMs": 3600, "lights": 16, "lightSpeed": 9, "glow": 0.8 },
+    "idle": { "loadMs": 450, "waveEveryMs": 1350, "waveStepMs": 110, "everyMs": 2300, "quietMs": 1500, "refillMs": 3600, "lights": 16, "lightSpeed": 9, "glow": 0.8 },
     "film": {
       "vi": { "light": [255, 236, 190] },
       "en": { "light": [255, 222, 233] },

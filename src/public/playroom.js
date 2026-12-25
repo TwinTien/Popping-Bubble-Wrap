@@ -136,14 +136,14 @@ export function giftPose(game,t,reduced){
 }
 
 export function makeLookout(stage,art,game){
-  const peek=document.createElement('div')
+  const peek=document.createElement('span')
   peek.id='lookout'
   peek.hidden=true
   peek.setAttribute('aria-hidden','true')
   const portrait=document.createElement('canvas')
   portrait.width=portrait.height=180
   peek.append(portrait)
-  stage.append(peek)
+  stage.querySelector('#chest').prepend(peek)
   let last=-1,previous=-Infinity
   return (t,reduced)=>{
     const pose=giftPose(game,t,reduced)
@@ -159,7 +159,7 @@ export function makeLookout(stage,art,game){
       const g=portrait.getContext('2d')
       g.setTransform(1,0,0,1,90,90)
       g.clearRect(-90,-90,180,180)
-      g.scale(1.64,1.64)
+      g.scale(1.35,1.35)
       drawToy(g,art[id],id,cycle,false)
       previous=t;last=id
     }
@@ -191,6 +191,7 @@ export function morningRoom(stage,game,art,sound,select){
   })
   for(const [key,label] of [['relax','Bóp tùy thích'],['mystery','Kiện bí ẩn'],['','Chơi lại từ đầu']]){
     const btn=document.createElement('button')
+    btn.dataset.mode=key
     btn.textContent=tr(label)
     btn.onclick=()=>{room.remove();select(key)}
     card.append(btn)

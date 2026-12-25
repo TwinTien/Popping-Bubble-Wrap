@@ -12,11 +12,12 @@ import { huskImages } from '../public/language.js'
 
 const assets = new URL('../public/assets/', import.meta.url)
 const { dream } = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url), 'utf8'))
-const names = [...new Set(['wrap.png', 'memory-toys.png', ...introImages, ...dream.family, ...huskImages, ...endingImages])].filter(name => name.endsWith('.png'))
+const endingOnly = process.argv.includes('--ending-only')
+const names = [...new Set(['wrap.png', 'memory-toys.png', ...introImages, ...dream.family, ...huskImages, ...endingImages])].filter(name => name.endsWith('.png') && (!endingOnly || name.startsWith('ending/')))
 // 1 is lossless in Chromium. Toys and small husks are shown at full size on transparent edges.
 const quality = name => {
   if (name === 'memory-toys.png' || /husk\d/.test(name)) return 1
-  return endingImages.includes(name) && !introImages.includes(name) ? .76 : .98
+  return endingImages.includes(name) && !introImages.includes(name) ? .62 : .98
 }
 const browser = [process.env.BROWSER_PATH,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
@@ -24,7 +25,7 @@ const browser = [process.env.BROWSER_PATH,
 if (!browser) throw new Error('Install Edge or Chrome, or set BROWSER_PATH')
 
 const profile = mkdtempSync(join(tmpdir(), 'pack-images-'))
-const manifest = {}
+const manifest = endingOnly ? JSON.parse(readFileSync(new URL('packed/manifest.json', assets), 'utf8')) : {}
 let child
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'), name = names[url.searchParams.get('i')]

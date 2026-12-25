@@ -76,6 +76,7 @@ export function createParcelLabel(g,art){
     g.translate(0,-pivot)
   }
   return (game,t,profile,reduced,pose)=>{
+    const night=game.extraMode==='mystery', sea=game.endless
     const near=(t-game.nearAt)/430
     const wobble=!reduced && near>=0 && near<1 ? Math.sin(near*19)*(1-near) : 0
     g.save()
@@ -87,16 +88,16 @@ export function createParcelLabel(g,art){
     g.shadowOffsetY=7
     const cream=g.createLinearGradient(0,-105,0,105)
     cream.addColorStop(0,'#fffdf0')
-    cream.addColorStop(1,'#ffe3a5')
+    cream.addColorStop(1,night?'#ffda8e':sea?'#c4fff2':'#ffe3a5')
     g.fillStyle=cream
     g.fill(paper)
     g.shadowColor='transparent'
-    g.strokeStyle='#874518'
+    g.strokeStyle=night?'#743558':sea?'#184f66':'#874518'
     g.lineWidth=6
     g.stroke(paper)
     g.save()
     g.setLineDash([11,9])
-    g.strokeStyle='#cb8846'
+    g.strokeStyle=night?'#b55f4b':sea?'#39a0a6':'#cb8846'
     g.lineWidth=3
     g.stroke(stitch)
     g.beginPath()
@@ -107,14 +108,16 @@ export function createParcelLabel(g,art){
     g.save()
     g.translate(-279,18)
     g.rotate(-.29)
-    g.strokeStyle=g.fillStyle='#9b351dd6'
+    g.strokeStyle=g.fillStyle=night?'#ffdc85':sea?'#117a88':'#9b351dd6'
     g.lineWidth=5
     for(const r of [53,42]){
       g.beginPath()
       g.arc(0,0,r,0,2*Math.PI)
       g.stroke()
     }
-    g.fill(new Path2D('M0 -30 L8 -10 30 -9 13 5 18 27 0 15 -18 27 -13 5 -30 -9 -8 -10Z'))
+    g.fill(new Path2D(night?'M7 -29A29 29 0 1 0 29 10Q-7 14 7 -29Z':
+      sea?'M-32 4H32L19 21H-18ZM-3 -30V0H-24ZM3 -19L23 0H3Z':
+      'M0 -30 L8 -10 30 -9 13 5 18 27 0 15 -18 27 -13 5 -30 -9 -8 -10Z'))
     for(const y of [-14,0,14]){
       g.beginPath()
       g.moveTo(49,y)

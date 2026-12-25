@@ -1,7 +1,7 @@
 import { Game } from './game.js'
 
 export const toyNames = ['Vịt cao su','Trống bỏi','Ếch lên cót','Lật đật','Thú ảo','Còi chim đất','Máy xếp hình']
-export const materials = ['Bạc','Ngọc','Mật ong','Pha lê']
+export const materials = ['Bạc','Ngọc','Mật ong','Pha lê','Ánh trăng','Biển xanh']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
 export const parcelScale = 1.37
 export const filmArea = {
@@ -154,7 +154,8 @@ export class Cascade extends Game {
       i, col:i%cols, row:Math.floor(i/cols),
       x:157+(i%cols)*156.55, y:554+Math.floor(i/cols)*156.55
     }))
-    const grid={level,difficulty,cols,rows,cells,material:[0,1,3][difficulty],giant:null}
+    const material=this.endless ? 5 : this.extraMode==='mystery' ? 4 : [0,1,3][difficulty]
+    const grid={level,difficulty,cols,rows,cells,material,giant:null}
     const hard=difficulty===2
     const left=Math.random()<.5
     const place=(toy,side)=>{

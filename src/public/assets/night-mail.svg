@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 880">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#131638"/><stop offset=".27" stop-color="#584291"/><stop offset=".58" stop-color="#995299"/><stop offset=".88" stop-color="#332761"/><stop offset="1" stop-color="#161738"/>
+  </linearGradient>
+  <radialGradient id="glow"><stop stop-color="#ffc278" stop-opacity=".58"/><stop offset="1" stop-color="#ef84cb" stop-opacity="0"/></radialGradient>
+  <linearGradient id="moon" x2=".4" y2="1"><stop stop-color="#ffffdd"/><stop offset="1" stop-color="#ffc058"/></linearGradient>
+  <path id="star" d="M0-7Q1-1 5 0Q1 1 0 7Q-1 1-5 0Q-1-1 0-7" fill="#ffe6a4"/>
+  <pattern id="dust" width="99" height="87" patternUnits="userSpaceOnUse" fill="#fff3db">
+   <circle cx="22" cy="67" r="1.2"/><circle cx="77" cy="37" r="1"/><circle cx="43" cy="31" r=".7"/><circle cx="93" cy="9" r="1.3"/><circle cx="3" cy="48" r=".9"/><use href="#star" transform="translate(55 6) scale(.55)"/>
+  </pattern>
+  <path id="cloud" d="M-5 0Q22-25 43-5C42-35 92-41 99-17Q120-24 131-8Q156-14 170 8H-5Z"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H400V880H0Z"/>
+ <path fill="url(#dust)" d="M0 0H400V880H0Z"/>
+ <circle cx="91" cy="114" r="75" fill="url(#glow)"/>
+ <path d="M95 88A24 24 0 1 0 113 123Q79 126 95 88Z" transform="translate(10 10) scale(.86)" fill="url(#moon)" stroke="#ffc26b" stroke-width="1.6"/>
+ <use href="#star" x="104" y="105"/><use href="#star" x="50" y="74"/>
+ <path d="M142 55L192 70L229 36L288 62L312 101L286 135L303 153M192 70L211 91" stroke="#f0bdff" stroke-opacity=".55" fill="none"/>
+ <g fill="#fff0c0"><circle cx="142" cy="55" r="2"/><circle cx="192" cy="70" r="3"/><circle cx="288" cy="62" r="2.5"/><circle cx="286" cy="135" r="2"/></g>
+ <use href="#star" x="229" y="36"/><use href="#star" x="312" y="101"/><use href="#star" x="303" y="153"/>
+ <g stroke="#bd94da" stroke-width="1.4" fill="#7560aa">
+  <use href="#cloud" transform="translate(-17 171)"/><use href="#cloud" transform="translate(419 176) scale(-1 1)"/>
+ </g>
+ <g fill="#30265c" stroke="#695397" stroke-width="2">
+  <use href="#cloud" transform="translate(-25 695)"/><use href="#cloud" transform="translate(435 695) scale(-1 1)"/>
+ </g>
+ <path d="M-20 800Q60 720 131 766T260 764T420 784" stroke="#e1a8fc" stroke-opacity=".6" stroke-dasharray="4 6" fill="none"/>
+ <use href="#star" x="97" y="754"/><use href="#star" x="304" y="746"/>
+ <use href="#cloud" transform="translate(-5 841) scale(1.4)" fill="#483775"/>
+ <use href="#cloud" transform="translate(404 851) scale(-1.6 1.2)" fill="#312a61"/>
+ <path d="M0 839Q42 801 85 837Q127 816 165 853Q195 827 231 848Q277 791 344 828Q380 817 400 808V880H0Z" fill="#181b40"/>
+</svg>

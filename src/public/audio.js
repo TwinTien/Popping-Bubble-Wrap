@@ -95,7 +95,8 @@ export class Sound {
     const ctx = this.ctx
     if (!ctx) return
     if (this.cfg.freePlay || effectsOnly) {
-      this.toys = makeToyBuffers(ctx)
+      this.toys = []
+      let fallback
       if (!effectsOnly) await this.loadPops(asset)
       await Promise.all([[0, duckSound], ...toySounds.map((name,i)=>[i+1,name])].map(async ([id, file]) => {
         try {
@@ -104,6 +105,8 @@ export class Sound {
           const decoded = await ctx.decodeAudioData(await response.arrayBuffer())
           this.toys[id] = id === 0 ? duckCue(ctx, decoded) : decoded
         } catch (err) {
+          fallback ??= makeToyBuffers(ctx)
+          this.toys[id] = fallback[id] ?? fallback.at(-1)
           console.warn('Using synthesized fallback for ' + file, err)
         }
       }))

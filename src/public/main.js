@@ -80,7 +80,7 @@ async function boot() {
   if (cfg.freePlay) {
     el('stage').classList.add('boc')
     // Rounded, embossed stitches scale with the face of each control.
-    for(const [id,w,r] of [['pause',100,42],['sound',100,42],['help',100,42],['action',345,28],['nextParcel',322,42],['parcelMode',438,42],['turns',255,40]]){
+    for(const [id,w,r] of [['pause',100,42],['sound',100,42],['help',100,42],['action',345,28],['nextParcel',322,42],['parcelMode',438,42],['turns',255,40],['back',400,38],['resume',670,38],['reset',670,38],['retrySheet',540,38]]){
       const inset=id==='turns'?11:9
       const rect='<rect x="'+inset+'" y="'+inset+'" width="'+(w-2*inset)+'" height="'+(100-2*inset)+'" rx="'+r+'"'
       const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' 100" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-dasharray="10 11">'+rect+' stroke="#ac571c" stroke-opacity=".7" stroke-width="6"/>'+rect+' stroke="'+(id==='turns'?'#dc821a':'#fff2bc')+'" stroke-width="3.5"/></svg>'
@@ -94,7 +94,7 @@ async function boot() {
     canvas.setAttribute('aria-label', 'Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ.')
   }
   const selection = !!opened.picked
-  const breathe = () => selection && new Promise(done => setTimeout(done, 40))
+  const breathe = () => selection && new Promise(done => setTimeout(done, 0))
   const pulse = (pattern) => {
     if (navigator.maxTouchPoints > 0 && navigator.vibrate) {
       try { navigator.vibrate(pattern) } catch { /* Optional device feedback. */ }
@@ -109,13 +109,13 @@ async function boot() {
     // A suspended audio decoder must not gate the language screen.
     const audioReady=sound.prepare(asset).catch(err => console.warn('Audio unavailable',err))
     if(!cfg.freePlay) await audioReady
-    const [parcel, duck, domes, wrap, scene, toys, prepared] = await Promise.all([
+    const [parcel, duck, domes, wrap, scene, art, prepared] = await Promise.all([
       cfg.freePlay ? null : loadImage('parcel.png'),
       cfg.freePlay ? null : loadImage('duck.png'),
       cfg.freePlay ? null : loadImage('domes.webp'),
       cfg.freePlay ? null : loadImage('wrap.png'),
       cfg.freePlay ? loadImage('board.webp') : null,
-      cfg.freePlay ? loadImage('memory-toys.png') : null,
+      cfg.freePlay ? loadImage('memory-toys.png').then(toyArt) : [],
       selection ? prepareIntro(canvas, sound, cfg.dream, loadImage, asset).catch(err => {
         console.warn('Intro unavailable, continuing to the board', err)
         return null
@@ -134,8 +134,6 @@ async function boot() {
       sound.play(event, ...args)
       haptics(event, ...args)
     }, cfg.quickStart ? null : storage, reload)
-    await breathe()
-    const art = scene ? await toyArt(toys) : []
     await breathe()
     const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
     // Deal and paint the first board and the stream now. Doing it after the language dome bursts
@@ -172,6 +170,22 @@ async function boot() {
   let sequence, tape, autoPaused = false, ending=false, endingArt
   const peek=scene?makeLookout(stage,art,game):null
   const motionPref=matchMedia('(prefers-reduced-motion: reduce)')
+  // Only one board callback may be pending. Input bypasses the ambient timer.
+  let raf=0, ambientTimer=0, lastPaint=-Infinity
+  function stopFrames(){
+    cancelAnimationFrame(raf)
+    clearTimeout(ambientTimer)
+    raf=ambientTimer=0
+    lastPaint=-Infinity
+    fps?.(null)
+  }
+  function queueFrame(delay=0){
+    if(paused || document.hidden || !el('outOfMoves').hidden || raf) return
+    if(ambientTimer) clearTimeout(ambientTimer)
+    ambientTimer=0
+    if(delay) ambientTimer=setTimeout(()=>queueFrame(),delay)
+    else raf=requestAnimationFrame(frame)
+  }
   function chooseMode(key,level=0){
     resume()
     game.playMode(key,clock(),level)
@@ -183,6 +197,7 @@ async function boot() {
     ending=true
     frozen=clock()
     paused=true
+    stopFrames()
     game.awake=true
     game.save()
     sound.quietTurn(false)
@@ -268,10 +283,11 @@ async function boot() {
     refreshSheet()
   }
   function refreshSheet() {
+    stage.dataset.theme=game.extraMode
     el('lookout').hidden=true
     el('parcelMode').classList.toggle('long',game.difficulty===1 || !!game.giant)
     el('parcelMode').textContent=(game.giant?tr('Siêu khó'):[tr('Dễ'),tr('Trung bình'),tr('Khó')][game.difficulty])+' '+(game.level+1)+'/'+parcels.length+' ▾'
-    el('goalText').textContent=game.giant?tr('3 món trong 2 lớp, dùng chung 24 lượt'):game.second?tr('18 ô của hai món'):tr('9 ô')
+    el('goalText').textContent=game.giant?tr('3 món trong 2 lớp'):game.second?tr('18 ô của hai món'):tr('9 ô')
     el('airHelp').textContent=game.level===5?tr('Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.'):game.giant?tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.'):game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
     el('goalText').parentElement.hidden=game.endless
     el('toyHelp').hidden=!game.prizes.length
@@ -284,7 +300,7 @@ async function boot() {
     el('limitText').textContent=game.endless?'∞':game.limit+tr(' lượt')
     canvas.dataset.level = game.level
     canvas.setAttribute('aria-label', (game.cells.length-(game.giant?3:0)) + tr(' bóng. Nhấn giữ để bóp.'))
-    el('chest').textContent = game.chestLabel(clock())
+    el('giftCount').textContent = game.chestLabel(clock())
     lastStatus = ''
   }
   if (scene) {
@@ -299,7 +315,7 @@ async function boot() {
         console.warn('Intro unavailable, continuing to the board', err)
       }
     }
-    sheet?.drop()
+    sheet?.drop(true)
     offset = performance.now()
     paused = false
     canvas.hidden = false
@@ -330,6 +346,7 @@ async function boot() {
     extras.className='levels extras'
     for(const [key,title] of [['relax','Bóp tùy thích'],['mystery','Kiện bí ẩn']]){
       const btn=document.createElement('button')
+      btn.dataset.mode=key
       btn.textContent=tr(title)
       btn.onclick=()=>chooseMode(key)
       extras.append(btn)
@@ -342,6 +359,7 @@ async function boot() {
       el('overlay').hidden=true
       extras.hidden=!game.awake
       el('packages').hidden=false
+      el('packages').querySelector('article').scrollTop=0
       for(const button of document.querySelectorAll('[data-pack]')){
         const d=Number(button.dataset.pack)
         button.setAttribute('aria-current',String(!game.extraMode && d===game.level))
@@ -350,7 +368,7 @@ async function boot() {
           chooseMode('',d)
         }
       }
-      el('closePacks').focus()
+      el('closePacks').focus({preventScroll:true})
     }
     el('closePacks').onclick=resume
     el('chest').hidden = false
@@ -402,7 +420,7 @@ async function boot() {
         },reduced)
         list.append(button)
       })
-      el('back').focus()
+      el('back').focus({preventScroll:true})
     }
     el('back').onclick = resume
   }
@@ -434,13 +452,13 @@ async function boot() {
     for(const c of cells){
       let timer
       c.onpointerdown=e=>{
-        if(c.classList.contains('flat')) return
+        if(c.classList.contains('flat') || c.classList.contains('pinch')) return
         c.setPointerCapture(e.pointerId)
         lesson.touch()
         c.classList.add('pinch')
         timer=setTimeout(()=>{
           c.classList.remove('pinch')
-          if(c.classList.contains('flat')) return
+          if(!c.isConnected || practice.hidden || c.classList.contains('flat')) return
           burst(c)
           lesson.hit(c)
         },cfg.pressMs)
@@ -460,17 +478,21 @@ async function boot() {
     pulse(0)
     if (game.drag) game.up(frozen, game.drag.id, true)
     paused = true
+    stopFrames()
     sound.ctx?.suspend().catch(() => {})
     if (capture || sequence) {
       el('stage').inert = true
       if (capture && !autoPaused) fps?.setPaused(true)
       return
     }
+    controls.forEach(id=>{el(id).inert=true})
     if(scene){
       let instructions=storyHelp
       if(game.endless){
         instructions=tr('Không giới hạn lượt. Mở hết vùng đồ chơi để cuộn lên và chơi lớp bên dưới. Qua màn 7 sẽ trở lại màn 1.')
-      }else if(!stream || game.extraMode || game.moreLayers){
+      }else if(game.level>=5){
+        instructions=tr('Bơm lại hoặc hết lượt sẽ quay về lớp 1. Đồ chơi đã nhận vẫn được giữ.')
+      }else if(!stream || game.extraMode){
         instructions=tr('Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.')
       }
       el('parcelHelp').textContent=instructions
@@ -486,11 +508,13 @@ async function boot() {
   }
   function resume() {
     fps?.setPaused(false)
+    if(!sequence && !ending) controls.forEach(id=>{el(id).inert=false})
     el('stage').inert = false
     el('packages').hidden=true
     el('shelf').hidden = true
     offset = performance.now() - frozen
     paused = false
+    queueFrame()
     el('overlay').hidden = true
     practice.hidden=true
     sound.unlock()
@@ -500,6 +524,7 @@ async function boot() {
     sound.unlock()
     if (scene) newSheet(false)
     else game.start(clock())
+    queueFrame()
     el('action').hidden = !cfg.freePlay
   }
   function toggleCapture() {
@@ -514,6 +539,7 @@ async function boot() {
     sound.unlock()
     newSheet(false)
     el('outOfMoves').hidden=true
+    queueFrame()
     controls.forEach(id=>{el(id).inert=false})
   }
   el('help').onclick = () => pause(true)
@@ -535,6 +561,8 @@ async function boot() {
     if (!sound.muted) sound.play('turn')
   }
   document.addEventListener('visibilitychange', () => {
+    if(document.hidden) stopFrames()
+    else queueFrame()
     if (ending) return
     if (sequence) {
       if (document.hidden && !paused) {
@@ -565,6 +593,7 @@ async function boot() {
   }
   canvas.onpointerdown = (e) => {
     if (paused || sequence || e.button !== 0) return
+    queueFrame()
     e.preventDefault()
     if (sound.ctx?.state === 'suspended') sound.unlock()
     const t=clock()
@@ -588,7 +617,11 @@ async function boot() {
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     if (!paused && !sequence) game.up(clock(), e.pointerId, true)
   }
-  function frame() {
+  function frame(now=performance.now()) {
+    raf=0
+    if(document.hidden) return
+    if(scene && now-lastPaint<15) return queueFrame()
+    lastPaint=now
     if (!paused && el('outOfMoves').hidden) {
       const t = clock()
       if (!sequence) {
@@ -604,13 +637,12 @@ async function boot() {
       }
       if (sequence && betweenFrames(t)) {
         fps?.(tr('Chuyển cảnh'))
-        requestAnimationFrame(frame)
+        queueFrame()
         return
       }
       if (scene) {
         if(!stream && game.lastStorySheet && t>=game.arrival+1100){
           wake()
-          requestAnimationFrame(frame)
           return
         }
         if((!stream || game.extraMode || game.moreLayers) && game.advanceIfReady(t,motionPref.matches)) refreshSheet()
@@ -630,11 +662,11 @@ async function boot() {
           controls.forEach(id=>{el(id).inert=true})
           sound.play('emptySheet')
           el('outOfMoves').hidden=false
-          el('retrySheet').focus()
+          el('retrySheet').focus({preventScroll:true})
         }
         el('chest').classList.toggle('earned', (game.endless || game.newStickers.length>0) && t>=game.arrival && t-game.arrival<1100)
         const label=game.chestLabel(t)
-        if (el('chest').textContent!==label) el('chest').textContent=label
+        if (el('giftCount').textContent!==label) el('giftCount').textContent=label
       }
       const active =
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
@@ -664,8 +696,10 @@ async function boot() {
           won: 'Bạn đã nhận được Vịt!',
         }[game.mode]
       }
+      if(!el('outOfMoves').hidden) return stopFrames()
+      const resting=scene && !active && !sequence
+      queueFrame(resting ? (game.canReuseSheet(t) && el('lookout').hidden ? 125 : 50) : 0)
     } else fps?.(null)
-    requestAnimationFrame(frame)
   }
   for (const id of ['pause', 'sound', 'help']) el(id).hidden = false
   el('intro')?.remove()

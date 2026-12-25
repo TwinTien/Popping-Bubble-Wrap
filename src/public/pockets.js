@@ -5,7 +5,9 @@ const skins=[
   ['#c4e4d6','#306663','#f5fff2','#9aedcc','#53bfaa','#83b8a8'],
   ['#c9def1','#405d88','#f5fbff','#a7d9ff','#669fe3','#93afcf'],
   ['#f6da95','#ac6727','#fffbd9','#ffdc78','#ef9e3e','#deb473'],
-  ['#e3d7ed','#64487c','#fff9ff','#d7b6ff','#ae86de','#aa99c4']
+  ['#e3d7ed','#64487c','#fff9ff','#d7b6ff','#ae86de','#aa99c4'],
+  ['#50518c','#312450','#fff5eb','#e7c5ff','#9965da','#8277ac'],
+  ['#b7f3ea','#176185','#fffef0','#8ef1ff','#27b4dd','#6ac1cf']
 ]
 function dot(ctx,x,y,rx,ry,fill,angle=0){
   ctx.beginPath()
@@ -397,8 +399,98 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce){
 }
 // Use only the cardboard from the old still. Keep transparent space around
 // the flaps so the stream can pass behind the sheet throughout play.
-export function emptyBox(scene){
-  const bed=document.createElement('canvas')
+// Printed once, before the renderer separates the moving flaps.
+function printParcel(ctx,theme){
+  const night=theme==='mystery'
+  const ink=night?'#312044':'#783724',trim=night?'#ffc972':'#fff7d9'
+  ctx.save()
+  ctx.globalCompositeOperation='source-atop'
+  const wash=ctx.createLinearGradient(0,628,0,1642)
+  wash.addColorStop(0,night?'#433085d9':'#ffe5aec9')
+  wash.addColorStop(.5,night?'#18104dbf':'#f9985875')
+  wash.addColorStop(1,night?'#491263cc':'#ffcb87bf')
+  ctx.fillStyle=wash
+  ctx.fillRect(0,620,1080,1030)
+  const stroke=(path,color,width)=>{
+    ctx.strokeStyle=color
+    ctx.lineWidth=width
+    ctx.stroke(new Path2D(path))
+  }
+  ctx.lineJoin=ctx.lineCap='round'
+  if(night){
+    const sparkle=new Path2D('M0 -13Q2 -2 10 0Q2 2 0 13Q-2 2 -10 0Q-2 -2 0 -13')
+    ctx.fillStyle=trim
+    for(const [x,y,size] of [[360,729,.68],[728,677,.55],[200,738,.5],[310,748,.28],
+      [877,732,.64],[850,747,.3],[463,1567,.5],[620,1572,.6],[350,1559,.3],[759,1562,.36]]){
+      ctx.save()
+      ctx.translate(x,y)
+      ctx.scale(size,size)
+      ctx.fill(sparkle)
+      ctx.restore()
+    }
+  }
+  for(const [y,span] of [[651,384],[1596,400]]){
+    ctx.save()
+    ctx.translate(540,y)
+    const line='M-'+span+' 0H'+span
+    stroke(line,ink,30)
+    stroke(line,trim,24)
+    if(night){
+      stroke(line,'#9a5535',7)
+      ctx.fillStyle=trim
+      for(let x=-360;x<=360;x+=45){
+        ctx.save()
+        ctx.translate(x,0)
+        ctx.rotate(Math.PI/4)
+        ctx.fillRect(-8,-8,16,16)
+        ctx.restore()
+      }
+    }else{
+      ctx.beginPath()
+      ctx.rect(-span,-12,span*2,24)
+      ctx.clip()
+      for(let x=-span;x<span;x+=62)
+        stroke('M'+x+' 14l23 -28',(x+span)%124===0?'#14768e':'#eb5845',17)
+    }
+    ctx.restore()
+  }
+  // Wax seal and winged envelope, or a life ring with a little paper boat.
+  for(const [x,y,r] of [[270,1580,37],[810,1580,37]]){
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.scale(r/44,r/44)
+    for(const sign of [-1,1]){
+      ctx.save()
+      ctx.scale(sign,1)
+      for(let i=0;i<3;i++){
+        const p='M40 '+(i*11-10)+'q'+(23-i*5)+' 1 '+(42-i*10)+' -7'
+        stroke(p,ink,10)
+        stroke(p,trim,5)
+      }
+      ctx.restore()
+    }
+    dot(ctx,0,4,45,45,ink)
+    dot(ctx,0,0,44,44,trim)
+    dot(ctx,0,0,39,39,night?'#b52850':'#fff8dc')
+    if(night){
+      dot(ctx,0,-2,34,33,'#e64561')
+      ctx.fillStyle='#ffdf91'
+      ctx.fill(new Path2D('M-25 -14H25V15H-25Z'))
+      stroke('M-25 -14L0 3L25 -14','#a54b36',4)
+      stroke('M-24 14L-8 -2M24 14L8 -2','#a54b36',3)
+      dot(ctx,0,2,5,5,'#cc2943')
+    }else{
+      for(let i=0;i<4;i++) arcLine(ctx,35,i*Math.PI/2-.33,i*Math.PI/2+.33,'#ec5341',15)
+      dot(ctx,0,0,26,26,'#187a99')
+      ctx.fillStyle='#fff7d4'
+      ctx.fill(new Path2D('M-22 1H22L12 13H-12ZM-2 -21V-2H-17ZM2 -14L15 -2H2Z'))
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+export function emptyBox(scene,theme='',bed=document.createElement('canvas')){
   bed.width=1080
   bed.height=1920
   const ctx=bed.getContext('2d')
@@ -450,6 +542,7 @@ export function emptyBox(scene){
   ctx.fillStyle=shade
   ctx.fillRect(190,797,700,737)
   ctx.restore()
+  if(theme) printParcel(ctx,theme)
   return bed
 }
 
@@ -497,9 +590,11 @@ export function drawRoll(ctx,game,edge,progress,fresh=false){
   ctx.save()
   ctx.clip(shell)
   const strip=rollStrip(game,fresh)
-  const step=Math.PI/64
-  for(let i=0;i<64;i++){
-    const angle=(i/64-.5)*Math.PI
+  // Limit sampling to the projected diameter as the roll grows and shrinks.
+  const bands=Math.max(12,Math.min(64,Math.ceil(r*ctx.canvas.width/1530)))
+  const step=Math.PI/bands
+  for(let i=0;i<bands;i++){
+    const angle=i*step-Math.PI/2
     const y=r*Math.sin(angle)
     const next=r*Math.sin(angle+step)
     const v=(234+angle*102-progress*game.rows*156+1872)%468

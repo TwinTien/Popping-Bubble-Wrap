@@ -47,7 +47,7 @@ const first = bundle(['language', 'toy-audio', 'audio', 'opening'])
 const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending-set', 'ending', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
-    .replace('assets/gift.svg', 'data:image/svg+xml,' + read('assets/gift.svg').trim().replace(/>\s+</g,'><').replaceAll('"',"'").replaceAll('#','%23').replaceAll('<','%3C').replaceAll('>','%3E'))
+    .replace(/assets\/[\w-]+\.svg/g, name => 'data:image/svg+xml,' + encodeURIComponent(read(name).trim().replace(/>\s+</g,'><')))
     .replace(/^[ \t]+/gm,'').replace(/;\s*}/g,'}').replace(/;[ \t]+/g,';').replace(/([{:;])\s+/g,'$1') + '</style>')
 const version = JSON.parse(read('../package.json')).version
 const buildId = createHash('sha256').update(template).update(first).update(js).update(JSON.stringify(packed)).digest('hex').slice(0,6)

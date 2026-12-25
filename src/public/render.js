@@ -295,8 +295,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   if (scene) {
     canvas.width = 1300
     canvas.height = 1860
-    display.width = 1080
-    display.height = 1920
+    // Keep board coordinates fixed, but avoid a 1080p composite on small displays.
+    const pixels = Math.min(innerWidth, innerHeight * 9/16) * devicePixelRatio
+    const maxUnits = matchMedia('(pointer: coarse)').matches ? 90 : 120
+    const units = Math.max(80, Math.min(maxUnits, Math.ceil(pixels/9)))
+    display.width = units * 9
+    display.height = units * 16
   }
   const output = display.getContext('2d', { alpha: Boolean(scene) })
   // Float over the level selector without intercepting any pointer events.
@@ -321,7 +325,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     document.getElementById('stage').before(empty)
   }
   let flapLift=0
-  const paintCarton=scene && cartonParts(empty)
+  let paintCarton=scene && cartonParts(empty), cartonTheme=''
   let g = canvas.getContext('2d', { alpha: false })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
@@ -1042,9 +1046,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     const {grid,flat}=game.underlay
     if(lowerSheet?.layout!==game.underlay){
       const layer=lowerSheet?.layer ?? document.createElement('canvas')
-      layer.width=board.width
-      layer.height=board.height
+      if(!lowerSheet){
+        layer.width=board.width
+        layer.height=board.height
+      }
       const ctx=layer.getContext('2d')
+      ctx.clearRect(0,0,layer.width,layer.height)
       fillSheet(ctx,grid)
       for(const i of flat) drawPocket(ctx,grid.cells[i],grid.material,true)
       if(grid.giant) drawGiant(ctx,grid,0,true)
@@ -1055,8 +1062,13 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       filmArea.x,filmArea.y,filmArea.w,filmArea.h)
   }
   return function render(t, stream, idle = false) {
-    if (scene && stream) stream.background(t)
-    const rest = scene && stream && idle && game.canReuseSheet(t)
+    if (scene && stream && !game.extraMode) stream.background(t)
+    if (scene && cartonTheme!==game.extraMode) {
+      cartonTheme=game.extraMode
+      emptyBox(scene,cartonTheme,empty)
+      paintCarton=cartonParts(empty)
+    }
+    const rest = scene && idle && game.canReuseSheet(t)
     if (rest && restingCells === game.cells) return
     restingCells = rest ? game.cells : null
     const cols = game.cols || 5
@@ -1065,9 +1077,21 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if(lowerSheet) lowerSheet.layout=null
       fillSheet(board.getContext("2d"), game)
     }
+    const reduced = reducedMotion.matches
+    const incoming=scene ? 1-game.spreadProgress(t) : 0
+    const rolled=scene ? incoming || game.rollProgress(t) : 0
+    const burst=scene && !reduced && game.mega ? t-game.mega.t : Infinity
+    const preview=game.preview(t)
+    // Once the roll clears the box, only the toy, lower sheet and HUD are visible.
+    const kick=rolled<1 ? drawSheet(t,cols,reduced,burst,preview) : 0
+    if (scene) {
+      composite(t,cols,reduced,burst,preview,kick,incoming,rolled)
+      return
+    }
+  }
+  function drawSheet(t,cols,reduced,burst,preview) {
     const frames = cells.map((c) => game.frame(c.i, t))
     const { mode, guide, scroll, edge } = game
-    const reduced = reducedMotion.matches
     const { offsets, kick } = sheetMotion(game, t, reduced)
     const giant=game.giant
     const drawCell = (c, type) => {
@@ -1111,11 +1135,23 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       } else if (type || frames[c.i]) filmCell(c, type, frames[c.i])
     }
     g.save()
-    if (kick) {
-      g.drawImage(board, 0, 0)
-      g.translate(0, kick)
+    if (scene) {
+      // Copy only the sheet. During recoil keep the exposed edge stationary.
+      const w=Math.ceil(pitch*cols)+6, h=Math.ceil(pitch*game.rows)+6
+      if(kick){
+        const edgeY=kick>0?473:473+h-Math.ceil(-kick)-2
+        const band=Math.ceil(Math.abs(kick))+2
+        g.drawImage(board,76,edgeY,w,band,76,edgeY,w,band)
+        g.translate(0,kick)
+      }
+      g.drawImage(board,76,473,w,h,76,473,w,h)
+    } else {
+      if(kick){
+        g.drawImage(board,0,0)
+        g.translate(0,kick)
+      }
+      g.drawImage(board,0,0)
     }
-    g.drawImage(board, 0, 0)
     if (mode === 'ready')
       scope(() => {
         // The cover shows the sample's three colored pockets. Skip one unmarked row to fit 5 × 6.
@@ -1201,11 +1237,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         })
       }
     }
-    const burst=scene && !reduced && game.mega ? t-game.mega.t : Infinity
     if(scene && t<game.revealAt){
       for(const [i,at] of game.crushedAt) if(t>=at && !giant?.tiles.includes(i)) drawPocket(g,cells[i],game.material,true)
     }
-    const preview = game.preview(t)
     for (const press of game.presses.values()) {
       const c = cells[press.cell]
       if (frames[c.i] >= 12 || giant?.tiles.includes(c.i)) continue
@@ -1270,9 +1304,11 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       }
     }
     g.restore()
-    if (scene) {
-      const incoming=1-game.spreadProgress(t)
-      const rolled=incoming || game.rollProgress(t)
+    if(!scene) drawLights(t,frames,mode)
+    return kick
+  }
+  function composite(t,cols,reduced,burst,preview,kick,incoming,rolled) {
+      const giant=game.giant
       output.clearRect(0, 0, display.width, display.height)
       const boxPose=cartonMotion(game,t,reduced)
       const pad=(1-parcelScale)/2
@@ -1285,7 +1321,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       output.translate(765+boxPose.x,1360+boxPose.y)
       output.rotate(boxPose.tilt)
       output.translate(-765,-1360)
-      paintCarton(output,boxPose)
+      if(boxPose.x || boxPose.y || boxPose.tilt || boxPose.top || boxPose.bottom ||
+          boxPose.left || boxPose.right) paintCarton(output,boxPose)
       if(game.underlay && rolled>0) drawLowerSheet()
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.
@@ -1336,8 +1373,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
       }
       output.restore()
-      return
-    }
+  }
+  function drawLights(t,frames,mode) {
     monitor(t, frames)
     if (mode === 'won') confetti(t)
     for (const x of [121, 237, 338, 452, 578, 659, 820]) {
