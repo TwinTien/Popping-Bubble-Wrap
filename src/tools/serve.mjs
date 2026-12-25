@@ -30,6 +30,7 @@ const allow = new Set([
   'game.css',
   'main.js',
   'language.js',
+  'opening.js',
   'intro-art.js',
   'intro.js',
   ...[...introImages, ...deskImages].map(name => 'assets/' + name),

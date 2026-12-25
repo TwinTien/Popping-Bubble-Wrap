@@ -63,24 +63,36 @@ export class Sound {
     this.holds = new Map()
     this.toyVoices = new Map()
   }
-  async prepare(asset, { effectsOnly = false } = {}) {
+  // Enough for the language sheet: the mixer, plastic Foley and, once loaded, the recorded pops.
+  open() {
     const Context = window.AudioContext || window.webkitAudioContext
-    if (!Context) return
+    if (!Context || this.ctx) return
     const ctx = (this.ctx = new Context({ latencyHint: 'interactive' }))
     this.out = ctx.createGain()
     this.out.gain.value = this.cfg.volume
     this.out.connect(ctx.destination)
     this.connectEffects()
     this.prepareFilm()
-    if (this.cfg.freePlay || effectsOnly) {
-      this.toys = makeToyBuffers(ctx)
-      if (!effectsOnly) try {
+  }
+  loadPops(asset) {
+    return this.popsLoading ??= (async () => {
+      if (!this.ctx) return
+      try {
         const response = await fetch(asset(popSound))
         if (!response.ok) throw new Error('HTTP ' + response.status)
-        this.wrapPops = await ctx.decodeAudioData(await response.arrayBuffer())
+        this.wrapPops = await this.ctx.decodeAudioData(await response.arrayBuffer())
       } catch (err) {
         console.warn('Using synthesized pops', err)
       }
+    })()
+  }
+  async prepare(asset, { effectsOnly = false } = {}) {
+    this.open()
+    const ctx = this.ctx
+    if (!ctx) return
+    if (this.cfg.freePlay || effectsOnly) {
+      this.toys = makeToyBuffers(ctx)
+      if (!effectsOnly) await this.loadPops(asset)
       await Promise.all([[0, duckSound], [6, rattleSound]].map(async ([id, file]) => {
         try {
           const response = await fetch(asset(file))

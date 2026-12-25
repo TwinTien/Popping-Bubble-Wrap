@@ -36,16 +36,24 @@ const bundle = names => names
       .replace(/^export /gm, ''),
   )
   .join('\n')
-const js = bundle(['language', 'game', 'cascade', 'toys', 'pockets', 'rewards', 'toy-audio', 'audio', 'membrane', 'render', 'intro-art', 'intro', 'main'])
+// The language sheet comes first in the file with only its own assets, so it can be played while the
+// rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
+// names stay visible to the module that follows.
+const first = bundle(['language', 'toy-audio', 'audio', 'opening'])
+const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'render', 'intro-art', 'intro', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css') + '</style>')
 const version = JSON.parse(read('../package.json')).version
-const buildId = createHash('sha256').update(template).update(js).update(JSON.stringify(packed)).digest('hex').slice(0,6)
+const buildId = createHash('sha256').update(template).update(first).update(js).update(JSON.stringify(packed)).digest('hex').slice(0,6)
 packed.version = 'v' + version + '-' + buildId
+const early = {}, late = {}
+for (const [name, url] of Object.entries(packed.assets))
+  (name === popSound || huskImages.includes(name) ? early : late)[name] = url
 const html = template
   .replace(
     '<script type="module" src="main.js"></script>',
-    () => '<script type="module">window.packed=' + JSON.stringify(packed) + ';\n' + js + '</script>',
+    () => '<script>window.packed=' + JSON.stringify({...packed, assets:early}) + ';\n' + first + '</script>\n' +
+      '<script type="module">Object.assign(window.packed.assets,' + JSON.stringify(late) + ');\n' + js + '</script>',
   )
 mkdirSync(output, { recursive: true })
 const file = new URL(preview ? 'Sunlit.html' : 'Bup-Bup.html', output)

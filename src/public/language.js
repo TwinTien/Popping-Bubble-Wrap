@@ -1,6 +1,6 @@
 let locale = 'vi'
 const translations = {
- "Bóc Bóc! • Thùng đồ chơi": ["Pop Pop! • Toy Box", "泡泡乐 • 玩具箱"],
+ "Pop Pop! • Thùng đồ chơi": ["Pop Pop! • Toy Box", "Pop Pop! • 玩具箱"],
  "Đêm thành phố": ["City at night", "城市之夜"],
  "Chạm Sleep để bắt đầu.": ["Tap Sleep to start.", "轻触入睡开始游戏。"],
  "Kéo dao sang phải để rọc băng keo": ["Slide the cutter right to cut the tape", "向右拖动小刀划开胶带"],
@@ -141,21 +141,29 @@ export function applyLanguage(language) {
 
 // Real wrap staggers its rows, so each pocket nests between two in the next row.
 // A large dome replaces one pocket and its six neighbors. Positions are pixels from the center.
+// Seven colored pockets in one row above the choices spell Loading, then PopPop!.
 export function languageGrid(width, height) {
   const wide = width > height
-  const size = Math.min(110, wide ? width/10.6 : width/6, wide ? height/5 : height/10)
+  const size = Math.min(110, wide ? width/10.6 : width/7, wide ? height/5.3 : height/13.2)
   const line = size*Math.sqrt(3)/2
   const radius = size*.4, large = size*1.1
-  const choices = [-4,0,4].map(step => ({x:wide ? step*size : 0, y:wide ? 0 : step*line}))
-  const cells = []
-  const rows = Math.ceil((height/2+radius)/line), cols = Math.ceil((width/2+radius)/size)
+  // One row of clear pockets above the word, one below it, and one between upright choices.
+  // The word is three rows above a choice yet centered like it, so the stagger restarts there.
+  // That row sits straight above the next one and needs a full pocket of height.
+  const shift = size*(wide ? 1.45 : -.53), wordRow = wide ? -3 : -5
+  const choices = [-4,0,4].map(step => ({x:wide ? step*size : 0, y:(wide ? 0 : (step+2)*line)+shift}))
+  // Covered pockets fill the sheet until a choice takes their place.
+  const cells = [], covered = []
+  const rows = Math.ceil((height/2+radius)/line)+1, cols = Math.ceil((width/2+radius)/size)
   for(let row=-rows;row<=rows;row++) for(let col=-cols-1;col<=cols;col++) {
-    const x = (col+(row&1 ? .5 : 0))*size, y = row*line
+    const above = row <= wordRow
+    const x = (col+((row&1) !== Number(above) ? .5 : 0))*size, y = row*line-(above ? size-line : 0)+shift
     if (Math.abs(x) >= width/2+radius || Math.abs(y) >= height/2+radius) continue
-    if (choices.some(c => Math.hypot(x-c.x,y-c.y) < size*1.1)) continue
-    cells.push({x,y,col,row})
+    const choice = choices.findIndex(c => Math.hypot(x-c.x,y-c.y) < size*1.1)
+    if (choice >= 0) covered.push({x,y,col,row,choice})
+    else cells.push({x,y,col,row,slot:row === wordRow && Math.abs(col) <= 3 ? col+3 : -1})
   }
-  return {size,radius,large,choices,cells}
+  return {size,radius,large,choices,cells,covered}
 }
 
 // Clear bubbles give way quickly, resist, then strain until the film tears.
@@ -317,7 +325,10 @@ export function airPixels(size, seed, tint = [255,255,255]) {
   return data
 }
 
-export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'assets/'+name) {
+// The sheet opens at once and doubles as the loading screen. Clear pockets can be popped while the word
+// Loading ripples above them. Once the stream promise reports the game ready, the word turns into
+// the name and the languages take their places, each with a shine once it can be pressed.
+export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/'+name) {
   const root = document.querySelector('#language')
   const wrap = root.querySelector('.bubbleField')
   const stage = document.querySelector('#stage')
@@ -325,7 +336,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
   const abort = new AbortController()
   const on = (node, event, fn) => node.addEventListener(event, fn, {signal:abort.signal})
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const {holdMs,tapMs,waveMs,clear} = cfg.language
+  const {holdMs,tapMs,waveMs,clear,idle} = cfg.language
   root.style.setProperty('--wave',waveMs+'ms')
   stage.inert = true
   // Bake the burst textures once. Afterwards the GPU only moves and fades them.
@@ -378,11 +389,58 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     return ctx
   })
   bg.imageSmoothingQuality = 'high'
+  // named: the word is the game's name now. ready: the languages are on the sheet.
+  let complete = false, named = false, ready = false, readyAt = 0, wavedAt = -Infinity
+  let drawStream, streamAt = 0
+  // Plain water stands in until the stream has loaded.
+  const water = bg.createRadialGradient(90,150,10,90,160,190)
+  water.addColorStop(0,'#8fd3b6')
+  water.addColorStop(.5,'#58b3b2')
+  water.addColorStop(1,'#2f86a3')
+  // Out-of-focus lights drift behind the film.
+  const lights = ['#ffe7a0','#ffb6d2','#c8fff2','#d9c4ff'].map(color => {
+    const sheet = document.createElement('canvas')
+    sheet.width = sheet.height = 64
+    const ctx = sheet.getContext('2d'), glow = ctx.createRadialGradient(32,32,0,32,32,32)
+    glow.addColorStop(0,color)
+    glow.addColorStop(.55,color+'b0')
+    glow.addColorStop(1,color+'00')
+    ctx.fillStyle = glow
+    ctx.fillRect(0,0,64,64)
+    return sheet
+  })
+  function paintLights(seconds, fade) {
+    const {width,height} = bg.canvas
+    bg.save()
+    bg.globalCompositeOperation = 'lighter'
+    for(let i=0;i<idle.lights;i++) {
+      const seed = i*.618%1, other = i*.377%1
+      const r = 7+17*other, span = height+2*r
+      const y = height+r-((seed*span+seconds*idle.lightSpeed*(.5+seed))%span)
+      const x = ((i+.5)/idle.lights)*width+Math.sin(seconds*(.25+.3*other)+i*2)*12
+      bg.globalAlpha = fade*(.13+.13*Math.sin(seconds*(.6+seed)+i*1.7))
+      bg.drawImage(lights[i%lights.length],x-r,y-r,r*2,r*2)
+    }
+    bg.restore()
+  }
+  function paintWater(alpha) {
+    bg.save()
+    bg.globalAlpha = alpha
+    bg.fillStyle = water
+    bg.fillRect(0,0,bg.canvas.width,bg.canvas.height)
+    bg.restore()
+  }
+  function paint(seconds, now) {
+    const clear = drawStream ? filmClamp((now-streamAt)/900) : 0
+    if (clear) paintStream(seconds)
+    if (clear < 1) paintWater(1-clear)
+    if (ready) paintLights(seconds,filmClamp((now-readyAt)/900))
+  }
   function paintStream(seconds) {
     const {width,height} = bg.canvas
     bg.save()
     bg.scale(width/720,height/1280)
-    drawStream(bg, seconds)
+    drawStream(bg, seconds, idle.glow)
     bg.restore()
     let from = bg.canvas
     for(const ctx of soft) {
@@ -402,14 +460,21 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     // The slow mist needs half the frames. Leave the rest to the fingers.
     if (now-painted > 30) {
       painted = now
-      paintStream((now-started)/1000)
+      paint((now-started)/1000,now)
     }
     if (!reduced) animation = requestAnimationFrame(animate)
   }
-  if (drawStream) animate(started)
-  else bg.canvas.hidden = true
+  animate(started)
+  stream.then(draw => {
+    complete = true
+    if (!draw || dropped) return
+    drawStream = draw
+    streamAt = reduced ? -Infinity : performance.now()
+    if (reduced) paint(0,0)
+  })
   root.hidden = false
-  let active, chosen = false, grid
+  let covered = []
+  let active, chosen = false, dropped = false, touched = -Infinity, grid
   // Pocket centers, squeezes in progress, and pockets moving on their springs.
   let spots = new Map(), squeezeFrame = 0, squeezeTime = 0, crinkled = 0, popped = 0
   const squeezes = new Map(), bodies = new Map()
@@ -417,28 +482,164 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
   effects.className = 'bubbleFx'
   effects.setAttribute('aria-hidden','true')
   wrap.after(effects)
+  function place(node,x,y,r,seed) {
+    node.style.left = 'calc(50% + '+(x-r)+'px)'
+    node.style.top = 'calc(50% + '+(y-r)+'px)'
+    node.classList.add('dome')
+    node.style.removeProperty('transform')
+    spots.set(node,{x,y,r,seed})
+  }
   function fill() {
     squeezes.clear()
     bodies.clear()
     spots = new Map()
     grid = languageGrid(innerWidth, innerHeight)
     wrap.style.setProperty('--cell',grid.size+'px')
-    function place(node,x,y,r,seed) {
-      node.style.left = 'calc(50% + '+(x-r)+'px)'
-      node.style.top = 'calc(50% + '+(y-r)+'px)'
-      node.classList.add('dome')
-      node.style.removeProperty('transform')
-      spots.set(node,{x,y,r,seed})
-    }
-    grid.choices.forEach(({x,y},i)=>place(keys[i],x,y,grid.large,.15+.3*i))
-    for(const {x,y,col,row} of grid.cells) {
+    if (ready) grid.choices.forEach(({x,y},i)=>place(keys[i],x,y,grid.large,.15+.3*i))
+    covered = []
+    for(const {x,y,col,row,slot,choice} of ready ? grid.cells : [...grid.cells,...grid.covered]) {
       const cell = document.createElement('i')
       cell.setAttribute('aria-hidden','true')
       const mix = Math.abs(Math.sin(col*12.99+row*78.23)*437.5)%1
       cell.style.setProperty('--husk','var(--husk'+Math.floor(mix*huskCount)+')')
+      if (choice >= 0) covered.push([cell,choice])
+      if (slot >= 0) {
+        cell.className = 'letter tint'+slot%4
+        cell.append(document.createElement('span'))
+        print(cell,slot)
+      }
       place(cell,x,y,grid.radius,mix)
     }
     wrap.replaceChildren(...spots.keys())
+  }
+  // The sheet keeps itself company while nobody touches it. Only transforms move, as during a squeeze.
+  const later = (fn, ms) => setTimeout(()=>{ if (!dropped) fn() },ms)
+  function hop(node, delay = 0, [wide,tall] = [1.1,1.1], duration = 520) {
+    if (reduced || node.classList.contains('flat') || bodies.has(node) || active?.button === node) return
+    const motion = node.animate([{transform:'scale(1)'},{transform:'scale('+wide+','+tall+')',offset:.32},
+      {transform:'scale('+(2-wide)+','+(2-tall)+')',offset:.62},{transform:'scale(1)'}],{duration,delay,easing:'ease-in-out'})
+    motion.id = 'idle'
+  }
+  function settle(node) {
+    for(const motion of node.getAnimations()) if (motion.id === 'idle') motion.cancel()
+  }
+  // Air runs outward from a dome and lifts the pockets it passes.
+  function swell(from, delay, reach) {
+    const c = spots.get(from)
+    if (!c) return
+    for(const [cell,spot] of spots) {
+      if (cell === from || cell.tagName === 'BUTTON') continue
+      const d = Math.hypot(spot.x-c.x,spot.y-c.y)/grid.size
+      if (d > reach) continue
+      const lift = 1+.17*(1-d/(reach+1))
+      hop(cell,delay+(d-1)*85,[lift,lift],460)
+    }
+  }
+  function inflate(cell) {
+    if (chosen || !spots.has(cell) || !cell.classList.contains('flat')) return
+    cell.classList.remove('flat')
+    if (reduced) return
+    cell.animate([{transform:'scale(.7,.62)'},{transform:'scale(1.15)',offset:.45},
+      {transform:'scale(.95)',offset:.72},{transform:'scale(1)'}],{duration:460,easing:'ease-out'}).id = 'idle'
+  }
+  const shows = [
+    function name() {
+      word().forEach((cell,i)=>hop(cell,i*85,[1.2,1.24],560))
+    },
+    function invite() {
+      keys.forEach((key,i)=>{ hop(key,i*300,[1.075,.95],640); shine(key,i*300+200,800); swell(key,i*300+120,2.7) })
+    },
+  ]
+  let turn = 0
+  function play() {
+    if (dropped) return
+    if (ready && !document.hidden && !chosen && !active && !squeezes.size && performance.now()-touched > idle.quietMs)
+      shows[turn++%shows.length]()
+    setTimeout(play,idle.everyMs)
+  }
+  function print(cell, slot) {
+    const letter = (named ? 'PopPop!' : 'Loading')[slot], span = cell.firstElementChild
+    span.textContent = letter
+    span.className = 'pg'.includes(letter) ? 'low' : ''
+  }
+  const word = () => [...spots.keys()].filter(cell => cell.classList.contains('letter'))
+  // A lift and a glossy streak run through the word again and again while the game loads.
+  function waveWord() {
+    if (complete && performance.now()-started > idle.loadMs) return rename()
+    if (performance.now()-wavedAt >= idle.waveEveryMs) {
+      wavedAt = performance.now()
+      word().forEach((cell,i) => {
+        hop(cell,i*idle.waveStepMs,[1.09,1.09],520)
+        shine(cell,i*idle.waveStepMs,480)
+      })
+    }
+    later(waveWord,50)
+  }
+  // Each letter shrinks and springs back as part of the name. Nothing breaks here.
+  function rename() {
+    named = true
+    word().forEach((cell,i) => later(()=>{
+      if (!spots.has(cell)) return
+      squeezes.delete(cell)
+      cell.classList.remove('pinch','flat')
+      settle(cell)
+      if (reduced) return print(cell,i)
+      cell.animate([{transform:'scale(1)'},{transform:'scale(.25)'}],{duration:130,easing:'ease-in'}).id = 'idle'
+      later(()=>{
+        print(cell,i)
+        cell.animate([{transform:'scale(.25)'},{transform:'scale(1.25)',offset:.45},{transform:'scale(.94)',offset:.72},
+          {transform:'scale(1)'}],{duration:440,easing:'ease-out'}).id = 'idle'
+      },120)
+    },i*65))
+    later(reveal,760)
+  }
+  // The clear pockets shrink away and one large dome swells up in their place. Only a finger pops anything.
+  function reveal() {
+    ready = true
+    readyAt = performance.now()
+    keys.forEach((key,i) => later(()=>{
+      // A resize may have placed it already.
+      if (spots.has(key)) return
+      for(const [cell,choice] of covered) if (choice === i) {
+        squeezes.delete(cell)
+        cell.classList.remove('pinch')
+        spots.delete(cell)
+        bodies.delete(cell)
+        settle(cell)
+        if (reduced) cell.remove()
+        else cell.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.2)',opacity:0}],
+          {duration:200,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{}).then(()=>cell.remove())
+      }
+      place(key,grid.choices[i].x,grid.choices[i].y,grid.large,.15+.3*i)
+      wrap.append(key)
+      if (reduced) return
+      key.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.13,1.1)',opacity:1,offset:.5},
+        {transform:'scale(.95,.97)',offset:.75},{transform:'scale(1)',opacity:1}],{duration:560,easing:'ease-out'}).id = 'idle'
+      swell(key,140,2.7)
+      // Full size now: the shine says it can be pressed.
+      shine(key,540,800)
+    },i*120))
+  }
+  // A glossy streak slides across one dome and stays inside its round edge.
+  function shine(node, delay, ms) {
+    if (reduced || !spots.has(node) || node.classList.contains('flat')) return
+    const clip = document.createElement('b'), streak = document.createElement('u')
+    clip.className = 'shine'
+    clip.append(streak)
+    node.append(clip)
+    streak.animate([{transform:'translateX(-130%) skewX(-20deg)'},{transform:'translateX(230%) skewX(-20deg)'}],
+      {duration:ms,delay,easing:'ease-in-out',fill:'both'}).finished.catch(()=>{}).then(()=>clip.remove())
+  }
+  // Pockets fill from the middle outward on arrival. They can be pressed from the first frame.
+  function arrive() {
+    if (reduced) return
+    for(const [cell,{x,y}] of spots) {
+      const delay = cell.tagName === 'BUTTON' ? 0 : 60+Math.hypot(x,y)/grid.size*55
+      cell.animate([{transform:'scale(.2)',opacity:0},{transform:'scale(1.13)',opacity:1,offset:.55},
+        {transform:'scale(.96)',offset:.78},{transform:'scale(1)',opacity:1}],
+        {duration:480,delay,easing:'ease-out',fill:'backwards'}).id = 'idle'
+    }
+    setTimeout(play,1500)
   }
   // iPhone starts audio only when a finger lifts, never when it lands. Sounds sent to a sleeping
   // context would all fire at once later, so keep just the latest pop and drop the rest.
@@ -490,19 +691,26 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
   function pop(cell, squeeze) {
     squeezes.delete(cell)
     cell.classList.remove('pinch')
-    cell.classList.add('flat')
     // A longer squeeze stores more air, so it bursts harder.
     const force = Math.min(1, (performance.now()-squeeze.start)/clear.holdMs)
     if (squeeze.voiced) voice('snap',cell)
     voice('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/innerWidth)))
     buzz(cfg.haptics.popMs)
+    burst(cell, squeeze.seed, force, !squeeze.voiced)
+    // The sheet never runs out: air creeps back in.
+    later(()=>inflate(cell), cell.classList.contains('letter') ? 900 : idle.refillMs*(.8+.5*squeeze.seed))
+  }
+  function burst(cell, seed, force, light) {
+    settle(cell)
+    cell.classList.add('flat')
     if (reduced) return
     around(cell,(other,dx,dy,near)=>{
       const body = bodyOf(other), speed = clear.kick*grid.size*near*(.75+.45*force)
       body.vx += dx*speed
       body.vy += dy*speed
     })
-    burstFx(cell, squeeze.seed, force, !squeeze.voiced)
+    wakeFilm()
+    burstFx(cell, seed, force, light)
   }
   function burstFx(cell, seed, force, light) {
     const c = spots.get(cell), large = cell.tagName==='BUTTON'
@@ -577,7 +785,8 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
         (1+swell[0]*body.p).toFixed(4)+','+(1+swell[1]*body.p).toFixed(4)+')'
       else { cell.style.removeProperty('transform'); bodies.delete(cell) }
     }
-    if (squeezes.size || bodies.size || active) squeezeFrame = requestAnimationFrame(runSqueezes)
+    // A pop above may already have asked for the next frame.
+    if (!squeezeFrame && (squeezes.size || bodies.size || active)) squeezeFrame = requestAnimationFrame(runSqueezes)
   }
   function wakeFilm() {
     if (squeezeFrame || reduced) return
@@ -606,9 +815,11 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
   }
   function pinch(cell, x, y, swipe) {
     if (chosen || cell?.tagName !== 'I' || squeezes.has(cell)) return
+    touched = performance.now()
     if (cell.classList.contains('flat')) return crinkle(cell)
     const squeeze = {start:performance.now(),released:0,depth:0,voiced:!swipe,seed:spots.get(cell).seed}
     if (reduced) { pop(cell,squeeze); return }
+    settle(cell)
     placeDent(cell,x,y)
     cell.style.setProperty('--p',0)
     cell.classList.add('pinch')
@@ -658,6 +869,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     root.classList.add('falling')
     for(const cell of spots.keys()) {
       cell.classList.remove('wave')
+      settle(cell)
       cell.style.transformOrigin = '50% 50%'
     }
     const sharp = Math.min(1.5,devicePixelRatio || 1)
@@ -753,6 +965,8 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     })
   }
   fill()
+  arrive()
+  later(waveWord,450)
   on(window,'resize',()=>{ cancel(); if(!active) fill() })
   on(window,'blur',cancel)
   on(document,'visibilitychange',cancel)
@@ -789,7 +1003,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
       strokes.delete(e.pointerId)
     })
   return new Promise(resolve=>{
-    function burst(button) {
+    function choose(button) {
       const force = Math.min(1,(performance.now()-active.start)/holdMs)
       chosen = true
       abort.abort()
@@ -808,7 +1022,6 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
       // The sheet stays up while the game prepares the scene behind it.
       root.classList.add('spent')
       const burstAt = performance.now()
-      let dropped = false
       resolve({
         language:button.lang,
         age:() => performance.now()-burstAt,
@@ -829,6 +1042,8 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
     function begin(button,id,x,y) {
       if(active || chosen) return
       wake()
+      touched = performance.now()
+      settle(button)
       voice('press',-1)
       button.classList.add('pressing')
       buzz(cfg.haptics.touchMs)
@@ -843,7 +1058,7 @@ export function chooseLanguage(sound, cfg, drawStream, fps, asset = name => 'ass
         active.pressure = depth
         button.style.setProperty('--depth',depth.toFixed(3))
         voice('stretch',-1,depth)
-        if(depth>=1) burst(button)
+        if(depth>=1) choose(button)
         else active.frame=requestAnimationFrame(press)
       }
       active.frame=requestAnimationFrame(press)

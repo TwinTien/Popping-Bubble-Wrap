@@ -1,6 +1,7 @@
-import { tr, chooseLanguage, applyLanguage } from './language.js'
+import { tr, applyLanguage } from './language.js'
 import { Game } from './game.js'
-import { Sound, createHaptics } from './audio.js'
+import { createHaptics } from './audio.js'
+import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
 import { Cascade, toyNames } from './cascade.js'
 import { toyArt, drawToy, toyLines } from './toys.js'
@@ -62,77 +63,89 @@ function createFpsMeter() {
   return sample
 }
 const fps = new URLSearchParams(location.search).get('debug') === 'fps' ? createFpsMeter() : null
-const asset = (name) => window.packed?.assets[name] || 'assets/' + name
 async function loadImage(name) {
   const img = new Image()
   img.src = asset(name)
   await img.decode()
   return img
 }
+// Load and draw the first board behind the language sheet. Each step yields, so squeezes stay smooth.
 async function boot() {
-  const cfg = window.packed?.config || (await (await fetch('tuning.json')).json())
+  const opened = await opening
+  const {cfg, sound} = opened
+  opened.fps = fps
   if (cfg.freePlay) {
     el('stage').classList.add('boc')
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
   } else {
-    document.title = 'Bóc Bóc! • Mở hộp cùng Vịt'
+    document.title = 'Pop Pop! • Mở hộp cùng Vịt'
     el('stage').setAttribute('aria-label', document.title)
     canvas.setAttribute('aria-label', 'Bảng 5 cột, 6 hàng. Nhấn giữ 5 ô màu theo thứ tự Vịt vừa chỉ.')
   }
-  const sound = new Sound(cfg)
-  const selection = cfg.freePlay && !cfg.gameplayOnly
-  const [parcel, duck, domes, wrap, scene, toys, , prepared] = await Promise.all([
-    cfg.freePlay ? null : loadImage('parcel.png'),
-    cfg.freePlay ? null : loadImage('duck.png'),
-    loadImage('domes.webp'),
-    loadImage('wrap.png'),
-    cfg.freePlay ? loadImage('board.webp') : null,
-    cfg.freePlay ? loadImage('memory-toys.png') : null,
-    sound.prepare(asset).catch((err) => console.warn('Audio unavailable', err)),
-    selection ? prepareIntro(canvas, sound, cfg.dream, loadImage, asset).catch(err => {
-      console.warn('Intro unavailable, continuing to the board', err)
-      return null
-    }) : null,
-  ])
+  const selection = !!opened.picked
+  const breathe = () => selection && new Promise(done => setTimeout(done, 40))
   const pulse = (pattern) => {
     if (navigator.maxTouchPoints > 0 && navigator.vibrate) {
       try { navigator.vibrate(pattern) } catch { /* Optional device feedback. */ }
     }
   }
-  const haptics = createHaptics(cfg.haptics, (pattern) => {
-    if (!sound.muted) pulse(pattern)
-  })
-  let storage
-  try { storage = window.localStorage } catch { /* private browsing */ }
-  const reload = scene && performance.getEntriesByType('navigation')[0]?.type === 'reload'
-  const Engine = scene ? Cascade : Game
-  let warming = true
-  const game = new Engine(cfg, (event, ...args) => {
-    if (warming) return
-    sound.play(event, ...args)
-    haptics(event, ...args)
-  }, storage, reload)
-  const art = scene ? toyArt(toys) : []
-  const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
-  // Deal and paint the first board and the stream while the loading text is up. Doing it after the
-  // language dome bursts would freeze the sheet just as it should start to fall.
-  if (scene) {
-    game.sheet(0, true)
-    if (prepared) {
-      render(0)
-      prepared.art.frame(4.8, 0, sound.muted)
-      // Browsers upload a scene's pictures to the GPU only once it is on the page. Show it now,
-      // underneath the opaque language sheet, so the upload does not stall the fall.
-      if (selection && !cfg.dream.desk) {
-        for (const button of document.querySelectorAll('#intro > button')) button.hidden = true
-        el('intro').hidden = false
+  // The languages stay off the sheet until this is done, so a pick always starts the game at once.
+  const {scene, prepared, game, art, render} = await prepareGame()
+  const sheet = await opened.picked
+  if (sheet) applyLanguage(sheet.language)
+  async function prepareGame() {
+    const [parcel, duck, domes, wrap, scene, toys, , prepared] = await Promise.all([
+      cfg.freePlay ? null : loadImage('parcel.png'),
+      cfg.freePlay ? null : loadImage('duck.png'),
+      loadImage('domes.webp'),
+      loadImage('wrap.png'),
+      cfg.freePlay ? loadImage('board.webp') : null,
+      cfg.freePlay ? loadImage('memory-toys.png') : null,
+      sound.prepare(asset).catch((err) => console.warn('Audio unavailable', err)),
+      selection ? prepareIntro(canvas, sound, cfg.dream, loadImage, asset).catch(err => {
+        console.warn('Intro unavailable, continuing to the board', err)
+        return null
+      }) : null,
+    ])
+    const haptics = createHaptics(cfg.haptics, (pattern) => {
+      if (!sound.muted) pulse(pattern)
+    })
+    let storage
+    try { storage = window.localStorage } catch { /* private browsing */ }
+    const reload = scene && performance.getEntriesByType('navigation')[0]?.type === 'reload'
+    const Engine = scene ? Cascade : Game
+    let warming = true
+    const game = new Engine(cfg, (event, ...args) => {
+      if (warming) return
+      sound.play(event, ...args)
+      haptics(event, ...args)
+    }, storage, reload)
+    await breathe()
+    const art = scene ? toyArt(toys) : []
+    await breathe()
+    const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
+    // Deal and paint the first board and the stream now. Doing it after the language dome bursts
+    // would freeze the sheet just as it should start to fall.
+    if (scene) {
+      game.sheet(0, true)
+      if (prepared) {
+        await breathe()
+        render(0)
+        await breathe()
+        prepared.art.frame(4.8, 0, sound.muted)
+        // Browsers upload a scene's pictures to the GPU only once it is on the page. Show it now,
+        // underneath the opaque language sheet, so the upload does not stall the fall.
+        if (selection && !cfg.dream.desk) {
+          for (const button of document.querySelectorAll('#intro > button')) button.hidden = true
+          el('intro').hidden = false
+        }
       }
     }
+    warming = false
+    opened.showStream(prepared?.art.drawStream)
+    return {scene, prepared, game, art, render}
   }
-  warming = false
-  const sheet = selection ? await chooseLanguage(sound, cfg, prepared?.art.drawStream, fps, asset) : null
-  if (sheet) applyLanguage(sheet.language)
   if (cfg.freePlay) el('reset').textContent = tr('Bơm lại')
   const controls = ['parcelMode', 'pause', 'sound', 'help', 'action', 'chest', 'caption']
   let stream, paused = false,
@@ -489,7 +502,7 @@ async function boot() {
           cfg.freePlay ? tr('Bơm lại') : game.mode === 'play' ? 'Xem lại' : game.mode === 'won' ? tr('Ván mới') : tr('Chơi ngay')
         el('status').textContent = {
           free: tr('Bóp tự do. Còn ') + (game.popAt.length - game.count) + tr(' bóng phồng.'),
-          ready: 'Bóc Bóc!',
+          ready: 'Pop Pop!',
           guide: 'Ghi nhớ thứ tự 5 ô',
           play: 'Đã làm vỡ đúng ' + game.next + ' trên 5 ô',
           wrong: 'Chưa đúng. Xem lại từ đầu.',

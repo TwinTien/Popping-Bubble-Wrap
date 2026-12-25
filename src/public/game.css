@@ -562,6 +562,11 @@ body:has(.scenery) #stage { box-shadow: none; }
     radial-gradient(ellipse 62% 48% at 47% 40%,var(--ink) 20%,transparent),
     linear-gradient(color-mix(in srgb,var(--ink) 70%,var(--tint)),var(--tint) 78%,color-mix(in srgb,var(--ink) 45%,var(--tint)))}
 .bubbleField .flat span{opacity:0}
+/* A glossy streak inside one dome: loading for the letters, ready to press for the languages. */
+.bubbleField .shine{position:absolute;inset:3%;border-radius:50%;overflow:hidden;pointer-events:none;z-index:0}
+.bubbleField .shine u{position:absolute;top:-10%;bottom:-10%;left:0;width:55%;will-change:transform;
+  background:linear-gradient(90deg,transparent,#fff5 28%,#fffffff0 48%,#fffffff0 56%,#fff5 72%,transparent)}
+.bubbleField .flat .shine{display:none}
 /* Clear film shares the blurred stream underneath the colored pockets. */
 .bubbleField i.dome{
   /* The film between pockets leaves squeezed air room to swell. Touches go to the nearest pocket. */
@@ -582,6 +587,22 @@ body:has(.scenery) #stage { box-shadow: none; }
 }
 .bubbleField i:nth-child(3n)::before{transform:rotate(-35deg) scale(.98)}
 .bubbleField i:nth-child(5n){border-radius:52% 48% 52% 48% / 49% 53% 47% 51%}
+/* The game's name, one printed letter per pocket, in candy-tinted film. */
+.bubbleField i.tint0{--ink:#a8480a;--tint:#ffa51f;--light:#ffe390}
+.bubbleField i.tint1{--ink:#9c1748;--tint:#ff5c8d;--light:#ffc4d8}
+.bubbleField i.tint2{--ink:#4a1f9c;--tint:#9560ff;--light:#dcc6ff}
+.bubbleField i.tint3{--ink:#0b6a70;--tint:#16bfae;--light:#b9fff0}
+.bubbleField i.letter:not(.flat){background:
+    radial-gradient(ellipse 46% 36% at 62% 80%,var(--light),transparent 90%),
+    radial-gradient(circle at 46% 38%,color-mix(in srgb,var(--tint) 82%,transparent) 30%,var(--tint) 58%,color-mix(in srgb,var(--ink) 55%,var(--tint)) 72%);
+  box-shadow:inset 0 0 0 .025em #fff8,inset -.03em -.05em .08em var(--light),0 .04em .07em #0a34476b}
+.bubbleField .letter span{position:absolute;inset:0;display:grid;place-items:center;
+  font:900 .66em/1 ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;letter-spacing:0;color:#fff;
+  text-shadow:0 .05em 0 var(--ink),0 .09em .14em var(--ink)}
+.bubbleField .letter span.low{inset:-.12em 0 .12em}
+.bubbleField .letter.flat span{opacity:.7;transform:scale(.86,.8) rotate(-5deg)}
+.bubbleField .letter.flat::after{inset:4%;z-index:-1;opacity:.75;
+  background:linear-gradient(color-mix(in srgb,var(--ink) 45%,var(--tint)),var(--tint))}
 /* --p is live pressure. The film dents under the finger while trapped air swells the rim. */
 .bubbleField i.pinch::after{
   /* Dark under the finger, bright where the air is pushed: --ux and --uy point away from the touch. */

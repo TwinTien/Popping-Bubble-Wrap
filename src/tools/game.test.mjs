@@ -15,16 +15,29 @@ const cfg = { ...tuning, freePlay: false }
 
 test('the language sheet staggers its rows and seats three large domes without overlap', () => {
   for (const [w,h] of [[320,568],[390,844],[844,390],[600,600],[1200,900],[1920,1080]]) {
-    const {size,radius,large,choices,cells} = languageGrid(w,h)
+    const {size,radius,large,choices,cells,covered} = languageGrid(w,h)
     for (const {x,y} of choices)
       assert.ok(Math.abs(x)+large <= w/2 && Math.abs(y)+large <= h/2)
     const domes = [...choices.map(c=>({...c,r:large})),...cells.map(c=>({...c,r:radius}))]
     domes.forEach((a,i)=>domes.slice(i+1).forEach(b=>
       assert.ok(Math.hypot(a.x-b.x,a.y-b.y)-a.r-b.r > size*.15)))
+    // Rows alternate, except that the word restarts the stagger to stay centered.
+    const wordRow = cells.find(c=>c.slot>=0).row
     for (const c of cells) {
-      const phase = Math.abs(c.x/size)%1
-      assert.ok(Math.abs(phase-(c.row&1 ? .5 : 0)) < 1e-6 || Math.abs(phase-1) < 1e-6)
+      const phase = Math.abs(c.x/size)%1, odd = (c.row&1) !== Number(c.row <= wordRow)
+      assert.ok(Math.abs(phase-(odd ? .5 : 0)) < 1e-6 || Math.abs(phase-1) < 1e-6)
     }
+    // Seven pockets share one row for Loading and PopPop!, fully on screen and clear of the choices.
+    const word = cells.filter(c=>c.slot>=0)
+    assert.deepEqual(word.map(c=>c.slot), [0,1,2,3,4,5,6])
+    assert.equal(new Set(word.map(c=>c.y)).size, 1)
+    for (const {x,y} of word) assert.ok(Math.abs(x)+radius <= w/2 && Math.abs(y)+radius <= h/2)
+    // The gap from the word to the first choice matches the gap between upright choices.
+    if (w <= h) assert.ok(Math.abs((choices[0].y-large-word[0].y-radius)-(choices[1].y-choices[0].y-2*large)) < size*.05)
+    // One full row of clear pockets sits above the word.
+    assert.ok(word[0].y-size*Math.sqrt(3)/2-radius >= -h/2)
+    // While loading, clear pockets hold the places of the three languages.
+    assert.deepEqual([0,1,2].map(i=>covered.filter(c=>c.choice===i).length), [7,7,7])
     // No bare patches: every point is close to some dome.
     for (let x=-w/2;x<=w/2;x+=w/17) for (let y=-h/2;y<=h/2;y+=h/17)
       assert.ok(domes.some(d=>Math.hypot(x-d.x,y-d.y)-d.r < size*.62))
