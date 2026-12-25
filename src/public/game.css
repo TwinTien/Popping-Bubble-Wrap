@@ -473,6 +473,7 @@ body:has(.scenery) #stage { box-shadow: none; }
   #language canvas{inset:50% auto auto 50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(-90deg) scale(1.14)}
 }
 .bubbleField{position:absolute;inset:0;cursor:pointer}
+.bubbleField div{position:absolute;width:0;height:0}
 .bubbleField .dome{
   --rim:#e1ffffa8;--sky:#b0f5ff95;--body:#c5fbff14;--edge:#19799b63;--depth:0;
   position:absolute;
@@ -585,8 +586,8 @@ body:has(.scenery) #stage { box-shadow: none; }
     radial-gradient(ellipse 32% 12% at 51% 86%,#fffa,transparent 85%);
   transform:rotate(-42deg);
 }
-.bubbleField i:nth-child(3n)::before{transform:rotate(-35deg) scale(.98)}
-.bubbleField i:nth-child(5n){border-radius:52% 48% 52% 48% / 49% 53% 47% 51%}
+.bubbleField div:nth-child(3n) i::before{transform:rotate(-35deg) scale(.98)}
+.bubbleField div:nth-child(5n) i{border-radius:52% 48% 52% 48% / 49% 53% 47% 51%}
 /* The game's name, one printed letter per pocket, in candy-tinted film. */
 .bubbleField i.tint0{--ink:#a8480a;--tint:#ffa51f;--light:#ffe390}
 .bubbleField i.tint1{--ink:#9c1748;--tint:#ff5c8d;--light:#ffc4d8}

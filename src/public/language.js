@@ -482,9 +482,18 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   effects.className = 'bubbleFx'
   effects.setAttribute('aria-hidden','true')
   wrap.after(effects)
+  // Every dome sits in a bare holder at its center. The falling sheet moves only the holders: restyling
+  // the domes themselves, with their variables and gradients, takes longer on every frame.
+  const holders = new WeakMap()
   function place(node,x,y,r,seed) {
-    node.style.left = 'calc(50% + '+(x-r)+'px)'
-    node.style.top = 'calc(50% + '+(y-r)+'px)'
+    let holder = holders.get(node)
+    if (!holder) {
+      holders.set(node, holder = document.createElement('div'))
+      holder.append(node)
+    }
+    holder.style.left = 'calc(50% + '+x+'px)'
+    holder.style.top = 'calc(50% + '+y+'px)'
+    node.style.left = node.style.top = -r+'px'
     node.classList.add('dome')
     node.style.removeProperty('transform')
     spots.set(node,{x,y,r,seed})
@@ -510,7 +519,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       }
       place(cell,x,y,grid.radius,mix)
     }
-    wrap.replaceChildren(...spots.keys())
+    wrap.replaceChildren(...[...spots.keys()].map(cell => holders.get(cell)))
   }
   // The sheet keeps itself company while nobody touches it. Only transforms move, as during a squeeze.
   const later = (fn, ms) => setTimeout(()=>{ if (!dropped) fn() },ms)
@@ -606,12 +615,13 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
         spots.delete(cell)
         bodies.delete(cell)
         settle(cell)
-        if (reduced) cell.remove()
+        const holder = holders.get(cell)
+        if (reduced) holder.remove()
         else cell.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.2)',opacity:0}],
-          {duration:200,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{}).then(()=>cell.remove())
+          {duration:200,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{}).then(()=>holder.remove())
       }
       place(key,grid.choices[i].x,grid.choices[i].y,grid.large,.15+.3*i)
-      wrap.append(key)
+      wrap.append(holders.get(key))
       if (reduced) return
       key.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.13,1.1)',opacity:1,offset:.5},
         {transform:'scale(.95,.97)',offset:.75},{transform:'scale(1)',opacity:1}],{duration:560,easing:'ease-out'}).id = 'idle'
@@ -867,11 +877,12 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     const at = spots.get(button)
     film.kick(at.x,at.y,3.2)
     root.classList.add('falling')
-    for(const cell of spots.keys()) {
+    // Ask for all animations at once. Each separate question would make the browser restyle the sheet.
+    for(const motion of wrap.getAnimations({subtree:true})) if (motion.id === 'idle') motion.cancel()
+    const carried = [...spots].map(([cell,spot]) => {
       cell.classList.remove('wave')
-      settle(cell)
-      cell.style.transformOrigin = '50% 50%'
-    }
+      return [holders.get(cell),spot]
+    })
     const sharp = Math.min(1.5,devicePixelRatio || 1)
     const plate = document.createElement('canvas'), shade = document.createElement('canvas')
     plate.className = 'plate'
@@ -939,9 +950,9 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       ctx.strokeStyle = '#f4ffffb8'
       ctx.lineWidth = 1.4
       ctx.stroke(path)
-      for(const [cell,spot] of spots) {
+      for(const [holder,spot] of carried) {
         const m = film.place(spot.x,spot.y)
-        cell.style.transform = 'matrix('+m.map((v,i) => v.toFixed(i < 4 ? 4 : 1)).join(',')+')'
+        holder.style.transform = 'matrix('+m.map((v,i) => v.toFixed(i < 4 ? 4 : 1)).join(',')+')'
       }
     }
     paint()
