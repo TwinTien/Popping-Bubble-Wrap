@@ -1717,7 +1717,23 @@ test('toy moves away from the impact and chain hits are softer',()=>{
   assert.ok(toyResponse(g,g,710).x<0)
 })
 
-import { tapSticker } from '../public/toy-phone.js'
+import { tapSticker, lidTurns } from '../public/toy-phone.js'
+
+test('lid counts paid presses, refunds, layer handoff and unlimited play',()=>{
+  const g=trial()
+  assert.equal(lidTurns(g,500),12)
+  g.moves=10
+  assert.equal(lidTurns(g,510),2)
+  g.extraTurns=1
+  assert.equal(lidTurns(g,520),3)
+  g.claim(600)
+  assert.equal(lidTurns(g,610),null)
+  const two=trial(5)
+  two.claim(600)
+  assert.equal(lidTurns(two,two.revealAt),7)
+  two.extraMode='relax'
+  assert.equal(lidTurns(two,700),Infinity)
+})
 import { megaAge } from '../public/render.js'
 
 test('only collected flap stickers replay a toy without spending a turn',()=>{
@@ -2118,4 +2134,29 @@ test('a free wave on the last move keeps retry and refill locked while resolving
   g.advanceIfReady(g.arrival+1100)
   assert.equal(g.canRefill(g.startAt),false)
   assert.ok(g.canRefill(g.startAt+g.spreadMs))
+})
+
+test('play hints return after a toy hit and a rapid second hit does not restart the notice',()=>{
+  const g=trial()
+  assert.match(sheetCaption(g,1000),/Nhấn giữ/)
+  squeeze(g,g.cover[0],1200)
+  const first=g.hitNoticeAt
+  assert.ok(Number.isFinite(first))
+  assert.match(sheetCaption(g,first+100),/Trúng/)
+  squeeze(g,g.cover[1],first+300)
+  assert.equal(g.hitNoticeAt,first)
+  assert.match(sheetCaption(g,first+1600),/Bóp/)
+  assert.doesNotMatch(sheetCaption(g,first+1600),/Đã mở/)
+})
+
+test('each corner of a hidden toy emits a note at the hit cell, nearby pops do not',()=>{
+  for(const i of [11,13,21,23]){
+    const events=[],g=fixedSheet(events)
+    squeeze(g,9,500)
+    assert.equal(g.noteAt,-Infinity)
+    squeeze(g,i,1100)
+    assert.equal(g.noteCell,i)
+    assert.ok(Number.isFinite(g.noteAt))
+    assert.equal(events.filter(e=>e==='toyHit').length,1)
+  }
 })

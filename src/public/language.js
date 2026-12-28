@@ -1,3 +1,5 @@
+import { drawPocket, drawMenuPocket } from './pockets.js'
+
 let locale = 'vi'
 const translations = {
   'Bơm lại hoặc hết lượt sẽ quay về lớp 1. Đồ chơi đã nhận vẫn được giữ.':['Refilling or running out of moves restarts layer 1. You keep your toys.','重新充气或用完步数会回到第一层。已收集的玩具会保留。'],
@@ -35,6 +37,10 @@ const translations = {
  "Giữ bóng lớn!":["Hold the giant!","按住大泡！"],
  "Bóp quanh bóng lớn":["Pop around it","捏破大泡周围的气泡"],
  "Nổ chuỗi! +1 lượt":["Chain! +1 move","连爆！+1步"],
+ "Trúng đồ chơi!":["Toy hit!","碰到玩具啦！"],
+ "Bóp bóng đỏ để nổ lớn":["Pop red for a big burst","捏红泡引爆大连锁"],
+ "Bóp bóng cam để nổ lan":["Pop orange for a chain","捏橙泡引发连爆"],
+ "Bóp quanh bóng mờ":["Pop around the shadow","捏破影子周围的泡泡"],
  "Nhấn giữ một bóng đến khi nổ":["Hold a bubble until it pops","按住气泡直到爆开"],
  "Bóp bóng vàng để nổ lan":["Pop gold for a chain reaction","戳破金色气泡引发连爆"],
  "Pop Pop! • Thùng đồ chơi": ["Pop Pop! • Toy Box", "Pop Pop! • 玩具箱"],
@@ -200,7 +206,7 @@ export function applyLanguage(language) {
 
 // Real wrap staggers its rows, so each pocket nests between two in the next row.
 // A large dome replaces one pocket and its six neighbors. Positions are pixels from the center.
-// Seven colored pockets in one row above the choices spell Loading, then PopPop!.
+// Seven colored pockets in one row above the choices spell PopPop!.
 export function languageGrid(width, height) {
   const wide = width > height
   const size = Math.min(110, wide ? width/10.6 : width/7, wide ? height/5.3 : height/13.2)
@@ -242,7 +248,7 @@ export function practiceCluster(grid,width,height){
   return best
 }
 
-export function airLesson(cells,burst,refill,win,reduced,previous=[]){
+export function airLesson(cells,burst,refill,win,reduced,previous=[],sound=()=>{},complete=()=>{}){
   if(cells.length<4) return
   const [hub,...ring]=cells
   const used=new Set()
@@ -253,7 +259,29 @@ export function airLesson(cells,burst,refill,win,reduced,previous=[]){
     if(cell) used.add(cell)
   }
   for(const cell of used) cell.classList.add('flat')
-  let closed=false
+  let closed=false,reminder
+  // Reuse the easy sheet's painted caps. Only repaint a tile when its state changes.
+  const tiles=cells.map((c,i)=>{
+    c.classList.add('airCell')
+    const shared=c.classList.contains('filmPocket')
+    if(shared && i!==0) return ()=>{}
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=196
+    tile.className='airCap'
+    c.prepend(tile)
+    const ctx=tile.getContext('2d'),spot={i,x:98,y:98}
+    let last
+    return charge=>{
+      if(charge===last) return
+      last=charge
+      ctx.clearRect(0,0,196,196)
+      if(shared){
+        c.classList.toggle('airLoaded',charge>0)
+        if(charge<=0) return
+      }
+      drawPocket(ctx,spot,0,charge<0,null,Math.max(0,charge))
+    }
+  })
   const hand=document.createElement('b')
   hand.className='airHand'
   hand.innerHTML='<svg viewBox="0 0 64 74"><g stroke="#713719" stroke-width="3.5" stroke-linejoin="round"><path fill="#ffcf93" d="M23 60 Q13 56 5 42 Q1 34 9 34 L18 39 V10 C18 1 30 1 30 10 V28 Q36 21 42 29 Q50 26 53 34 Q63 33 60 46 L55 61Z"/><path fill="#2fb9ad" d="M21 58 H56 V71 H21Z"/></g><path fill="#fff2d7" d="M21 11 Q24 3 27 11 V16 H21Z"/></svg>'
@@ -262,27 +290,42 @@ export function airLesson(cells,burst,refill,win,reduced,previous=[]){
   hub.append(dots)
   hub.classList.add('airHub')
   function show(){
+    clearTimeout(reminder)
+    tiles.forEach((paint,i)=>paint(i ? (used.has(cells[i])?-1:0) : Math.min(5,used.size)))
     for(const c of cells) c.classList.remove('airNext')
     const next=used.size>=3?hub:ring.find(c=>!used.has(c))
     next.classList.add('airNext')
     dots.textContent='●'.repeat(Math.min(3,used.size))+'○'.repeat(Math.max(0,3-used.size))
     hub.classList.toggle('airGold',used.size>=3)
-    if(!used.size) next.append(hand)
-    else hand.remove()
+    next.append(hand)
+    hand.hidden=false
   }
   show()
-  function stop(){
+  function stop(keepFilm=false){
     closed=true
-    for(const c of cells) c.classList.remove('airHub','airGold','airNext')
+    clearTimeout(reminder)
+    for(const c of cells){
+      c.classList.remove('airHub','airGold','airNext')
+      if(keepFilm) continue
+      c.classList.remove('airCell','airLoaded')
+      c.querySelector('.airCap')?.remove()
+    }
     dots.remove()
     hand.remove()
   }
   return {stop, progress:()=>[...used].map(c=>ring.indexOf(c)).sort((a,b)=>a-b),
-    touch:()=>hand.remove(), holds:c=>used.has(c)&&!closed,
+    touch:()=>{
+      if(closed) return
+      hand.hidden=true
+      clearTimeout(reminder)
+      reminder=setTimeout(()=>{hand.hidden=false},750)
+    }, holds:c=>used.has(c)&&!closed,
     hit(c){
       if(closed || !cells.includes(c)) return
       if(c!==hub){
+        if(used.has(c)) return
         used.add(c)
+        sound('airTransfer',Math.min(used.size,5))
         show()
         if(!reduced){
           const from=c.getBoundingClientRect(),to=hub.getBoundingClientRect()
@@ -292,17 +335,30 @@ export function airLesson(cells,burst,refill,win,reduced,previous=[]){
             hub.append(puff)
             puff.animate([{translate:(from.x-to.x)+'px '+(from.y-to.y)+'px',scale:.45},{scale:1.1,offset:.6},{translate:'0 0',scale:0}],{duration:250,delay,fill:'both'}).onfinish=()=>puff.remove()
           }
-          hub.animate([{scale:1},{scale:1.19},{scale:1}],{duration:330,delay:110})
+          hub.animate([{scale:1},{scale:1.12},{scale:1}],{duration:310,delay:90})
         }
       }else if(used.size<3){
         used.clear()
         cells.forEach(refill)
         show()
       }else{
-        stop()
-        ring.filter(n=>!used.has(n)).forEach((n,k)=>setTimeout(()=>burst(n),reduced?0:80*(k+1)))
-        win(hub)
-        setTimeout(()=>cells.forEach(refill),1800)
+        if(used.size>=4) sound('mega',Math.min(5,used.size))
+        if(used.size<ring.length) sound('cascade')
+        stop(true)
+        tiles[0](-1)
+        const rest=ring.filter(n=>!used.has(n))
+        rest.forEach((n,k)=>setTimeout(()=>{
+          if(!n.isConnected || !n.classList.contains('airCell')) return
+          tiles[cells.indexOf(n)](-1)
+          if(!n.classList.contains('flat')) burst(n)
+        },reduced?0:80*(k+1)))
+        // Reveal the reward after the wave, not on top of the first burst.
+        complete()
+        setTimeout(()=>{
+          if(!hub.isConnected || !hub.classList.contains('airCell')) return
+          win(hub)
+          setTimeout(()=>{stop();cells.forEach(refill)},1800)
+        },reduced?0:80*rest.length+60)
       }
     }}
 }
@@ -465,9 +521,7 @@ export function airPixels(size, seed, tint = [255,255,255]) {
   return data
 }
 
-// The sheet opens at once and doubles as the loading screen. Clear pockets can be popped while the word
-// Loading ripples above them. Once the stream promise reports the game ready, the word turns into
-// the name and the languages take their places, each with a shine once it can be pressed.
+// Show the final sheet immediately. The background and reward art can finish loading underneath.
 export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/'+name) {
   const root = document.querySelector('#language')
   const wrap = root.querySelector('.bubbleField')
@@ -476,7 +530,24 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   const abort = new AbortController()
   const on = (node, event, fn) => node.addEventListener(event, fn, {signal:abort.signal})
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const {holdMs,tapMs,waveMs,clear,idle} = cfg.language
+  const {tapMs,waveMs,clear,idle} = cfg.language
+  const holdMs=cfg.pressMs
+  const printed=new WeakMap()
+  function printCap(cell,index){
+    if(printed.has(cell)) return
+    const tile=document.createElement('canvas')
+    tile.className='printedCap'
+    tile.setAttribute('aria-hidden','true')
+    const large=cell.tagName==='BUTTON'
+    const displaySize=(grid?.size||110)*(large?2.76:1.28)
+    tile.width=tile.height=Math.min(large?392:196,Math.ceil(displaySize*window.devicePixelRatio))
+    const ctx=tile.getContext('2d')
+    const update=(pressure=0,dx=0,dy=0)=>drawMenuPocket(ctx,index,cell.classList.contains('flat'),pressure,dx,dy)
+    printed.set(cell,update)
+    update()
+    cell.append(tile)
+    cell.classList.add('printed')
+  }
   root.style.setProperty('--wave',waveMs+'ms')
   stage.inert = true
   // Bake the burst textures once. Afterwards the GPU only moves and fades them.
@@ -529,8 +600,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     return ctx
   })
   bg.imageSmoothingQuality = 'high'
-  // named: the word is the game's name now. ready: the languages are on the sheet.
-  let complete = false, named = false, ready = false, readyAt = 0, wavedAt = -Infinity
+  let ready = false, readyAt = 0
   let drawStream, streamAt = 0
   // Plain water stands in until the stream has loaded.
   const water = bg.createRadialGradient(90,150,10,90,160,190)
@@ -605,15 +675,30 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     if (!reduced) animation = requestAnimationFrame(animate)
   }
   animate(started)
+  // Install all styles before exposing the sheet, even when the intro is slow.
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=196
+  const ink=tile.getContext('2d')
+  for(let i=0;i<4;i++) for(const flat of [false,true]){
+    ink.clearRect(0,0,196,196)
+    drawPocket(ink,{x:98,y:98,i},0,flat)
+    root.style.setProperty((flat?'--fold':'--cap')+i,'url("'+tile.toDataURL()+'")')
+  }
+  wrap.classList.add('painted')
   stream.then(draw => {
-    complete = true
-    if (!draw || dropped) return
+    if(dropped) return
+    ready=true
+    readyAt=performance.now()
+    if(!chosen){
+      later(()=>{if(!lesson) guide()},Math.max(0,550-(readyAt-started)))
+      keys.forEach((key,i)=>shine(key,350+i*120,800))
+    }
+    if (!draw) return
     drawStream = draw
     streamAt = reduced ? -Infinity : performance.now()
     if (reduced) paint(0,0)
   })
   root.hidden = false
-  let covered = []
   let active, chosen = false, dropped = false, touched = -Infinity, grid
   // Pocket centers, squeezes in progress, and pockets moving on their springs.
   let spots = new Map(), squeezeFrame = 0, squeezeTime = 0, crinkled = 0, popped = 0
@@ -641,21 +726,28 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   let lesson,learned=false,bounds
   function guide(previous){
     if(chosen || learned || !ready) return
-    const cluster=practiceCluster(grid,bounds.width,bounds.height)
+    // During a slow preload the player may already be building a charge.
+    // Start the guide on fresh film instead of taking over that pocket.
+    const busy=new Set()
+    if(!previous) for(const [n,p] of spots){
+      if(p.key && (p.air || p.pending || n.classList.contains('flat') || squeezes.has(n))) busy.add(p.key)
+    }
+    const available=busy.size ? {...grid,cells:grid.cells.filter(q=>!busy.has(q.row+','+q.col))} : grid
+    const cluster=practiceCluster(available,bounds.width,bounds.height)
     const cells=cluster.map(q=>[...spots.keys()].find(n=>spots.get(n).x===q.x && spots.get(n).y===q.y))
     if(!cells.length || cells.some(c=>!c)) return
     cells.forEach(inflate)
+    if(spots.get(cells[0]).air) setAir(cells[0],0)
     lesson=airLesson(cells,c=>{
-      if(!chosen && spots.has(c) && !c.classList.contains('flat')) pop(c,squeezes.get(c)||{seed:spots.get(c).seed,start:0})
+      if(!chosen && spots.has(c) && !c.classList.contains('flat')) pop(c,squeezes.get(c)||{seed:spots.get(c).seed,start:0},true)
     },inflate,hub=>{
-      learned=true
       voice('toy',0)
       const prize=document.createElement('b')
       prize.className='airDuck'
-      prize.append(root.practiceDuck)
+      if(root.practiceDuck) prize.append(root.practiceDuck)
       hub.append(prize)
       later(()=>prize.remove(),1700)
-    },reduced,previous)
+    },reduced,previous,voice,()=>{learned=true})
   }
   function fill() {
     const rect=root.getBoundingClientRect()
@@ -680,6 +772,11 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     if(active) return
     bounds=rect
     const previous=lesson?.progress()
+    const saved=new Map()
+    for(const [cell,p] of spots){
+      if(p.key && !cell.classList.contains('airCell') && !root.classList.contains('refilling'))
+        saved.set(p.key,cell.classList.contains('flat')?-1:p.air)
+    }
     lesson?.stop()
     lesson=null
     strokes.clear()
@@ -689,20 +786,34 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     spots = new Map()
     grid = languageGrid(bounds.width, bounds.height)
     wrap.style.setProperty('--cell',grid.size+'px')
-    if (ready) grid.choices.forEach(({x,y},i)=>place(keys[i],x,y,grid.large,.15+.3*i))
-    covered = []
-    for(const {x,y,col,row,slot,choice} of ready ? grid.cells : [...grid.cells,...grid.covered]) {
+    grid.choices.forEach(({x,y},i)=>{
+      printCap(keys[i],i)
+      place(keys[i],x,y,grid.large,.15+.3*i)
+    })
+    for(const {x,y,col,row,slot} of grid.cells) {
       const cell = document.createElement('i')
       cell.setAttribute('aria-hidden','true')
       const mix = Math.abs(Math.sin(col*12.99+row*78.23)*437.5)%1
       cell.style.setProperty('--husk','var(--husk'+Math.floor(mix*huskCount)+')')
-      if (choice >= 0) covered.push([cell,choice])
       if (slot >= 0) {
         cell.className = 'letter tint'+slot%4
         cell.append(document.createElement('span'))
         print(cell,slot)
+        printCap(cell,slot)
+      }else{
+        const style=Math.floor(mix*4)
+        cell.className='filmPocket'
+        cell.style.setProperty('--cap','var(--cap'+style+')')
+        cell.style.setProperty('--fold','var(--fold'+style+')')
       }
-      place(cell,x,y,grid.radius,mix)
+      place(cell,x,y,slot>=0 ? grid.size*.47 : grid.radius,mix)
+      if(slot<0){
+        const spot=spots.get(cell)
+        spot.key=row+','+col
+        const old=saved.get(spot.key)
+        if(old===-1) cell.classList.add('flat')
+        else if(old) setAir(cell,old)
+      }
     }
     wrap.replaceChildren(...[...spots.keys()].map(cell => holders.get(cell)))
     if(ready) guide(previous)
@@ -733,6 +844,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   function inflate(cell) {
     if (chosen || lesson?.holds(cell) || !spots.has(cell) || !cell.classList.contains('flat')) return
     cell.classList.remove('flat')
+    printed.get(cell)?.()
     if (reduced) return
     cell.animate([{transform:'scale(.7,.62)'},{transform:'scale(1.15)',offset:.45},
       {transform:'scale(.95)',offset:.72},{transform:'scale(1)'}],{duration:460,easing:'ease-out'}).id = 'idle'
@@ -753,70 +865,11 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     setTimeout(play,idle.everyMs)
   }
   function print(cell, slot) {
-    const letter = (named ? 'PopPop!' : 'Loading')[slot], span = cell.firstElementChild
+    const letter = 'PopPop!'[slot], span = cell.firstElementChild
     span.textContent = letter
     span.className = 'pg'.includes(letter) ? 'low' : ''
   }
   const word = () => [...spots.keys()].filter(cell => cell.classList.contains('letter'))
-  // A lift and a glossy streak run through the word again and again while the game loads.
-  function waveWord() {
-    if (complete && performance.now()-started > idle.loadMs) return rename()
-    if (performance.now()-wavedAt >= idle.waveEveryMs) {
-      wavedAt = performance.now()
-      word().forEach((cell,i) => {
-        hop(cell,i*idle.waveStepMs,[1.09,1.09],520)
-        shine(cell,i*idle.waveStepMs,480)
-      })
-    }
-    later(waveWord,50)
-  }
-  // Each letter shrinks and springs back as part of the name. Nothing breaks here.
-  function rename() {
-    named = true
-    word().forEach((cell,i) => later(()=>{
-      if (!spots.has(cell)) return
-      squeezes.delete(cell)
-      cell.classList.remove('pinch','flat')
-      settle(cell)
-      if (reduced) return print(cell,i)
-      cell.animate([{transform:'scale(1)'},{transform:'scale(.25)'}],{duration:130,easing:'ease-in'}).id = 'idle'
-      later(()=>{
-        print(cell,i)
-        cell.animate([{transform:'scale(.25)'},{transform:'scale(1.25)',offset:.45},{transform:'scale(.94)',offset:.72},
-          {transform:'scale(1)'}],{duration:440,easing:'ease-out'}).id = 'idle'
-      },120)
-    },reduced ? 0 : i*32))
-    later(reveal,reduced ? 0 : 400)
-  }
-  // The clear pockets shrink away and one large dome swells up in their place. Only a finger pops anything.
-  function reveal() {
-    ready = true
-    later(()=>{if(!lesson) guide()},550)
-    readyAt = performance.now()
-    keys.forEach((key,i) => later(()=>{
-      // A resize may have placed it already.
-      if (spots.has(key)) return
-      for(const [cell,choice] of covered) if (choice === i) {
-        squeezes.delete(cell)
-        cell.classList.remove('pinch')
-        spots.delete(cell)
-        bodies.delete(cell)
-        settle(cell)
-        const holder = holders.get(cell)
-        if (reduced) holder.remove()
-        else cell.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.2)',opacity:0}],
-          {duration:200,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{}).then(()=>holder.remove())
-      }
-      place(key,grid.choices[i].x,grid.choices[i].y,grid.large,.15+.3*i)
-      wrap.append(holders.get(key))
-      if (reduced) return
-      key.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.13,1.1)',opacity:1,offset:.5},
-        {transform:'scale(.95,.97)',offset:.75},{transform:'scale(1)',opacity:1}],{duration:560,easing:'ease-out'}).id = 'idle'
-      swell(key,140,2.7)
-      // Full size now: the shine says it can be pressed.
-      shine(key,540,800)
-    },i*120))
-  }
   // A glossy streak slides across one dome and stays inside its round edge.
   function shine(node, delay, ms) {
     if (reduced || !spots.has(node) || node.classList.contains('flat')) return
@@ -885,31 +938,106 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     if (!body) bodies.set(cell, body = {x:0,y:0,vx:0,vy:0,tx:0,ty:0,p:0})
     return body
   }
-  function pop(cell, squeeze) {
+  // Each pocket owns its pressure. Share five still images instead of animating a canvas per cell.
+  const airSkins=new Set()
+  function setAir(cell,n){
+    spots.get(cell).air=n
+    if(!n){
+      cell.removeAttribute('data-air')
+      cell.style.removeProperty('--charged')
+      return
+    }
+    if(!airSkins.has(n)){
+      ink.clearRect(0,0,196,196)
+      drawPocket(ink,{i:0,x:98,y:98},0,false,null,n)
+      root.style.setProperty('--pressure'+n,'url("'+tile.toDataURL()+'")')
+      airSkins.add(n)
+    }
+    cell.dataset.air=n
+    cell.style.setProperty('--charged','var(--pressure'+n+')')
+  }
+  function neighborsOf(cell){
+    const ring=[]
+    around(cell,n=>{
+      const p=spots.get(n)
+      if(p.key && !p.pending && !n.classList.contains('flat') && !n.classList.contains('airHub')) ring.push(n)
+    },1.04)
+    return ring
+  }
+  function spreadAir(cell,power,relay){
+    const ring=neighborsOf(cell)
+    if(power<3){
+      if(relay) return
+      let highest=0
+      const from=spots.get(cell)
+      for(const n of ring){
+        const p=spots.get(n)
+        if(p.air>=5) continue
+        const next=(p.air||0)+1
+        setAir(n,next)
+        highest=Math.max(highest,next)
+        if(reduced) continue
+        const puff=document.createElement('b')
+        puff.className='airStream'
+        n.append(puff)
+        puff.animate([{transform:'translate('+(from.x-p.x)+'px,'+(from.y-p.y)+'px) scale(.5)'},
+          {transform:'translate(0,0) scale(1.1)',offset:.72},{opacity:0}],{duration:190}).onfinish=()=>puff.remove()
+        n.animate([{scale:1},{scale:1.12},{scale:1}],{delay:100,duration:240})
+      }
+      if(highest && !cell.classList.contains('airCell')) voice('airTransfer',highest)
+      return
+    }
+    const strongest=(a,b)=>(spots.get(b).air||0)-(spots.get(a).air||0)
+    const targets=ring.sort(strongest)
+    if(power>=4){
+      voice('mega',power)
+      // Reach the outer ring only through an intact pocket.
+      const outer=new Set(ring.flatMap(neighborsOf))
+      targets.push(...[...outer].filter(n=>!ring.includes(n)).sort(strongest))
+    }
+    if(targets.length) voice('cascade')
+    targets.slice(0,[0,0,0,5,7,8][power]).forEach((n,k)=>{
+      const p=spots.get(n)
+      p.pending=true
+      later(()=>{
+        p.pending=false
+        if(chosen || !spots.has(n) || n.classList.contains('flat') || n.classList.contains('airHub')) return
+        pop(n,squeezes.get(n)||{seed:p.seed,start:0},true)
+      },72*(k+1))
+    })
+  }
+  function pop(cell, squeeze, relay=false) {
+    if(cell.classList.contains('flat')) return
+    const spot=spots.get(cell)
+    const power=spot.air||0
+    if(power) setAir(cell,0)
     squeezes.delete(cell)
     cell.classList.remove('pinch')
     // A longer squeeze stores more air, so it bursts harder.
-    const force = Math.min(1, (performance.now()-squeeze.start)/clear.holdMs)
+    const force = Math.min(1, (performance.now()-squeeze.start)/(squeeze.duration??clear.holdMs))
     if (squeeze.voiced) voice('snap',cell)
     voice('wrapPop', squeeze.seed, force, Math.max(-1,Math.min(1,spots.get(cell).x*2/bounds.width)))
     buzz(cfg.haptics.popMs)
     burst(cell, squeeze.seed, force, !squeeze.voiced)
+    if(spot.key && !cell.classList.contains('airHub')) spreadAir(cell,power,relay)
     lesson?.hit(cell)
     if(lesson?.holds(cell)) return
-    if(ready && !chosen && !cell.classList.contains('letter')){
+    if(!chosen && !cell.classList.contains('letter')){
       const plain=[...spots.keys()].filter(n=>n.tagName==='I' && !n.classList.contains('letter'))
       const flat=plain.filter(n=>n.classList.contains('flat'))
       if(flat.length>=plain.length*.78 && !root.classList.contains('refilling')){
         root.classList.add('refilling')
+        for(const n of plain) if(spots.get(n).air) setAir(n,0)
         flat.forEach(n=>later(()=>inflate(n),reduced?0:700*(.5-spots.get(n).y/bounds.height)))
         later(()=>root.classList.remove('refilling'),900)
       }
     }
-    if(!ready || cell.classList.contains('letter')) later(()=>inflate(cell),900)
+    if(cell.classList.contains('letter')) later(()=>inflate(cell),900)
   }
   function burst(cell, seed, force, light) {
     settle(cell)
     cell.classList.add('flat')
+    printed.get(cell)?.()
     if (reduced) return
     around(cell,(other,dx,dy,near)=>{
       const body = bodyOf(other), speed = clear.kick*grid.size*near*(.75+.45*force)
@@ -940,7 +1068,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     for(const body of bodies.values()) body.tx = body.ty = body.p = 0
     for(const [cell,squeeze] of [...squeezes]) {
       const time = performance.now()
-      let depth = squeezeDepth((time-squeeze.start)/clear.holdMs)
+      let depth = squeezeDepth((time-squeeze.start)/squeeze.duration)
       if (squeeze.released) {
         const left = Math.max(clear.minMs, clear.tapMs-(squeeze.released-squeeze.start))
         depth = Math.max(depth, squeeze.depth+(1-squeeze.depth)*(time-squeeze.released)/left)
@@ -952,6 +1080,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
         continue
       }
       depth = Math.min(1,depth)
+      printed.get(cell)?.(depth)
       cell.style.setProperty('--p',depth.toFixed(3))
       // Overfilled film trembles just before it gives way.
       const shake = Math.max(0,depth-.72)*.055*grid.size
@@ -986,7 +1115,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
         springStep(body,body.tx,body.ty,dt/2,clear)
         moving = springStep(body,body.tx,body.ty,dt/2,clear) || body.tx || body.ty
       }
-      // Transforms only: every pocket is its own layer, so nothing repaints while it moves.
       const swell = cell.tagName==='BUTTON' ? clear.swellLarge : clear.swell
       if (moving) cell.style.transform = 'translate3d('+body.x.toFixed(2)+'px,'+body.y.toFixed(2)+'px,0) scale('+
         (1+swell[0]*body.p).toFixed(4)+','+(1+swell[1]*body.p).toFixed(4)+')'
@@ -1021,12 +1149,14 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       {transform:'scale(1.03)',offset:.7},{transform:'scale(1)'}],{duration:190,easing:'ease-out'})
   }
   function pinch(cell, x, y, swipe) {
-    if (chosen || cell?.tagName !== 'I' || squeezes.has(cell)) return
+    if (chosen || cell?.tagName !== 'I' || squeezes.has(cell) || spots.get(cell)?.pending) return
     touched = performance.now()
     if (cell.classList.contains('flat')) return crinkle(cell)
-    lesson?.touch()
-    const squeeze = {start:performance.now(),released:0,depth:0,voiced:!swipe,seed:spots.get(cell).seed}
-    if (reduced) { pop(cell,squeeze); return }
+    const guided=cell.classList.contains('filmPocket')
+    if(cell.classList.contains('airCell')) lesson?.touch()
+    const squeeze = {start:performance.now(),released:0,depth:0,voiced:!swipe,seed:spots.get(cell).seed,
+      duration:guided?cfg.pressMs:clear.holdMs}
+    if (reduced && !guided) { pop(cell,squeeze); return }
     settle(cell)
     placeDent(cell,x,y)
     cell.style.setProperty('--p',0)
@@ -1034,10 +1164,24 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     if (squeeze.voiced) voice('press',cell)
     buzz(cfg.haptics.touchMs)
     squeezes.set(cell,squeeze)
+    if(reduced){
+      const finish=()=>{
+        if(!chosen && squeezes.get(cell)===squeeze) pop(cell,squeeze)
+      }
+      const timeout=setTimeout(finish,squeeze.duration)
+      return ()=>{
+        clearTimeout(timeout)
+        if(squeezes.get(cell)!==squeeze) return
+        if(performance.now()-squeeze.start>=squeeze.duration) return finish()
+        squeezes.delete(cell)
+        cell.classList.remove('pinch')
+        if(squeeze.voiced) voice('release',cell,.4)
+      }
+    }
     wakeFilm()
     return () => {
       if (squeeze.released) return
-      if(cell.classList.contains('airNext') && squeezes.has(cell) && performance.now()-squeeze.start<clear.holdMs){
+      if(guided && squeezes.has(cell) && performance.now()-squeeze.start<squeeze.duration){
         squeezes.delete(cell)
         cell.classList.remove('pinch')
         if(squeeze.voiced) voice('release',cell,.4)
@@ -1053,6 +1197,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     cancelAnimationFrame(active.frame)
     active.button.style.removeProperty('--depth')
     active.button.classList.remove('pressing')
+    printed.get(active.button)?.()
     voice('release',-1,Math.max(.2,active.pressure))
     // Trapped air pushes the dome back up when the finger slides away.
     if (!reduced) active.button.animate([{transform:'scale('+(1+clear.swellLarge[0]*active.pressure)+')'},{transform:'scale(.95)',offset:.35},
@@ -1184,7 +1329,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   }
   fill()
   arrive()
-  later(waveWord,450)
   const layoutObserver=new ResizeObserver(fill)
   layoutObserver.observe(root)
   on(window,'blur',cancel)
@@ -1235,6 +1379,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       buzz(cfg.haptics.clearMs)
       button.classList.remove('pressing')
       button.classList.add('flat')
+      printed.get(button)?.()
       if(!reduced) {
         burstFx(button,spots.get(button).seed,force)
         ripple(button)
@@ -1274,12 +1419,15 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       if (x===undefined) for(const name of ['--px','--py','--ux','--uy']) button.style.removeProperty(name)
       else placeDent(button,x,y)
       active = {button,id,start:performance.now(),depth:0,pressure:0}
+      const offset=axis=>((parseFloat(button.style.getPropertyValue(axis))||50)-50)*1.5
+      const dx=offset('--px'),dy=offset('--py')
       wakeFilm()
       function press(now) {
         const held = squeezeDepth((now-active.start)/holdMs)
         const fast = active.released ? active.depth+(1-active.depth)*(now-active.released)/tapMs : 0
         const depth = Math.min(1,Math.max(held,fast))
         active.pressure = depth
+        if(!reduced) printed.get(button)?.(Math.max(0,Math.min(1,Math.max((now-active.start)/holdMs,fast))),dx,dy)
         button.style.setProperty('--depth',depth.toFixed(3))
         voice('stretch',-1,depth)
         if(depth>=1) choose(button)

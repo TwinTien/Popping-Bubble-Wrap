@@ -1,7 +1,7 @@
 import { makeLookout, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
 import { endingImages, playEnding } from './ending.js'
 import { tr, applyLanguage, airLesson } from './language.js'
-import { tapSticker } from './toy-phone.js'
+import { tapSticker, lidTurns } from './toy-phone.js'
 import { Game } from './game.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
@@ -87,17 +87,20 @@ async function boot() {
   opened.fps = fps
   // Rounded, embossed stitches scale with the face of each control.
   function stitch(control,w,r){
-      const id=control.id
-      const inset=id==='turns'?11:9
+      const inset=9
       const rect='<rect x="'+inset+'" y="'+inset+'" width="'+(w-2*inset)+'" height="'+(100-2*inset)+'" rx="'+r+'"'
-      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' 100" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-dasharray="10 11">'+rect+' stroke="#ac571c" stroke-opacity=".7" stroke-width="6"/>'+rect+' stroke="'+(id==='turns'?'#dc821a':'#fff2bc')+'" stroke-width="3.5"/></svg>'
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' 100" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-dasharray="10 11">'+rect+' stroke="#ac571c" stroke-opacity=".7" stroke-width="6"/>'+rect+' stroke="#fff2bc" stroke-width="3.5"/></svg>'
       control.style.setProperty('--thread','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")')
   }
   if (cfg.freePlay) {
     el('stage').classList.add('boc')
-    for(const [id,w,r] of [['pause',100,42],['sound',100,42],['help',100,42],['action',345,28],['nextParcel',322,42],['parcelMode',438,42],['turns',255,40],['back',400,38],['resume',670,38],['reset',670,38],['retrySheet',540,38]]){
+    for(const [id,w,r] of [['pause',100,42],['sound',100,42],['help',100,42],['action',345,28],['nextParcel',322,42],['parcelMode',285,42],['back',400,38],['resume',670,38],['reset',670,38],['retrySheet',540,38]]){
       stitch(el(id),w,r)
     }
+    const dock = document.createElement('div')
+    dock.id = 'playDock'
+    el('parcelMode').before(dock)
+    dock.append(el('sound'), el('caption'), el('parcelMode'))
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
   } else {
@@ -112,7 +115,7 @@ async function boot() {
       try { navigator.vibrate(pattern) } catch { /* Optional device feedback. */ }
     }
   }
-  // The languages stay off the sheet until this is done, so a pick always starts the game at once.
+  // A language selected during preload is already resolved when preparation finishes.
   const {scene, prepared, game, art, render} = await prepareGame()
   const sheet = await opened.picked
   if (sheet || cfg.quickStart) applyLanguage(sheet?.language || 'vi')
@@ -239,7 +242,7 @@ async function boot() {
   function enterBoard() {
     if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     stage.classList.add('entering')
-    el('action').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
+    el('parcelMode').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
   }
   function leavingBoard() {
     return !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
@@ -495,6 +498,7 @@ async function boot() {
     practice.replaceChildren(...cells)
     const burst=c=>c.classList.add('flat')
     const lesson=airLesson(cells,burst,c=>c.classList.remove('flat'),hub=>{
+      if(practice.hidden) return
       if(game.prizes.length){
         const prize=document.createElement('b')
         prize.className='airDuck'
@@ -581,7 +585,7 @@ async function boot() {
     if (scene) newSheet(false)
     else game.start(clock())
     queueFrame()
-    el('action').hidden = !cfg.freePlay
+    el('action').hidden = true
   }
   function toggleCapture() {
     if (ending) return
@@ -705,15 +709,17 @@ async function boot() {
         peek(t,motionPref.matches)
         sound.quietTurn(t>=game.claimAt && t<game.claimAt+150 ? 'reveal' :
           game.remaining===1 && !Number.isFinite(game.claimAt))
-        const spreading=game.spreadProgress(t)<1
         el('action').disabled=!game.canRefill(t)
         const caption = sheetCaption(game,t)
-        const showTurns=!game.finishing && !spreading && !Number.isFinite(game.claimAt) && !game.exhausted
-        const turns=game.endless?'∞':game.underlay && t>=game.revealAt ? game.lowerLimit+tr(' lượt') : showTurns ? (game.remaining===1?tr('1 lượt'):game.remaining+tr(' lượt')) : ''
+        const count=lidTurns(game,t)
+        const turns=count===Infinity?'∞':count===null?'':count===1?tr('1 lượt'):count+tr(' lượt')
         if (el('turns').textContent!==turns) el('turns').textContent=turns
-        if (el('hint').textContent!==caption) el('hint').textContent=caption
-        el('caption').classList.toggle('tip', game.moves===0 && !game.level && !game.extraMode)
-        el('caption').classList.toggle('low', game.remaining<=3 && !Number.isFinite(game.claimAt))
+        const hint=el('hint')
+        hint.classList.toggle('hit',t-game.hitNoticeAt<1300 && !Number.isFinite(game.claimAt) && !game.exhausted)
+        if (hint.textContent!==caption) {
+          hint.textContent=caption
+          hint.classList.toggle('long',caption.length>15)
+        }
         if(game.canRetry(t)) {
           el('retryScore').textContent=tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong ')+(game.limit+game.extraTurns)+tr(' lượt.')
           controls.forEach(id=>{el(id).inert=true})
@@ -737,7 +743,7 @@ async function boot() {
         canvas.dataset.mode = game.mode
         canvas.dataset.hits = game.next
         canvas.dataset.popped = game.count
-        el('action').hidden =
+        el('action').hidden = cfg.freePlay ||
           !['free', 'ready', 'play', 'won'].includes(game.mode) ||
           (game.next === game.seq.length && game.mode === 'play')
         el('action').classList.toggle('review', game.mode === 'play' || game.mode === 'free')
@@ -758,7 +764,8 @@ async function boot() {
       queueFrame(resting ? (game.canReuseSheet(t) && el('lookout').hidden ? 125 : 50) : 0)
     } else fps?.(null)
   }
-  for (const id of ['pause', 'sound', 'help']) el(id).hidden = false
+  for (const id of ['pause', 'sound']) el(id).hidden = false
+  el('help').hidden = cfg.freePlay
   el('intro')?.remove()
   el('loading').hidden = true
   frame()

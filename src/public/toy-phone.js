@@ -1,6 +1,51 @@
 import { drawPocketProfile, stillLayer } from './pockets.js'
 import { drawToy } from './toys.js'
 import { parcelScale } from './cascade.js'
+import { tr } from './language.js'
+
+export function lidTurns(game,t){
+  if(game.endless) return Infinity
+  if(game.underlay && t>=game.revealAt) return game.lowerLimit
+  if(game.finishing || Number.isFinite(game.claimAt)) return null
+  return game.remaining
+}
+
+function paintTurns(g,n){
+  const low=n!==null && n<=3
+  const dark=low?'#801c12':'#62300c'
+  g.save()
+  const face=g.createLinearGradient(0,-102,0,102)
+  face.addColorStop(0,low?'#ff7746':'#ffed86')
+  face.addColorStop(1,low?'#bc2214':'#ff9d1b')
+  g.beginPath()
+  g.roundRect(-110,-102,220,204,42)
+  g.fillStyle=face
+  g.shadowColor='#57200d99'
+  g.shadowBlur=7
+  g.shadowOffsetY=8
+  g.fill()
+  g.shadowColor='transparent'
+  g.strokeStyle=dark
+  g.lineWidth=8
+  g.stroke()
+  g.beginPath()
+  g.roundRect(-96,-88,192,176,30)
+  g.setLineDash([12,10])
+  g.lineCap='round'
+  g.strokeStyle=low?'#ffd5aa':'#b76517'
+  g.lineWidth=4
+  g.stroke()
+  g.fillStyle=low?'#fffdeb':'#462008'
+  g.textAlign='center'
+  g.textBaseline='middle'
+  g.font='900 116px system-ui'
+  if(Number.isFinite(n)){
+    g.fillText(String(n),0,-23,161)
+    g.font='850 47px system-ui'
+    g.fillText((n===1?tr('1 lượt').slice(1):tr(' lượt')).trim(),0,53,160)
+  }else g.fillText(n===null?'✓':'∞',0,3)
+  g.restore()
+}
 
 // Positions on the two flaps, in the original 1080 x 1920 carton.
 const stickerSpots=[
@@ -75,7 +120,9 @@ export function createParcelLabel(g,art){
     g.transform(1,0,-amount*.19,1-amount,0,0)
     g.translate(0,-pivot)
   }
-  const display=g, card=stillLayer(), lidStickers=stillLayer(), lipStickers=stillLayer()
+  const display=g, card=stillLayer(), badge=stillLayer(), lidStickers=stillLayer(), lipStickers=stillLayer()
+  const cardOffset=118
+  let lastCount,changedAt=-Infinity
   // Run the same drawing code on a cached layer.
   const onLayer=paint=>ctx=>{
     g=ctx
@@ -105,26 +152,6 @@ export function createParcelLabel(g,art){
     g.moveTo(24,-79)
     g.lineTo(24,79)
     g.stroke()
-    g.restore()
-    g.save()
-    g.translate(-279,18)
-    g.rotate(-.29)
-    g.strokeStyle=g.fillStyle=night?'#ffdc85':sea?'#117a88':'#9b351dd6'
-    g.lineWidth=5
-    for(const r of [53,42]){
-      g.beginPath()
-      g.arc(0,0,r,0,2*Math.PI)
-      g.stroke()
-    }
-    g.fill(new Path2D(night?'M7 -29A29 29 0 1 0 29 10Q-7 14 7 -29Z':
-      sea?'M-32 4H32L19 21H-18ZM-3 -30V0H-24ZM3 -19L23 0H3Z':
-      'M0 -30 L8 -10 30 -9 13 5 18 27 0 15 -18 27 -13 5 -30 -9 -8 -10Z'))
-    for(const y of [-14,0,14]){
-      g.beginPath()
-      g.moveTo(49,y)
-      g.bezierCurveTo(67,y-15,72,y+13,93,y)
-      g.stroke()
-    }
     g.restore()
     for(const {x,size,shadow} of slots){
       if(shadow) g.drawImage(shadow,x-size/2,-size/2,size,size)
@@ -157,6 +184,21 @@ export function createParcelLabel(g,art){
     hinge(571,pose.top)
     g.translate(765+9*wobble,lidY)
     g.rotate(.052*wobble)
+    const turns=lidTurns(game,t)
+    if(turns!==lastCount){
+      changedAt=Number.isFinite(lastCount) && Number.isFinite(turns) ? t : -Infinity
+      lastCount=turns
+    }
+    g.save()
+    g.translate(-242,0)
+    const age=t-changedAt
+    if(!reduced && age>=0 && age<220){
+      const bump=1+.074*Math.sin(age*Math.PI/220)
+      g.scale(bump,bump)
+    }
+    badge(g,String(turns),[-128,-120,256,252],ctx=>paintTurns(ctx,turns),523,lidY)
+    g.restore()
+    g.translate(cardOffset,0)
     const count=game.prizeSlots.length
     const slotX=k=>-89+(k-(count-1)/2)*100, size=count===1?142:92
     const slotAge=p=>t-game.revealAt-(p===game.second?650:0)
@@ -164,8 +206,8 @@ export function createParcelLabel(g,art){
     game.prizeSlots.forEach((p,k)=>{
       if(!game.opened(p) || slotAge(p)<0) hidden.push({x:slotX(k),size,toy:p.toy,shadow:game.opened(p) ? shadows[p.toy] : null})
     })
-    card(display,[game.extraMode,...hidden.map(p=>p.x+(p.shadow?'s'+p.toy:'?'))].join(),[-350,-125,600,255],
-      onLayer(()=>paintCard(night,sea,hidden)),765,lidY)
+    card(display,[game.extraMode,...hidden.map(p=>p.x+(p.shadow?'s'+p.toy:'?'))].join(),[-250,-125,500,255],
+      onLayer(()=>paintCard(night,sea,hidden)),765+cardOffset,lidY)
     game.prizeSlots.forEach((p,k)=>{
       const x=slotX(k), age=slotAge(p)
       const fresh=game.newStickers.indexOf(p.toy)
@@ -237,7 +279,7 @@ export function createParcelLabel(g,art){
       const p=1-(1-u)**3
       const x=765+(sx-540)*zoom,y=1360+(sy-960)*zoom
       const source=game.prizeSlots.findIndex(q=>q.toy===id)
-      const start=676+(source-(count-1)/2)*100
+      const start=676+cardOffset+(source-(count-1)/2)*100
       const size=(sy>900?144:167)*(1+.24*Math.sin(Math.PI*u)+.12*Math.sin(3*Math.PI*u))
       g.save()
       if(sy>900) hinge(1338,pose.bottom*p)

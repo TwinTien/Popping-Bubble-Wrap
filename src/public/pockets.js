@@ -255,8 +255,24 @@ function filmContour(seed,r,press=0,slack=0,dx=0,dy=0,bulge=0){
   return path
 }
 
+const menuColors=[
+  ['#ffe4a3','#93440d','#fff7c8','#ffbc36','#f17a17','#e89749'],
+  ['#ffc6d7','#941943','#fff0ef','#ff729f','#e53869','#d4638b'],
+  ['#e3ceff','#58288e','#fff1ff','#b38aff','#8447dc','#aa80c9'],
+  ['#befaf0','#105d64','#f2fff9','#49d5ce','#15a69f','#61b5ac']
+]
+export function drawMenuPocket(ctx,index,flat,pressure=0,dx=0,dy=0){
+  const depth=.88*(1-(1-pressure)**3)+.12*pressure**4
+  const pose=membraneState({depth:depth*depth*(2-depth),tension:pressure,dx,dy})
+  ctx.save()
+  const scale=ctx.canvas.width/196
+  ctx.scale(scale,scale)
+  ctx.clearRect(0,0,196,196)
+  paintPocket(ctx,{x:98,y:98,i:index,colors:menuColors[index%4]},0,flat,pose,0,0)
+  ctx.restore()
+}
 function paintPocket(ctx,c,material,flat,pose,charge,bounce,layer=''){
-  const [base,ink,light,mid,low]=skins[material]
+  const [base,ink,light,mid,low,spent]=c.colors||skins[material]
   const seed=(c.i+2)*17.41,a=Math.sin(seed),b=Math.cos(seed*2.23)
   const d=pose?.depth||0, load=pose?.tension||0
   const vent=pose?.collapse||0, warm=charge>=3
@@ -289,7 +305,7 @@ function paintPocket(ctx,c,material,flat,pose,charge,bounce,layer=''){
     const recoil=pose?.settle||0
     const clear=ctx.createRadialGradient(6*a,9*b,5,0,0,66)
     clear.addColorStop(0,base)
-    clear.addColorStop(.63,skins[material][5]+'bf')
+    clear.addColorStop(.63,spent+'bf')
     clear.addColorStop(.91,ink+'94')
     clear.addColorStop(1,base)
     fill(loose,clear)

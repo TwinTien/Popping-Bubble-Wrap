@@ -74,7 +74,6 @@ export function toyResponse(board,prize,t,reduced){
 function drawShadow(ctx,board,prize,art,t,reduced){
   const game=prize===board ? board : Object.assign(Object.create(board),prize)
   const at=game.cells[game.center]
-  const note=t-game.noteAt
   ctx.save()
   if(game.openedCover>0 && t<game.revealAt){
     const toy = underFilm(game,art[game.toy])
@@ -90,16 +89,40 @@ function drawShadow(ctx,board,prize,art,t,reduced){
     ctx.drawImage(toy,-240,-240,480,480)
   }
   ctx.restore()
-  if(note<650){
-    const c=game.cells[game.noteCell]
+}
+export function drawToyNotes(ctx,game,t,reduced){
+  for(const prize of game.prizes){
+    const age=t-prize.noteAt
+    if(!(age>=0 && age<650)) continue
+    const cell=game.cells[prize.noteCell]
+    const u=age/650
+    const hop=reduced?0:Math.sin(Math.PI*u)
+    const side=cell.col>=game.cols/2?-1:1
     ctx.save()
-    ctx.font='bold 82px Arial'
+    ctx.translate(cell.x+side*hop*31,cell.y-10-hop*(cell.row===0?29:81))
+    ctx.rotate(reduced?0:side*.17*hop)
+    const size=reduced?1:.8+.32*hop
+    ctx.scale(size,size)
+    ctx.globalAlpha*=clamp((1-u)*4)
+    ctx.lineJoin='round'
     ctx.lineWidth=9
-    ctx.strokeStyle='#633510'
-    ctx.fillStyle='#fff6a4'
-    const y=c.y-18-(reduced?0:note*.17)
-    ctx.strokeText('♪',c.x-20,y)
-    ctx.fillText('♪',c.x-20,y)
+    ctx.strokeStyle='#66320c'
+    ctx.fillStyle='#ffdf55'
+    ctx.beginPath()
+    ctx.moveTo(-3,7)
+    ctx.lineTo(-3,-36)
+    ctx.bezierCurveTo(7,-36,28,-32,23,-10)
+    ctx.quadraticCurveTo(17,-20,8,-20)
+    ctx.lineTo(8,16)
+    ctx.bezierCurveTo(8,35,-25,38,-23,21)
+    ctx.quadraticCurveTo(-22,8,-3,7)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.fill()
+    ctx.fillStyle='#fff8c5'
+    ctx.beginPath()
+    ctx.ellipse(-13,16,5,2.5,-.5,0,Math.PI*2)
+    ctx.fill()
     ctx.restore()
   }
 }
@@ -372,16 +395,32 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   ctx.restore()
 }
 
+function playHint(game,t){
+  if(game.giant && t-game.refundAt<1100) return tr('Nổ chuỗi! +1 lượt')
+  if(game.mega && t-game.mega.t<800) return 'Mega Pop!  ×'+game.mega.power
+  if(t-game.hitNoticeAt<1300){
+    if(game.bonusAt>=game.hitNoticeAt) return tr('Trúng rồi! +2 hơi')
+    return tr('Trúng đồ chơi!')+' '+game.progressCount+'/'+game.total
+  }
+  if(t-game.relayAt<850) return tr('Nổ cộng hưởng!')
+  if(!game.progressCount && t-game.nearAt<1100) return tr('Có tiếng gì gần đây…')
+  if(game.level>=5 && t-game.startAt<1700 && !game.moves) return tr('Lớp ')+game.layer+'/2 • '+tr('Tìm đồ chơi')
+  if(game.giant && !game.isFlat(24)) return tr(game.giant.air>=3?'Giữ bóng lớn!':'Bóp quanh bóng lớn')
+  if(!game.count || (!game.level && !game.moves && !game.endless)) return tr('Nhấn giữ một bóng đến khi nổ')
+  if(game.charge.includes(5)) return tr('Bóp bóng đỏ để nổ lớn')
+  if(game.charge.includes(4)) return tr('Bóp bóng cam để nổ lan')
+  if(game.charge.includes(3)) return tr('Bóp bóng vàng để nổ lan')
+  if(game.progressCount) return tr('Bóp quanh bóng mờ')
+  if(game.difficulty && !game.moves && !game.endless) return tr('Ô xẹp chặn đường truyền hơi')
+  return tr('Bóp 3 bóng quanh một ô để dồn hơi')
+}
+
 export function sheetCaption(game,t){
   if(game.endless){
     const level=tr('Màn ')+(game.level+1)+'/'+parcels.length+' • '
     if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để mở quà!')
     if(t>=game.revealAt) return level+tr(toyNames[game.second && t>=game.revealAt+650?game.second.toy:game.toy])
-    if(game.giant && !game.isFlat(24) && (game.giant.air>=3 || t-game.giant.nudge<1400 || t-game.startAt<2200))
-      return level+tr(game.giant.air>=3?'Giữ bóng lớn!':'Bóp quanh bóng lớn')
-    const layer=game.level>=5?tr('Lớp ')+game.layer+'/2 • ':''
-    const progress=game.prizeSlots.map(p=>game.opened(p)+'/9').join(' • ')
-    return level+layer+(game.progressCount || game.second ? progress : tr('Tìm đồ chơi'))
+    return playHint(game,t)
   }
   if(game.clutch && t>=game.revealAt && t<game.arrival) return tr('Vừa kịp lượt cuối!')
   if(game.extraMode==='mystery' && Number.isFinite(game.claimAt)) return tr('Kiện bí ẩn')+' • '+game.totalMoves+tr(' lượt')
@@ -389,46 +428,14 @@ export function sheetCaption(game,t){
   if(game.giant && !game.exhausted){
     if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để kết thúc!')
     if(game.moreLayers && Number.isFinite(game.claimAt)) return tr('Đã mở lớp 1!')+tr(' • Còn một lớp!')
-    if(!Number.isFinite(game.claimAt)){
-      if(t-game.refundAt<1100) return tr('Nổ chuỗi! +1 lượt')
-      const label=tr('Lớp ')+game.layer+'/2 • '
-      if(!game.isFlat(24) && (game.giant.air>=3 || !game.moves || t-game.giant.nudge<1400 || t-game.startAt<2200))
-        return label+tr(game.giant.air>=3?'Giữ bóng lớn!':'Bóp quanh bóng lớn')
-      return label+game.prizeSlots.map(p=>game.opened(p)+'/9').join(' • ')
-    }
   }
-  if(game.level===5 && !game.exhausted){
-    if(game.moreLayers && Number.isFinite(game.claimAt)) return t<game.revealAt?tr('Đã mở lớp 1!'):tr('Lớp ')+'2/2 • '+tr('Tìm đồ chơi')
-    if(!Number.isFinite(game.claimAt)){
-      const label=tr('Lớp ')+game.layer+'/2 • '
-      return label+(game.progressCount?game.progressCount+'/9':tr('Tìm đồ chơi'))
-    }
-  }
-  if(game.extraMode==='mystery' && game.spreadProgress(t)<1) return tr('Kiện bí ẩn')+tr(' • Đang trải tấm mới…')
-  if(game.spreadProgress(t)<1) return tr('Màn ')+(game.level+1)+tr(' • Đang trải tấm mới…')
-  const score=game.totalMoves===1?tr('1 lượt'):game.totalMoves+tr(' lượt')
-  const best=tr('Kỷ lục ')+(game.best[game.scoreKey]??'–')
-  if(Number.isFinite(game.claimAt) && t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
-  if(Number.isFinite(game.claimAt)) return score+'  •  '+best+'  •  '+(t<game.arrival?tr(toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
-  if(game.mega && t-game.mega.t<800 && !game.exhausted) return 'Mega Pop!  ×'+game.mega.power
+  if(game.level===5 && game.moreLayers && Number.isFinite(game.claimAt))
+    return t<game.revealAt?tr('Đã mở lớp 1!'):tr('Lớp ')+'2/2 • '+tr('Tìm đồ chơi')
   if(game.exhausted) return game.pending.size ? tr('Đang nổ lan…') : tr('Hết lượt • Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
-  if(game.difficulty){
-    if(!game.moves && game.level===4) return tr('Tìm 2 món • Mê cung hơi')
-    if(!game.moves) return (game.second?tr('Tìm 2 món • Giữ đường truyền hơi'):tr('Ô xẹp chặn đường truyền hơi'))
-    if(t-game.relayAt<850) return tr('Nổ cộng hưởng!')
-    if(t-game.bonusAt<950) return tr('Trúng rồi! +2 hơi')
-    if(!game.progressCount && t-game.nearAt<1200) return tr('Có tiếng gì gần đây…')
-    if(game.second) return game.prizeSlots.map(p=>game.opened(p)+'/9').join('   •   ')
-    return (game.progressCount?tr('Đã mở ')+game.progressCount+tr('/9 ô'):tr('Bóp quanh một ô để dồn hơi'))
+  if(Number.isFinite(game.claimAt)){
+    const score=game.totalMoves===1?tr('1 lượt'):game.totalMoves+tr(' lượt')
+    if(t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
+    return score+' • '+(t<game.arrival?tr(toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
   }
-  if(!game.learned && !game.level && !game.found.size){
-    if(!game.moves) return tr('Nhấn giữ một bóng đến khi nổ')
-    if(game.charge.some(n=>n>=3)) return tr('Bóp bóng vàng để nổ lan')
-    if(game.moves<=3) return tr('Bóp 3 bóng quanh một ô để dồn hơi')
-  }
-  if(!game.moves && !game.level && !game.found.size) return tr('Bóp 3 bóng quanh một ô để dồn hơi')
-  const opened=game.openedCover
-  if(!opened) return (t-game.nearAt<1300?tr('Có tiếng gì gần đây…'):tr('Bóp quanh một ô để dồn hơi'))
-  if(t-game.bonusAt<1300) return tr('Trúng rồi! +2 hơi   •   ')+opened+tr('/9 ô')
-  return best+tr('   •   Đã mở ')+opened+tr('/9 ô')
+  return playHint(game,t)
 }

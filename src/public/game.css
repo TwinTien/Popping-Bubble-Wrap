@@ -336,7 +336,7 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 #intro .blade:hover, .blade:active { box-shadow: none; background: transparent; transform: none; }
 .blade:active { cursor: grabbing; }
 .scenery.night ~ .boc:has(#intro:not([hidden])) { background:#071f30; }
-.boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#action,#turns,#back,#resume,#reset,#retrySheet) {
+.boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#action,#back,#resume,#reset,#retrySheet) {
   --face:linear-gradient(#ffe976,#ffca37 43%,#f49719 92%,#e47b10);
   background:var(--thread) center/100% 100% no-repeat,
     radial-gradient(ellipse 1.25cqw .54cqw at 18% 16%,#fffac8,transparent),var(--face);
@@ -349,21 +349,52 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
   paint-order:stroke fill;
 }
 .boc #pause,.boc .small{width:11.8%;height:auto;aspect-ratio:1;font-size:7.1cqw}
-.boc #pause{left:4.6%;top:3%}
+/* Keep the same clearance from the painted lid and lower flap. */
+.boc{
+  --flap-gap:clamp(3.6cqw, 10% - 14.18cqw, 6.5cqw);
+  --header-axis:calc(50% - 74cqw - var(--flap-gap));
+}
+.boc #pause{left:4.6%;top:calc(var(--header-axis) - 5.9cqw)}
+.boc #chest{top:calc(var(--header-axis) - 7.15cqw);height:16.45cqw}
 .boc #pause::before,.boc #pause::after{
   content:"";width:14%;height:45%;margin:0 5%;border-radius:2cqw;
   background:linear-gradient(white,#fff1be);
   box-shadow:0 0 0 .33cqw #984815,0 .48cqw #aa5318;
 }
 .boc #sound svg{width:57%;filter:drop-shadow(0 .3cqw #985111) drop-shadow(.24cqw 0 #985111) drop-shadow(-.24cqw -.21cqw #985111)}
-.boc #sound{left:4.6%}
+#playTitle{display:none}
+.boc:where(:not(.between):has(#chest:not([hidden]))) #playTitle{
+  position:absolute;top:calc(var(--header-axis) - 7.5cqw);inset-inline:0;display:flex;justify-content:center;align-items:center;
+  height:15cqw;pointer-events:none;font:1000 10.8cqw/.95 system-ui;letter-spacing:-.8cqw;
+  filter:drop-shadow(0 .8cqw #6d2c10) drop-shadow(0 .8cqw .6cqw #10304055);
+}
+#playTitle span{
+  transform:rotate(-7deg);color:#ffcd42;-webkit-text-stroke:1.65cqw #753313;
+  paint-order:stroke fill;text-shadow:0 -.48cqw #fff4a6,0 .5cqw #ed8311;
+}
+#playTitle span+span{transform:rotate(5deg);margin-left:1.2cqw;color:#fff3bd;text-shadow:0 -.45cqw white,0 .55cqw #ffac33}
+#playDock{
+  position:absolute;inset:calc(50% + 61.8cqw + var(--flap-gap)) 4% auto;display:flex;align-items:center;justify-content:space-between;
+  gap:1cqw;padding:1.65cqw 1.8cqw 1.95cqw;border-radius:10cqw;
+  background:var(--banner,linear-gradient(165deg,#136476,#073649));
+  border:.5cqw solid var(--trim,#ffe3a0);
+  box-shadow:0 .55cqw #915529,0 1.3cqw 2cqw #012f4959,inset 0 .7cqw 1.2cqw #06213688;
+  pointer-events:none
+}
+#playDock:has(#parcelMode[hidden]),.between #playDock{visibility:hidden}
+#playDock button{flex:none}
+#playDock #parcelMode{max-width:47%;padding-inline:3.85cqw}
+#playDock #parcelMode.long{font-size:3.95cqw}
+#playDock button{position:relative;inset:auto;pointer-events:auto}
+.boc.between #playDock button{pointer-events:none}
+#playDock #sound{width:max(11.8cqw,40px)}
 .boc #help{right:4.6%}
-.boc #sound,.boc #help{bottom:1.95%}
+.boc #sound,.boc #help{bottom:1.05%}
 .boc #action,.boc #back,.boc #resume,.boc #retrySheet{
   --face:linear-gradient(#ffba47,#f19122 51%,#cc5712);
 }
 .boc #action{
-  left:35%;bottom:2.63%;width:30%;height:5.15%;
+  left:35%;bottom:1.78%;width:30%;height:5.15%;
   border-radius:3.5cqw;font-size:4.15cqw;letter-spacing:-.09cqw;
 }
 #nextParcel {
@@ -381,34 +412,21 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 }
 .boc :is(#pause,#sound,#help,#action,#chest,#parcelMode):active{filter:brightness(1.13)}
 .boc #parcelMode{
-  left:31%;top:3.7%;width:38%;height:5.2%;font-size:4cqw;
-  color:#632c0a;text-shadow:0 .16cqw #fff2aa;-webkit-text-stroke:0;
+  width:max-content;padding:0 4cqw;height:max(11.7cqw,40px);font-size:4.85cqw;
+  color:#482006;text-shadow:0 .2cqw #fff2aa;-webkit-text-stroke:0;white-space:nowrap;
 }
-html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
+html[lang=vi] .boc #parcelMode.long{font-size:4.1cqw}
 #caption{
-  position:absolute;bottom:9.1%;left:4.6%;width:90.8%;height:9.75cqw;
-  display:flex;align-items:center;text-align:center;pointer-events:none;
-  font:850 3.25cqw/1.12 system-ui;color:#fffdf2;text-shadow:0 .32cqw .4cqw #072532;
-  background:linear-gradient(165deg,#126571,#094459);
-  border:.42cqw solid #f4d681;border-radius:6cqw;padding:.66cqw .8cqw;
-  box-shadow:0 .42cqw #9c7137,0 1cqw 1.3cqw #072f4266,inset 0 .5cqw .95cqw #062e44ad;
+  display:flex;align-items:center;justify-content:center;
+  flex:1;min-width:0;text-align:center;pointer-events:none;
+  font:800 4.1cqw/1.1 system-ui;color:white;text-shadow:0 .35cqw .3cqw #06273b
 }
-#hint{flex:1;padding:0 1.2cqw;text-wrap:balance}
-#turns:empty{display:none}
-.boc #turns{
-  flex:0 0 21%;display:grid;place-items:center;height:100%;border:0;
-  border-radius:5cqw;color:#572507;font-size:3.64cqw;font-weight:950;
-  -webkit-text-stroke:0;text-shadow:0 .14cqw #fff2a8;
-}
-.boc #turns:empty{display:none}
-.boc #caption.low #turns{--face:linear-gradient(#f26635,#a12214);color:#fff9dc;text-shadow:0 .2cqw #812a12}
-#caption.tip #turns:not(:empty)+#hint{display:flex;align-items:center;justify-content:center;gap:1.35cqw}
-#caption.tip #turns:not(:empty)+#hint:before{
-  content:'';flex:0 0 6.6cqw;height:6.6cqw;
-  --orb:radial-gradient(circle,#96ddec66 28%,#c7fcffa8 56%,white 67%,transparent 72%);
-  background:var(--orb) top center,var(--orb) bottom left,var(--orb) bottom right;
-  background-size:49% 49%;background-repeat:no-repeat;
-}
+#hint{max-width:100%;text-wrap:balance;letter-spacing:-.06cqw}
+#hint.long{font-size:3.35cqw}
+#hint.hit{color:#ffdf79}
+#playDock:has(#parcelMode.long) #hint.long{font-size:3.12cqw}
+/* The visible count is painted on the flap. Keep its live text for screen readers. */
+#turns{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #chest {
   top:1.9%; right:4.9%; width:13.4%; height:9.25%;
   background:transparent; border:0; box-shadow:none; font-size:3.4cqw; align-items:end;
@@ -436,15 +454,13 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
     animation:enter-board .5s cubic-bezier(.18,.8,.25,1) backwards;
   }
   .boc :is(#pause,#chest) { --entry:-36cqw; }
-  .boc #parcelMode { --entry:-54cqw; }
   .boc.between :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
     animation:leave-board .42s ease-in both;
   }
-  .boc.between #parcelMode { --entry:-8cqw; }
   .boc #nextParcel { animation:enter-board .4s cubic-bezier(.18,.8,.25,1) backwards; }
   .boc.between[inert] button, .boc.between[inert] #caption { animation-play-state:paused; }
   @keyframes leave-board {from {translate:0 0;opacity:1}to {translate:0 var(--entry,42cqw);opacity:0}}
-  .boc.entering :is(#action,#sound,#help) { animation-delay:.055s; }
+  .boc.entering :is(#parcelMode,#sound) { animation-delay:.055s; }
   .boc.entering[inert] button, .boc.entering[inert] #caption {animation-play-state:paused;}
   @keyframes enter-board {from {translate:0 var(--entry,42cqw);}to {translate:0 0;}}
 }
@@ -542,18 +558,6 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
     height:177.778cqw;
     mask-image:linear-gradient(transparent,#000 1.2%,#000 86%,transparent);
   }
-  .boc #pause {top:calc(50% - 84.2cqw)}
-  .boc #chest {top:calc(50% - 85.55cqw);height:16.45cqw}
-  .boc #parcelMode {top:calc(50% - 82.95cqw);height:9.24cqw}
-  .boc #caption {
-    top:calc(50% + 63.3cqw + clamp(0px, 10% - 17.78cqw, 5cqw));
-    bottom:auto; min-height:9.51cqw;
-  }
-  .boc #sound, .boc #help, .boc #action {
-    top:calc(50% + 74.3cqw + clamp(0px, 23% - 40.89cqw, 12cqw));
-    bottom:auto;
-  }
-  .boc #action {height:9.15cqw;margin-top:1.3cqw}
 }
 
 /* Each colored pocket shares the film and reflection of the small pockets. */
@@ -680,7 +684,17 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
 }
 .bubbleField div:nth-child(3n) i::before{transform:rotate(-35deg) scale(.98)}
 .bubbleField div:nth-child(5n) i{border-radius:52% 48% 52% 48% / 49% 53% 47% 51%}
+.bubbleField.painted i.filmPocket{background:none;box-shadow:none}
+.bubbleField.painted i.filmPocket::before{
+  inset:-19%;border-radius:0;transform:none;background:var(--cap) center/contain no-repeat}
+.bubbleField.painted i.filmPocket.flat::before{background-image:var(--fold)}
+.bubbleField.painted i.filmPocket[data-air]::before{background-image:var(--charged)}
+.filmPocket .airStream{position:absolute;pointer-events:none;left:40%;top:40%;width:20%;height:20%;border-radius:50%;background:#fffde3;box-shadow:0 0 6px #ffce64}
+@media(prefers-reduced-motion:no-preference){
+  .filmPocket:is([data-air="3"],[data-air="4"],[data-air="5"]):not(.pinch)::before{animation:airPulse .5s ease-in-out infinite alternate}
+}
 /* The game's name, one printed letter per pocket, in candy-tinted film. */
+.bubbleField i.letter{width:calc(.94*var(--cell));font-size:calc(1.1*var(--cell));z-index:1}
 .bubbleField i.tint0{--ink:#a8480a;--tint:#ffa51f;--light:#ffe390}
 .bubbleField i.tint1{--ink:#9c1748;--tint:#ff5c8d;--light:#ffc4d8}
 .bubbleField i.tint2{--ink:#4a1f9c;--tint:#9560ff;--light:#dcc6ff}
@@ -690,12 +704,26 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
     radial-gradient(circle at 46% 38%,color-mix(in srgb,var(--tint) 82%,transparent) 30%,var(--tint) 58%,color-mix(in srgb,var(--ink) 55%,var(--tint)) 72%);
   box-shadow:inset 0 0 0 .025em #fff8,inset -.03em -.05em .08em var(--light),0 .04em .07em #0a34476b}
 .bubbleField .letter span{position:absolute;inset:0;display:grid;place-items:center;
-  font:900 .66em/1 ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;letter-spacing:0;color:#fff;
+  font:900 .75em/1 ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;letter-spacing:0;color:#fff;
   text-shadow:0 .05em 0 var(--ink),0 .09em .14em var(--ink)}
 .bubbleField .letter span.low{inset:-.12em 0 .12em}
 .bubbleField .letter.flat span{opacity:.7;transform:scale(.86,.8) rotate(-5deg)}
 .bubbleField .letter.flat::after{inset:4%;z-index:-1;opacity:.75;
   background:linear-gradient(color-mix(in srgb,var(--ink) 45%,var(--tint)),var(--tint))}
+#language .dome.printed{background:none;box-shadow:none}
+#language .printed::before,#language .printed::after{display:none}
+.printedCap{position:absolute;inset:-18%;width:136%;height:136%;pointer-events:none}
+/* Keep the original large touch targets around a 2.5-pocket printed button. */
+button.printed .printedCap{inset:-12.73%;width:125.46%;height:125.46%}
+.bubbleField .printed span{color:#fffdf1;-webkit-text-stroke:.085em var(--ink);paint-order:stroke fill;
+  text-shadow:0 .075em 0 var(--ink),0 .12em .16em #4b241960}
+.bubbleField .printed.letter span{transform:translateY(-.055em)}
+.bubbleField .printed.letter span.low{inset:-.17em 0 .17em}
+.bubbleField .printed.letter.flat span{transform:translateY(-.055em) scale(.86,.8) rotate(-5deg)}
+.bubbleField button.printed[lang=vi]{--ink:#833508}
+.bubbleField button.printed[lang=en]{--ink:#891338}
+.bubbleField button.printed[lang=zh-Hans]{--ink:#4d207f}
+.bubbleField button.printed .shine{inset:10%;opacity:.55}
 /* --p is live pressure. The film dents under the finger while trapped air swells the rim. */
 .bubbleField i.pinch::after{
   /* Dark under the finger, bright where the air is pushed: --ux and --uy point away from the touch. */
@@ -743,7 +771,6 @@ html[lang=vi] .boc #parcelMode.long{font-size:3.32cqw}
 #language canvas.plate{transform:none;inset:0;width:100%;height:100%}
 #language canvas[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#language *,#language *::after{transition:none!important;animation:none!important}}
-html[lang=en] .boc #turns{flex-basis:24%}
 html[lang=en] #toys button:enabled{font-size:2.98cqw}
 html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
 
@@ -785,8 +812,20 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
 .airHand svg,.airDuck canvas{width:100%;height:auto;display:block}
 .airDots{inset:0;font:bold .186em system-ui;color:white;text-shadow:0 1px 3px #12464c}
 .airDuck{aspect-ratio:1;width:150%;left:-25%;top:-25%;filter:drop-shadow(0 2px 2px #46381370)}
-.bubbleField i.airHub:not(.flat){background:linear-gradient(#8ce8cd,#16847e);box-shadow:inset 0 0 0 .04em #ecfff5,0 2px 5px #15585e}
-.bubbleField i.airGold:not(.flat){background:linear-gradient(#ffe675,#ff9400 70%,#c4550a)}
+#airPractice i.dome.airCell{background:none;box-shadow:none}
+#airPractice i.dome.airCell::before,.bubbleField i.dome.airLoaded::before{display:none}
+.bubbleField.painted i.filmPocket.airNext{box-shadow:0 0 0 .08em #814719,0 .065em .15em #194f59aa}
+.airCell .airCap{position:absolute;inset:-19%;width:138%;height:138%;pointer-events:none}
+.airCell .airDots{font-size:.17em;letter-spacing:.02em;color:#fff;text-shadow:0 1px 2px #163f48,0 0 3px #164754}
+.airHand[hidden]{display:none}
+.airCell .airHand{width:88%;left:32%;top:39%;z-index:2}
+.airCell.airGold .airDots{color:#6b310b;text-shadow:0 1px 2px #fff5ce}
+@media(prefers-reduced-motion:no-preference){
+  .airCell .airDuck{animation:lessonPrize .46s ease-out}
+  @keyframes lessonPrize{0%{transform:translateY(18%) scale(.35)}55%{transform:translateY(-12%) scale(1.13) rotate(-7deg)}}
+  .airCell.airGold:not(.pinch) .airCap{animation:airPulse .52s ease-in-out infinite alternate}
+  @keyframes airPulse{to{transform:scale(1.055)}}
+}
 .airNext{z-index:4;outline:.055em solid #fff6ab;outline-offset:.025em}
 .bubbleField i:has(.airDuck){z-index:4}
 @media(prefers-reduced-motion:no-preference){
@@ -823,10 +862,6 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
   transform:translate(36%,-19%) rotate(35deg) scale(.92);
 }
 @keyframes peekToy{from{opacity:0;transform:translateY(18%) scale(.3)}to{transform:rotate(-8deg)}}
-@media(prefers-reduced-motion:no-preference){
-  #caption.low #turns{animation:lastTurns .42s ease-out}
-  @keyframes lastTurns{40%{transform:translateY(-1.5cqw) scale(1.12)}}
-}
 #packages article{max-height:96%;overflow:auto;touch-action:pan-y}
 #packages article *{touch-action:pan-y}
 #packages .extras button{font-size:3.3cqw;background:linear-gradient(#55baa9,#176378);color:white;text-shadow:0 .3cqw #104151}
@@ -856,12 +891,9 @@ body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 
   text-shadow:0 .35cqw var(--ink);
 }
 #stage:is([data-theme="relax"],[data-theme="mystery"]) #parcelMode{
-  --face:var(--banner);color:#fff7d5;left:28%;width:44%;border-color:var(--trim);
-  font-size:3.8cqw;gap:1.4cqw;text-shadow:0 .35cqw #13203a;
+  --face:var(--banner);color:#fff7d5;border-color:var(--trim);
+  font-size:4.35cqw;gap:1.4cqw;text-shadow:0 .35cqw #13203a;
 }
-#stage:is([data-theme="relax"],[data-theme="mystery"]) #caption{background:var(--banner);border-color:var(--trim);box-shadow:0 .45cqw var(--rim),0 .8cqw 1cqw #131a344d}
-#stage[data-theme="relax"] #turns{font-size:5cqw;line-height:1;color:#883421;--face:linear-gradient(#fffada,#ffdc95)}
-#stage[data-theme="mystery"] #caption:not(.low) #turns{--face:linear-gradient(#fff5b2,#ffb73a)}
 #stage :is(#packages,#morning) button[data-mode="mystery"]{background:linear-gradient(#9253cd,#40286c);color:#fff6d5;border-color:#582952}
 #stage :is(#packages,#morning) button[data-mode="relax"]{background:linear-gradient(#20b5b7,#07607e);color:#fff6d5;border-color:#0b5367}
 #stage[data-theme="mystery"] #parcelMode::before,#stage button[data-mode="mystery"]::before{

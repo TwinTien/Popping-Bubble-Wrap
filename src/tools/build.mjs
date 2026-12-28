@@ -43,8 +43,8 @@ const bundle = names => names
 // The language sheet comes first in the file with only its own assets, so it can be played while the
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
-const first = bundle(['language', 'toy-audio', 'audio', 'opening'])
-const js = bundle(['game', 'cascade', 'toys', 'pockets', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending-set', 'ending', 'main'])
+const first = bundle(['game', 'cascade', 'pockets', 'language', 'toy-audio', 'audio', 'opening'])
+const js = bundle(['toys', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending-set', 'ending', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
     .replace(/assets\/[\w-]+\.svg/g, name => 'data:image/svg+xml,' + encodeURIComponent(read(name).trim().replace(/>\s+</g,'><')))

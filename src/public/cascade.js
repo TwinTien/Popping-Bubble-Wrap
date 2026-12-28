@@ -121,6 +121,7 @@ export class Cascade extends Game {
     this.streams=[]
     this.secondPending=false
     this.reactAt=this.hintAt=this.bonusAt=this.nearAt=-Infinity
+    this.hitNoticeAt=-Infinity
     this.relayAt=-Infinity
     this.maxAir=5
     this.mega=this.highlights=null
@@ -315,10 +316,10 @@ export class Cascade extends Game {
       break
     }
   }
-  note(t,p=this,cell=p.spot) {
+  note(t,p=this,cell=p.spot,event='toy') {
     p.noteCell=cell
     p.noteAt=t
-    this.sound('toy',p.toy)
+    this.sound(event,p.toy)
   }
   deformation(press,t) {
     // Reach peak compression 60 ms before the normal snap threshold.
@@ -401,7 +402,11 @@ export class Cascade extends Game {
     }
     const left=this.cells.length-this.count
     this.rings.push({i,t,power,manual:!!press,chain:press?.chain || wave.hits})
-    if(hit && this.claimAt===-Infinity) target.reactAt=t
+    if(hit && this.claimAt===-Infinity){
+      target.reactAt=t
+      // A cascade is one discovery, not a new message for every bubble.
+      if(t-this.hitNoticeAt>=3000) this.hitNoticeAt=t
+    }
     if (gold && (press || this.difficulty)) {
       if(power>=4 && (press || !this.mega || t-this.mega.t>420)){
         this.mega={i,t,power}
@@ -446,15 +451,11 @@ export class Cascade extends Game {
       }else this.claim(t)
     } else if (this.claimAt===-Infinity && (hit || near)) {
       if(near) this.nearAt=t
-      // Rapid free pops share one audible response. Keep the replayable note.
-      if(i===prize.spot){
-        prize.noteCell=i
-        prize.noteAt=t
-      }
+      // Keep the visible note and sound on the same pocket during a wave.
       if(press || t-this.hintAt>=230){
         this.hintAt=t
-        if(i===prize.spot) this.note(t,prize)
-        else this.sound(near?'toyNear':'toyHit',prize.toy)
+        if(hit) this.note(t,prize,i,i===prize.spot?'toy':'toyHit')
+        else this.sound('toyNear',prize.toy)
       }
     }
     if(this.exhausted) {

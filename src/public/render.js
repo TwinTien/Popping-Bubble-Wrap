@@ -1,6 +1,6 @@
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
-import { drawRewards, drawFlight, prizeConfetti, drawStamp } from './rewards.js'
+import { drawToyNotes, drawRewards, drawFlight, prizeConfetti, drawStamp } from './rewards.js'
 import { fillSheet, drawPocket, warmPocket, filmPose, sheetRim, drawRoll, drawReadyShine, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
@@ -1061,7 +1061,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       rings.ellipse(x, y, rx + pad, ry + pad, 0, 0, tau)
     }
   }
-  let restingCells = null
+  let restingCells = null, restingTurns
   let lowerSheet=null
   function drawGiant(ctx,grid,t,reduced,flat=false,pose=null){
     const {x,y,air,at,final,nudge}=grid.giant
@@ -1115,8 +1115,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       paintCarton=cartonParts(empty)
     }
     const rest = scene && idle && game.canReuseSheet(t)
-    if (rest && restingCells === game.cells) return
+    if (rest && restingCells === game.cells && restingTurns===game.remaining) return
     restingCells = rest ? game.cells : null
+    if(rest) restingTurns=game.remaining
     const cols = game.cols || 5
     if (scene && game.cells !== cells) {
       cells = game.cells
@@ -1336,6 +1337,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         releaseAir(cell, c.x, c.y, 73, t - game.popAt[cell], false)
       }
     }
+    if(scene && t<game.rollAt) drawToyNotes(g,game,t,reduced)
     if (mode === 'wrong') {
       const { cell, dx, dy } = game.wrong
       const c = cells[cell]
