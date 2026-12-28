@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 400 880"><defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#a33159"/><stop offset="0.22" stop-color="#ffae68"/><stop offset="0.78" stop-color="#f48266"/><stop offset="1" stop-color="#8d284d"/></linearGradient><path id="star" fill="#ffefae" d="M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7"/>
+<g id="flags"><path d="M0 0Q109 61 210 0" fill="none" stroke="#74323e" stroke-width="4"/>
+<path fill="#ffe585" d="M8 6L33 16L12 37ZM85 29L113 31L98 59ZM168 19L195 8L190 39Z"/>
+<path fill="#89f5e6" d="M44 20L73 27L51 54ZM126 30L156 24L147 54Z"/></g>
+<g id="float"><path d="M0 18C-14 35 13 35 1 55" fill="none" stroke="#fff7ca" stroke-width="2"/>
+<path d="M0 15C-24 9-20-23 0-23S24 9 0 15L4 21H-4Z" stroke="#932b4c" stroke-width="1.6"/><ellipse cx="-7" cy="-12" rx="3" ry="6" fill="#fffad4" transform="rotate(26 -7 -12)"/></g>
+<pattern id="bits" width="110" height="127" patternUnits="userSpaceOnUse"><path stroke="#ffdf76" stroke-width="4" d="M10 60l5 7M75 1l-3 7"/><path stroke="#acffef" stroke-width="4" d="M47 36l3-6M94 109l7 3"/><use href="#star" x="75" y="72"/></pattern></defs>
+<rect width="400" height="880" fill="url(#sky)"/>
+<rect width="400" height="880" fill="url(#bits)" opacity=".72"/>
+<use href="#flags" transform="translate(-12 9)"/><use href="#flags" transform="translate(196 9)"/>
+<use href="#float" fill="#ff5362" transform="translate(84 97) rotate(-15)"/><use href="#float" fill="#7df4e6" transform="translate(310 91) rotate(15) scale(.8)"/>
+<path fill="#ffe5b1" d="M0 136Q26 178 55 141Q85 175 120 143Q173 173 207 144Q253 178 293 142Q324 177 354 139Q384 169 400 135V171H0Z"/>
+<use href="#flags" transform="translate(-3 782)"/><use href="#flags" transform="translate(206 782)"/><use href="#float" fill="#ffba39" transform="translate(193 831) rotate(-8) scale(.75)"/></svg>

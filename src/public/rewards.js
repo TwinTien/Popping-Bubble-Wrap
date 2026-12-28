@@ -396,6 +396,14 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
 }
 
 function playHint(game,t){
+  if(t-game.specialAt<1250)return tr(game.specialText)
+  if(game.challenge?.day){
+    if(game.progressCount===game.total)return tr('Thu nốt tem thư!')
+    if(game.mailCount<3)return tr(!game.moves?'Thu 3 tem, tìm 2 món':'Nổ lan lấy tem +1 lượt')
+    return tr('Đủ tem! Tìm đồ chơi')
+  }
+  if(t-game.partyAt<1300)return tr('Mở quà! +2 lượt')
+  if(game.challenge && !game.moves && t-game.startAt<4200)return tr(['Giữ lâu bóng có vân','Bóp tim để nổ đôi','Mũi tên nổ ngang',game.layer===1?'Bóp trăng để dành hơi':'Nạp hơi cho bóng lớn'][game.challenge.chapter])
   if(game.giant && t-game.refundAt<1100) return tr('Nổ chuỗi! +1 lượt')
   if(game.mega && t-game.mega.t<800) return 'Mega Pop!  ×'+game.mega.power
   if(t-game.hitNoticeAt<1300){
@@ -423,8 +431,9 @@ export function sheetCaption(game,t){
     return playHint(game,t)
   }
   if(game.clutch && t>=game.revealAt && t<game.arrival) return tr('Vừa kịp lượt cuối!')
+  if(game.challenge && !game.moreLayers && Number.isFinite(game.claimAt))return tr('Mở đủ rồi!')+' · '+game.totalMoves+tr(' lượt')
   if(game.extraMode==='mystery' && Number.isFinite(game.claimAt)) return tr('Kiện bí ẩn')+' • '+game.totalMoves+tr(' lượt')
-  if(game.level===6 && !game.moreLayers && t>=game.arrival) return tr('Chào buổi sáng!')
+  if(!game.challenge && game.level===6 && !game.moreLayers && t>=game.arrival) return tr('Chào buổi sáng!')
   if(game.giant && !game.exhausted){
     if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để kết thúc!')
     if(game.moreLayers && Number.isFinite(game.claimAt)) return tr('Đã mở lớp 1!')+tr(' • Còn một lớp!')

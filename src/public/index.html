@@ -42,6 +42,9 @@
   <section id="packages" hidden>
     <article>
       <h1>Chọn kiện hàng</h1>
+      <div id="routes"><button id="storyTab">Ký ức</button><button id="albumTab">Chương mới</button></div>
+      <button id="todayPack"></button>
+      <div id="chapterList" hidden></div>
       <div class="levels" id="packGrid"></div>
       <small>Đổi kiện sẽ bắt đầu ván mới và giữ đồ chơi đã nhận.</small>
       <div class="packActions"><button id="closePacks">Quay lại</button></div>
@@ -66,9 +69,18 @@
       <button id="retrySheet">Chơi lại</button>
     </article>
   </section>
+  <section id="challengeWon" hidden role="dialog" aria-labelledby="winTitle">
+    <article>
+      <canvas width="168" height="168" id="winSeal"></canvas>
+      <h1 id="winTitle"></h1><p id="winText"></p>
+      <button id="advanceTask">Kiện tiếp</button><button id="againTask">Chơi lại</button>
+      <button id="taskMenu">Chọn kiện hàng</button><button id="copyTask">Chép kết quả</button>
+    </article>
+  </section>
   <section id="shelf" hidden>
     <article>
-      <h1>Thùng đồ chơi</h1>
+      <h1>Góc tuổi thơ</h1>
+      <button id="arrange">Sắp xếp</button>
       <p id="roomCount" aria-live="polite"></p>
       <div id="toys"></div>
       <button id="back">Chơi tiếp</button>

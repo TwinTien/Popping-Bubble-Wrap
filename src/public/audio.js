@@ -3,7 +3,7 @@ import { makeToyBuffers } from './toy-audio.js'
 // Hold pulses follow actual progress, so cancelling a press cannot leave a queued ramp.
 export function createHaptics(cfg, vibrate) {
   const levels = new Map()
-  return (event, cell, progress) => {
+  return (event, cell, progress, pan, manual) => {
     if (event === 'press') {
       levels.set(cell, 0)
       vibrate(cfg.touchMs)
@@ -15,7 +15,8 @@ export function createHaptics(cfg, vibrate) {
     } else if (event === 'release' || event === 'snap') {
       levels.delete(cell)
       if (event === 'snap') vibrate(cfg.popMs)
-    } else if (event === 'crumple') vibrate(cfg.crumpleMs)
+    } else if (event === 'filmSnap' && !manual && progress>=3) vibrate(5)
+    else if (event === 'crumple') vibrate(cfg.crumpleMs)
     else if (event === 'waveEnd') vibrate(cell>=8?[14,24,9]:11)
     else if (event === 'prize') vibrate([10,58,23])
     else if (event === 'mega') vibrate([24,28,12])
@@ -387,7 +388,7 @@ export class Sound {
         const voice = this.holds.get(n)
         if (!voice) break
         const t = this.ctx.currentTime, p = strong
-        voice.filter.frequency.setTargetAtTime(480 + 2320 * p ** 1.35, t, 0.01)
+        voice.filter.frequency.setTargetAtTime(450 + 1920 * p ** 1.2 + 560 * p ** 6, t, 0.01)
         voice.filter.Q.setTargetAtTime(2.2 + 2.5 * p, t, 0.02)
         voice.gain.gain.setTargetAtTime(this.cfg.stretchGain * (0.12 + .95 * p ** 1.5), t, 0.012)
         break
@@ -454,7 +455,7 @@ export class Sound {
         const source = this.ctx.createBufferSource(), level = this.ctx.createGain()
         source.buffer = this.wrapPops
         level.gain.value = board ? (color ? .38 : .21)+.035*strong : (color === 'large' ? .84 : .66) + .12 * strong
-        if(board) source.playbackRate.value=(color ? 1.05 : 1.13)-.055*strong+.04*Math.sin(n*13)
+        if(board) source.playbackRate.value=(color ? 1.05 : 1.13)-.055*strong+.04*Math.sin(n*13)+.035*(Math.random()-.5)
         let last = source.connect(level)
         if (this.ctx.createStereoPanner) {
           const pan = this.ctx.createStereoPanner()

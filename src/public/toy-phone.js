@@ -10,15 +10,15 @@ export function lidTurns(game,t){
   return game.remaining
 }
 
-function paintTurns(g,n){
+function paintTurns(g,n,sea,night){
   const low=n!==null && n<=3
   const dark=low?'#801c12':'#62300c'
   g.save()
   const face=g.createLinearGradient(0,-102,0,102)
-  face.addColorStop(0,low?'#ff7746':'#ffed86')
-  face.addColorStop(1,low?'#bc2214':'#ff9d1b')
+  face.addColorStop(0,low?'#ff7746':sea?'#ffab62':night?'#fff9af':'#ffed86')
+  face.addColorStop(1,low?'#bc2214':sea?'#db4830':night?'#cf8335':'#ff9d1b')
   g.beginPath()
-  g.roundRect(-110,-102,220,204,42)
+  g.roundRect(-110,-102,220,204,sea?102:night?18:42)
   g.fillStyle=face
   g.shadowColor='#57200d99'
   g.shadowBlur=7
@@ -29,13 +29,13 @@ function paintTurns(g,n){
   g.lineWidth=8
   g.stroke()
   g.beginPath()
-  g.roundRect(-96,-88,192,176,30)
+  g.roundRect(-96,-88,192,176,sea?88:night?10:30)
   g.setLineDash([12,10])
   g.lineCap='round'
-  g.strokeStyle=low?'#ffd5aa':'#b76517'
+  g.strokeStyle=low||sea?'#ffd5aa':'#b76517'
   g.lineWidth=4
   g.stroke()
-  g.fillStyle=low?'#fffdeb':'#462008'
+  g.fillStyle=low||sea?'#fffdeb':'#462008'
   g.textAlign='center'
   g.textBaseline='middle'
   g.font='900 116px system-ui'
@@ -138,16 +138,18 @@ export function createParcelLabel(g,art){
     cream.addColorStop(0,'#fffdf0')
     cream.addColorStop(1,night?'#ffda8e':sea?'#c4fff2':'#ffe3a5')
     g.fillStyle=cream
-    g.fill(paper)
+    const frame=sea||night?new Path2D():paper
+    if(sea||night)frame.roundRect(-230,-105,460,210,sea?75:22)
+    g.fill(frame)
     g.shadowColor='transparent'
-    g.strokeStyle=night?'#743558':sea?'#184f66':'#874518'
+    g.strokeStyle=night?'#9a571b':sea?'#184f66':'#874518'
     g.lineWidth=6
-    g.stroke(paper)
+    g.stroke(frame)
     g.save()
     g.setLineDash([11,9])
-    g.strokeStyle=night?'#b55f4b':sea?'#39a0a6':'#cb8846'
+    g.strokeStyle=night?'#a5692f':sea?'#39a0a6':'#cb8846'
     g.lineWidth=3
-    g.stroke(stitch)
+    if(!sea)g.stroke(stitch)
     g.beginPath()
     g.moveTo(24,-79)
     g.lineTo(24,79)
@@ -196,7 +198,7 @@ export function createParcelLabel(g,art){
       const bump=1+.074*Math.sin(age*Math.PI/220)
       g.scale(bump,bump)
     }
-    badge(g,String(turns),[-128,-120,256,252],ctx=>paintTurns(ctx,turns),523,lidY)
+    badge(g,game.extraMode+String(turns),[-128,-120,256,252],ctx=>paintTurns(ctx,turns,sea,night),523,lidY)
     g.restore()
     g.translate(cardOffset,0)
     const count=game.prizeSlots.length

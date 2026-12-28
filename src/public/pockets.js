@@ -30,7 +30,9 @@ const skins=[
   ['#f6da95','#ac6727','#fffbd9','#ffdc78','#ef9e3e','#deb473'],
   ['#e3d7ed','#64487c','#fff9ff','#d7b6ff','#ae86de','#aa99c4'],
   ['#50518c','#312450','#fff5eb','#e7c5ff','#9965da','#8277ac'],
-  ['#b7f3ea','#176185','#fffef0','#8ef1ff','#27b4dd','#6ac1cf']
+  ['#b7f3ea','#176185','#fffef0','#8ef1ff','#27b4dd','#6ac1cf'],
+  ['#123f43','#123b37','#ffffdd','#7df5ae','#0dad85','#39706a'],
+  ['#52bdd2','#145985','#fffffe','#c0f9ff','#449ded','#6ab5cd']
 ]
 function dot(ctx,x,y,rx,ry,fill,angle=0){
   ctx.beginPath()
@@ -69,7 +71,19 @@ export function filmPose(game,i,t,reduced){
       charge:game.rings.find(r=>r.i===i)?.power||0})
   }
   const pose=press?game.deformation(press,t):{depth:0,tension:0}
-  const jitter=reduced?0:Math.max(0,pose.tension-.73)*Math.sin(t*.105)
+  const jitter=reduced?0:Math.max(0,pose.tension-.76)*Math.sin(t*.105)
+  // The stiffer pockets resist until the thumb loads the rim.
+  if(game.cells[i].firm)pose.depth*=.77+.23*pose.tension
+  if(!reduced && press?.id!=null && game.presses.size>1){
+    for(const other of game.presses.values()){
+      if(other.id==null || other===press || !game.neighbors(i).includes(other.cell))continue
+      const from=game.cells[i],to=game.cells[other.cell]
+      const load=Math.min(pose.tension,game.pressure(other,t))
+      pose.dx+=(to.col-from.col)*load*18
+      pose.dy+=(to.row-from.row)*load*18
+      pose.tension=Math.min(1,pose.tension+.15*load)
+    }
+  }
   pose.dx=(pose.dx||0)+jitter*9
   if(press?.released!=null && !reduced){
     const u=Math.min(1,(t-press.released)/game.cfg.recoverMs)
@@ -77,7 +91,7 @@ export function filmPose(game,i,t,reduced){
   }
   // Make contact immediately, then spread the pad and tension the outer rim.
   const held=press?.released==null ? 1 : Math.max(0,1-(t-press.released)/game.cfg.recoverMs)**2
-  const contact=press ? .04*(1-pose.depth)*held : 0
+  const contact=press ? .075*(1-pose.depth)*held : 0
   const spread=pose.depth*pose.depth*(2-pose.depth)
   pose.depth=Math.min(1,spread+contact+jitter*.035)
   pose.charge=game.charge[i]
@@ -490,19 +504,40 @@ function printParcel(ctx,theme){
   const ink=night?'#312044':'#783724',trim=night?'#ffc972':'#fff7d9'
   ctx.save()
   ctx.globalCompositeOperation='source-atop'
-  const wash=ctx.createLinearGradient(0,628,0,1642)
-  wash.addColorStop(0,night?'#433085d9':'#ffe5aec9')
-  wash.addColorStop(.5,night?'#18104dbf':'#f9985875')
-  wash.addColorStop(1,night?'#491263cc':'#ffcb87bf')
-  ctx.fillStyle=wash
-  ctx.fillRect(0,620,1080,1030)
   const stroke=(path,color,width)=>{
     ctx.strokeStyle=color
     ctx.lineWidth=width
     ctx.stroke(new Path2D(path))
   }
   ctx.lineJoin=ctx.lineCap='round'
+  // Wide brass corner braces or painted surf. Cached with the carton.
   if(night){
+    const lacquer=ctx.createLinearGradient(0,628,0,1642)
+    lacquer.addColorStop(0,'#10494ac2');lacquer.addColorStop(.25,'#042932d4')
+    lacquer.addColorStop(.8,'#051c2acd');lacquer.addColorStop(1,'#145453d1')
+    ctx.fillStyle=lacquer
+    ctx.fillRect(0,609,1080,1050)
+    const brass=ctx.createLinearGradient(0,620,0,1640)
+    for(const [u,c] of [[0,'#fff1a7'],[.12,'#df8f39'],[.39,'#ffe08a'],[.65,'#b86523'],[.9,'#ffda76'],[1,'#e99241']])brass.addColorStop(u,c)
+    for(const side of [0,1]){
+      ctx.save()
+      if(side){ctx.translate(1080,0);ctx.scale(-1,1)}
+      for(const y of [775,1420]){
+        const band='M68 '+y+'h114v78H68Z'
+        ctx.fillStyle=brass
+        ctx.fill(new Path2D(band))
+        stroke(band,'#532719',7)
+        stroke('M75 '+(y+10)+'h108','#fff3ad',4)
+        for(const x of [99,165]){
+          dot(ctx,x,y+40,13,13,'#683816')
+          dot(ctx,x,y+37,10,10,'#f7b443')
+          dot(ctx,x-3,y+33,5,4,'#fff8bb')
+        }
+      }
+      stroke('M187 866V1406','#ce8936',8)
+      stroke('M177 866V1406','#f4bc59',2)
+      ctx.restore()
+    }
     const sparkle=new Path2D('M0 -13Q2 -2 10 0Q2 2 0 13Q-2 2 -10 0Q-2 -2 0 -13')
     ctx.fillStyle=trim
     for(const [x,y,size] of [[360,729,.68],[728,677,.55],[200,738,.5],[310,748,.28],
@@ -514,7 +549,34 @@ function printParcel(ctx,theme){
       ctx.restore()
     }
   }
-  for(const [y,span] of [[651,384],[1596,400]]){
+  if(!night){
+    const deck=ctx.createLinearGradient(0,620,0,1640)
+    deck.addColorStop(0,'#09afd0');deck.addColorStop(.16,'#116895');deck.addColorStop(.8,'#126e93');deck.addColorStop(1,'#24c8d1')
+    ctx.globalAlpha=.75
+    ctx.fillStyle=deck
+    ctx.fillRect(0,620,1080,1030)
+    ctx.globalAlpha=1
+    for(const y of [689,1568]){
+      for(const [shift,fill] of [[0,'#fffbe1'],[9,'#6af7e1'],[25,'#009bb4']]){
+        let wave='M0 '+(y+shift)
+        for(let k=0;k<10;k++)wave+='q27 -28 54 0t54 0'
+        ctx.fillStyle=fill
+        ctx.fill(new Path2D(wave+'v70H0Z'))
+      }
+    }
+    for(const x of [140,940]){
+      for(let y=810;y<1510;y+=84){
+        stroke('M'+(x-44)+' '+y+'q20 -20 40 0t40 0','#95f9ef',6)
+        dot(ctx,x-12,y+32,7,7,'#fffbcf')
+      }
+    }
+  }
+  const fold='M185 763H895L865 798H215ZM185 763V1530L215 1500V798ZM895 763V1530L865 1500V798ZM185 1530H895L865 1500H215Z'
+  ctx.fillStyle=night?'#09131f91':'#043a6282'
+  ctx.fill(new Path2D(fold))
+  stroke(fold,night?'#161d24':'#114867',5)
+  stroke('M189 758H891M187 1534H893',night?'#ebb766':'#a2f1e7',4)
+  for(const [y,span] of [[639,384],[1626,400]]){
     ctx.save()
     ctx.translate(540,y)
     const line='M-'+span+' 0H'+span
@@ -535,11 +597,25 @@ function printParcel(ctx,theme){
       ctx.rect(-span,-12,span*2,24)
       ctx.clip()
       for(let x=-span;x<span;x+=62)
-        stroke('M'+x+' 14l23 -28',(x+span)%124===0?'#14768e':'#eb5845',17)
+        stroke('M'+x+' 14l23 -28','#d4954e',8)
     }
     ctx.restore()
   }
-  // Wax seal and winged envelope, or a life ring with a little paper boat.
+  // Bottom flap fittings are clear of the collectible stickers.
+  if(night){
+    for(const x of [269,811]){
+      ctx.save()
+      ctx.translate(x,1579)
+      const frame='M-46 -49H46V14L0 48L-46 14Z'
+      ctx.fillStyle='#ffbd53';ctx.fill(new Path2D(frame));stroke(frame,'#632d15',6)
+      stroke('M-37 -40H37V9L0 36L-37 9Z','#fff1a3',5)
+      dot(ctx,0,-12,16,16,'#302032')
+      ctx.fillStyle='#302032';ctx.fill(new Path2D('M-6 -10L-12 17H12L6 -10Z'))
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
   for(const [x,y,r] of [[270,1580,37],[810,1580,37]]){
     ctx.save()
     ctx.translate(x,y)
@@ -556,19 +632,132 @@ function printParcel(ctx,theme){
     }
     dot(ctx,0,4,45,45,ink)
     dot(ctx,0,0,44,44,trim)
-    dot(ctx,0,0,39,39,night?'#b52850':'#fff8dc')
-    if(night){
-      dot(ctx,0,-2,34,33,'#e64561')
-      ctx.fillStyle='#ffdf91'
-      ctx.fill(new Path2D('M-25 -14H25V15H-25Z'))
-      stroke('M-25 -14L0 3L25 -14','#a54b36',4)
-      stroke('M-24 14L-8 -2M24 14L8 -2','#a54b36',3)
-      dot(ctx,0,2,5,5,'#cc2943')
+    dot(ctx,0,0,39,39,'#fff8dc')
+    for(let i=0;i<4;i++) arcLine(ctx,35,i*Math.PI/2-.33,i*Math.PI/2+.33,'#ec5341',15)
+    dot(ctx,0,0,26,26,'#187a99')
+    ctx.fillStyle='#fff7d4'
+    ctx.fill(new Path2D('M-22 1H22L12 13H-12ZM-2 -21V-2H-17ZM2 -14L15 -2H2Z'))
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+// Static foil bands, tiny stars and twin seals sit on the moving flaps.
+// Paint each cardboard face with its own value range. The outer silhouette
+// comes from the original carton mask, including the animated flap hinges.
+function chapterPrint(ctx,ch){
+  const [light,face,fold,deep,ink,trim,accent]=[
+    ['#9acfff','#4e91d6','#305fa4','#192f60','#193668','#ffdf8f','#eb5934'],
+    ['#ffab92','#ed6969','#b03b53','#631f39','#752344','#ffeaad','#f24561'],
+    ['#a1d793','#4d9967','#256248','#0f392d','#11362a','#efc970','#177e65'],
+    ['#ba96ed','#865cc3','#513184','#30194c','#312044','#ffc972','#cd2b49']
+  ][ch]
+  ctx.save()
+  ctx.globalCompositeOperation='source-atop'
+  ctx.lineCap=ctx.lineJoin='round'
+  const stroke=(p,color,w)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke(new Path2D(p))
+  }
+  const fill=(p,color)=>{ctx.fillStyle=color;ctx.fill(new Path2D(p))}
+  const ramp=(x,y,endX,endY,...colors)=>{
+    const gradient=ctx.createLinearGradient(x,y,endX,endY)
+    colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color))
+    return gradient
+  }
+  // Recessed bed and four inner walls.
+  ctx.fillStyle=deep
+  ctx.fillRect(0,620,1080,1040)
+  fill('M189 762H891L860 799H220Z',ramp(0,762,0,799,fold,deep))
+  fill('M190 1530H890L863 1497H217Z',ramp(0,1497,0,1530,deep,fold))
+  for(const side of [0,1]){
+    ctx.save()
+    if(side){ctx.translate(1080,0);ctx.scale(-1,1)}
+    fill('M189 762L220 799V1497L190 1530Z',ramp(189,0,220,0,fold,deep))
+    const flap='M58 713L190 762V1530L58 1587Z'
+    ctx.clip(new Path2D(flap))
+    fill(flap,ramp(70,0,197,0,light,face,face,fold))
+    const ribs=new Path2D()
+    for(let y=728;y<1585;y+=19){
+      ribs.moveTo(70,y);ribs.lineTo(190,y+(1146-y)*.095)
+    }
+    ctx.strokeStyle=deep+'32';ctx.lineWidth=3;ctx.stroke(ribs)
+    stroke('M64 717L189 765V1529L65 1582',ink,9)
+    stroke('M67 726L181 770V1520L66 1573',light,4)
+    ctx.restore()
+  }
+  const lid='M190 763L160 649Q155 628 177 628H903Q925 628 920 649L888 763Z'
+  const lip='M188 1530H892L942 1622H141Z'
+  for(const [shape,y,height,inset] of [[lid,628,135,.09],[lip,1530,92,-.14]]){
+    ctx.save()
+    ctx.clip(new Path2D(shape))
+    const colors=inset>0?[light,face,face,fold]:[face,light,face]
+    fill(shape,ramp(0,y,0,y+height,...colors))
+    const grain=new Path2D()
+    for(let x=133;x<953;x+=19){
+      grain.moveTo(x,y);grain.lineTo(x+(540-x)*inset,y+height)
+    }
+    ctx.strokeStyle=deep+'29';ctx.lineWidth=3;ctx.stroke(grain)
+    ctx.translate(4,0);ctx.strokeStyle='#fffbe425';ctx.lineWidth=2;ctx.stroke(grain)
+    ctx.restore()
+    stroke(shape,ink,7)
+  }
+  stroke('M185 1536H896M174 666L194 755H885L905 666',light,4)
+  stroke('M190 763L220 799H860L890 763M189 1530L217 1497H863L891 1530',deep,6)
+  const flute=new Path2D()
+  flute.moveTo(147,1636)
+  for(let x=147;x<939;x+=24){
+    flute.lineTo(x+12,1625);flute.lineTo(x+24,1636)
+  }
+  ctx.strokeStyle=face;ctx.lineWidth=4;ctx.stroke(flute)
+  stroke('M143 1621H938M149 1639H933',light,3)
+  for(const [y,span] of [[651,384],[1596,400]]){
+    ctx.save()
+    ctx.translate(540,y)
+    const line='M-'+span+' 0H'+span
+    stroke(line,ink,30);stroke(line,trim,24)
+    stroke(line,ch===3?'#9a5535':ink,7)
+    for(let x=-360;x<=360;x+=45){
+      ctx.save();ctx.translate(x,0)
+      if(ch===0)dot(ctx,0,0,7,7,'#fffde8')
+      if(ch===1)fill('M-10 -9H10L0 10Z',x%90?'#58a99f':accent)
+      if(ch===2)fill('M-12 6Q-8 -9 12 -6Q7 8 -12 6',ink)
+      if(ch===3)fill('M0 -11L11 0L0 11L-11 0Z',trim)
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  for(const [x,y,r] of [[360,729,9],[728,677,8],[200,738,7],[310,748,4],[877,732,9],[850,747,4],[463,1567,7],[620,1572,8],[350,1559,4],[759,1562,5]]){
+    ctx.save();ctx.translate(x,y);ctx.scale(r,r)
+    fill('M0 -1.45Q.2 -.2 1 0Q.2 .2 0 1.45Q-.2 .2 -1 0Q-.2 -.2 0 -1.45',trim)
+    ctx.restore()
+  }
+  for(const x of [270,810]){
+    ctx.save();ctx.translate(x,1580);ctx.scale(.85,.85)
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(side,1)
+      for(let j=0;j<3;j++){
+        const p='M40 '+(j*11-10)+'q'+(23-j*5)+' 1 '+(42-j*10)+' -7'
+        stroke(p,ink,10);stroke(p,trim,5)
+      }
+      ctx.restore()
+    }
+    dot(ctx,0,4,45,45,ink);dot(ctx,0,0,44,44,trim)
+    dot(ctx,0,0,39,39,ink);dot(ctx,0,-1,35,35,accent)
+    if(ch===0){
+      fill('M-27 -4L27 -22L10 22L-3 8L-12 17L-11 2Z','#fff9de')
+      fill('M-11 2L27 -22L-3 8L-12 17Z','#8dd6ff')
+    }else if(ch===1){
+      fill('M0 24C-55 -12 -12 -38 0 -13C12 -38 55 -12 0 24Z','#fff3bb')
+      dot(ctx,-13,-11,6,4,'#fff',-.55)
+    }else if(ch===2){
+      fill('M-22 22L-9 -9L22 -22L9 9Z','#fff5b9')
+      fill('M-9 -9L22 -22L9 9Z','#fc8947')
+      dot(ctx,0,0,5,5,ink)
     }else{
-      for(let i=0;i<4;i++) arcLine(ctx,35,i*Math.PI/2-.33,i*Math.PI/2+.33,'#ec5341',15)
-      dot(ctx,0,0,26,26,'#187a99')
-      ctx.fillStyle='#fff7d4'
-      ctx.fill(new Path2D('M-22 1H22L12 13H-12ZM-2 -21V-2H-17ZM2 -14L15 -2H2Z'))
+      dot(ctx,0,-2,33,32,'#e64561')
+      fill('M-25 -14H25V15H-25Z','#ffdf91')
+      stroke('M-25 -14L0 3L25 -14M-24 14L-8 -2M24 14L8 -2','#a54b36',4)
+      dot(ctx,0,2,5,5,'#cc2943')
     }
     ctx.restore()
   }
@@ -627,7 +816,28 @@ export function emptyBox(scene,theme='',bed=document.createElement('canvas')){
   ctx.fillStyle=shade
   ctx.fillRect(190,797,700,737)
   ctx.restore()
-  if(theme) printParcel(ctx,theme)
+  if(theme==='ch4'){
+    ctx.save()
+    ctx.globalCompositeOperation='source-atop'
+    ctx.fillStyle='#ca543642'
+    ctx.fillRect(0,620,1080,1040)
+    const mark=new Path2D('M-32 -20H32V20H-32Z M-32 -20L0 4L32 -20')
+    ctx.strokeStyle='#832f29';ctx.fillStyle='#fff4d2';ctx.lineWidth=5
+    for(const x of [239,841]){
+      ctx.save();ctx.translate(x,700);ctx.rotate(x<540?-.16:.16)
+      ctx.fillStyle='#fff1d1';ctx.fillRect(-33,-73,66,146)
+      for(let j=-2;j<=2;j++){
+        ctx.fillStyle=j%2?'#b43530':'#215180'
+        ctx.fill(new Path2D('M-33 '+(j*26)+' l66 -20 v13 l-66 20 Z'))
+      }
+      ctx.restore()
+    }
+    for(const x of [274,806]){
+      ctx.save();ctx.translate(x,1587);ctx.fill(mark);ctx.stroke(mark);ctx.restore()
+    }
+    ctx.restore()
+  }else if(theme.startsWith('ch'))chapterPrint(ctx,Number(theme[2]))
+  else if(theme) printParcel(ctx,theme)
   return bed
 }
 
@@ -818,6 +1028,12 @@ export function fillSheet(ctx,game){
     if(c.col && c.row){
       ctx.save()
       ctx.translate(c.x-78,c.y-78)
+      if(game.material===6){
+        ctx.fillStyle='#eba950';ctx.fill(new Path2D('M0 -12L9 0L0 12L-9 0Z'))
+        dot(ctx,-1,-3,3,3,'#fff9ca')
+      }else if(game.material===7){
+        dot(ctx,0,0,11,11,'#a4f8ff');dot(ctx,-3,-4,5,4,'#ffffff')
+      }
       const seam=new Path2D('M-55 -6 Q-21 -11 -8 -47 Q-10 -14 13 -15 Q5 3 54 7 Q12 8 5 45 Q4 5 -55 -6')
       ctx.rotate(Math.PI*.5*(c.i%4)+.14*Math.cos(c.i*3))
       ctx.globalAlpha*=.44

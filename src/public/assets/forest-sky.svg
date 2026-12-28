@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 400 880"><defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#092f40"/><stop offset="0.22" stop-color="#258368"/><stop offset="0.78" stop-color="#1f6856"/><stop offset="1" stop-color="#092e3a"/></linearGradient><path id="star" fill="#ffefae" d="M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7"/>
+<radialGradient id="lamp"><stop stop-color="#ffffa4"/><stop offset="1" stop-color="#f9ed4e" stop-opacity="0"/></radialGradient>
+<g id="fire"><circle r="14" fill="url(#lamp)" opacity=".62"/><circle r="2.6" fill="#fffebe"/></g>
+<path id="leaf" d="M0 0Q-13 -25 22 -43Q29 -7 0 0" stroke="#103d39" stroke-width="1.6"/>
+<g id="branch"><path d="M-5 0Q34 81 161 48" stroke="#123e36" stroke-width="6" fill="none"/>
+<g fill="#65b766"><use href="#leaf" x="28" y="36"/><use href="#leaf" x="77" y="54"/><use href="#leaf" x="121" y="51"/></g><g fill="#308963"><use href="#leaf" transform="translate(23 30) rotate(171)"/><use href="#leaf" transform="translate(65 53) rotate(147)"/><use href="#leaf" transform="translate(124 54) rotate(145)"/></g></g></defs>
+<rect width="400" height="880" fill="url(#sky)"/>
+<use href="#branch"/><use href="#branch" transform="translate(400 -12) scale(-1 1)"/>
+<path d="M-4 128Q20 101 41 133Q67 118 84 149Q133 128 161 169H0ZM400 127Q348 109 330 142Q260 119 242 171H400Z" fill="#125441"/>
+<path d="M-10 817Q98 742 189 812T411 778V880H0Z" fill="#103e33"/>
+<use href="#branch" transform="translate(0 876) scale(1 -1)"/><use href="#branch" transform="translate(400 873) scale(-1 -1)"/>
+<use href="#fire" x="94" y="103"/><use href="#fire" x="139" y="78"/><use href="#fire" x="200" y="54"/><use href="#fire" x="299" y="119"/><use href="#fire" x="349" y="69"/><use href="#fire" x="56" y="674"/><use href="#fire" x="157" y="786"/><use href="#fire" x="215" y="828"/><use href="#fire" x="305" y="783"/><use href="#fire" x="91" y="805"/><use href="#fire" x="362" y="801"/></svg>

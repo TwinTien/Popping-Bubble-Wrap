@@ -6,7 +6,7 @@ import { Game } from './game.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
-import { Cascade, toyNames, parcels, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
+import { chapters, mailRule, parcelDay, dailyIndex, Cascade, toyNames, parcels, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
 import { toyArt, drawToy } from './toys.js'
 import { sheetCaption, drawSeal } from './rewards.js'
 import { prepareIntro, playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
@@ -200,6 +200,42 @@ async function boot() {
     if(delay) ambientTimer=setTimeout(()=>queueFrame(),delay)
     else raf=requestAnimationFrame(frame)
   }
+  let openPackages
+  function chooseTask(index,day=''){
+    resume()
+    game.startChallenge(index,clock(),day)
+    refreshSheet()
+    enterBoard()
+  }
+  function taskWin(){
+    const c=game.challenge
+    pause()
+    el('overlay').hidden=true
+    el('challengeWon').hidden=false
+    const seal=el('winSeal').getContext('2d')
+    seal.clearRect(0,0,168,168)
+    drawSeal(seal,game.stamp,84,84,78)
+    const title=tr(c.day?'Bưu điện mỗi ngày':chapters[c.chapter][0])
+    const total=c.day?Object.keys(game.album.days).length:chapters[c.chapter][3].filter((_,i)=>game.album.scores[c.chapter*7+i]).length
+    el('winTitle').textContent=c.day?title:total===7?tr('Trọn bộ!'):title
+    const score=game.totalMoves+tr(' lượt')+' · '+tr('Kỷ lục ')+game.challengeBest
+    el('winText').textContent=(c.day?c.day+' · '+total+tr(' ngày đã giao'):tr('Chương ')+(c.chapter+2)+' · '+total+'/7')+'\n'+score
+    const copy=el('copyTask')
+    copy.hidden=!c.day
+    copy.textContent=tr('Chép kết quả')
+    copy.onclick=async()=>{
+      const text='PopPop! · '+c.day+' · '+title+' · '+score
+      try{await navigator.clipboard.writeText(text);copy.textContent=tr('Đã chép!')}
+      catch{el('winText').textContent=text}
+    }
+    const next=el('advanceTask')
+    next.hidden=!!c.day||c.index===27
+    next.textContent=tr(c.stage===6?'Chương tiếp':'Kiện tiếp')
+    next.onclick=()=>chooseTask(c.index+1)
+    el('againTask').onclick=()=>chooseTask(c.index,c.day)
+    el('taskMenu').onclick=()=>{resume();openPackages()}
+    ;(next.hidden?el('againTask'):next).focus({preventScroll:true})
+  }
   function chooseMode(key,level=0){
     resume()
     game.playMode(key,clock(),level)
@@ -245,7 +281,7 @@ async function boot() {
     el('parcelMode').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
   }
   function leavingBoard() {
-    return !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
+    return (game.challenge && Number.isFinite(game.claimAt)) || !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
   }
   function beginMemory(now) {
     el('lookout').hidden=true
@@ -300,7 +336,7 @@ async function boot() {
     refreshSheet()
   }
   function refreshSheet() {
-    stage.dataset.theme=game.extraMode
+    stage.dataset.theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
     el('lookout').hidden=true
     el('chest').classList.remove('earned')
     el('parcelMode').classList.toggle('long',game.difficulty===1 || !!game.giant)
@@ -310,8 +346,13 @@ async function boot() {
     el('goalText').parentElement.hidden=game.endless
     el('toyHelp').hidden=!game.prizes.length
     if(game.extraMode){
-      el('parcelMode').textContent=tr(game.endless?'Bóp tùy thích':'Kiện bí ẩn')+' ▾'
+      el('parcelMode').textContent=tr(game.endless?'Vô tận':'Bí ẩn')+' ▾'
       el('parcelMode').classList.add('long')
+      if(game.challenge){
+        const c=game.challenge
+        el('parcelMode').textContent=(c.day?tr('Hôm nay'):tr('Chương ')+(c.chapter+2)+' · '+(c.stage+1)+'/7')+' ▾'
+        el('airHelp').textContent=tr(c.rule)+' '+el('airHelp').textContent
+      }
       if(game.endless && game.level===5) el('airHelp').textContent=basicHelp
       if(game.endless && game.giant) el('airHelp').textContent=tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi nhấn giữ cho nổ lan. Cuối lớp 2, giữ bóng lớn lần nữa để mở quà.')
     }
@@ -392,15 +433,57 @@ async function boot() {
       extras.append(btn)
     }
     el('closePacks').before(extras)
+    const list=el('chapterList')
+    function catalog(open){
+      el('storyTab').setAttribute('aria-current',String(!open))
+      el('albumTab').setAttribute('aria-current',String(open))
+      list.hidden=!open
+      el('packGrid').hidden=open
+      extras.hidden=open||!game.awake
+      el('packages').querySelector('small').hidden=open||game.awake
+      if(!open)return
+      list.replaceChildren()
+      chapters.forEach(([name,rule,,limits],ch)=>{
+        const row=document.createElement('section')
+        row.className='route'+ch
+        const h=document.createElement('strong')
+        h.textContent=['⫽  ','♥  ','↔  ','☾  '][ch]+(ch+2)+' · '+tr(name)
+        const desc=document.createElement('p')
+        desc.textContent=tr(rule)
+        row.append(h,desc)
+        limits.forEach((limit,k)=>{
+          const b=document.createElement('button'), index=7*ch+k
+          const record=game.album.scores[index]
+          b.textContent=k+1
+          b.dataset.task=index
+          b.setAttribute('aria-label',h.textContent+' · '+(k+1)+' · '+limit+tr(' lượt')+(record?' · '+tr('Kỷ lục ')+record:''))
+          b.classList.toggle('earned',!!record)
+          b.setAttribute('aria-current',String(game.challenge?.index===index && !game.challenge?.day))
+          b.onclick=()=>chooseTask(index)
+          stitch(b,100,40)
+          row.append(b)
+        })
+        list.append(row)
+      })
+    }
+    el('storyTab').onclick=()=>catalog(false)
+    el('albumTab').onclick=()=>catalog(true)
+    for(const id of ['advanceTask','againTask','taskMenu','copyTask','arrange'])stitch(el(id),330,42)
     for(const button of el('packages').querySelectorAll('button')) stitch(button,257,41)
+    stitch(el('todayPack'),600,42)
     el('parcelMode').hidden=false
-    el('parcelMode').onclick=()=>{
-      if(paused || leavingBoard()) return
+    el('parcelMode').onclick=()=>{if(!paused&&!leavingBoard())openPackages()}
+    openPackages=()=>{
       pause()
       el('overlay').hidden=true
       extras.hidden=!game.awake
       for(const btn of extras.children) btn.setAttribute('aria-current',String(game.extraMode===btn.dataset.mode))
-      el('packages').querySelector('small').hidden=game.awake
+      const day=parcelDay(), record=game.album.days[day]
+      const daily=el('todayPack')
+      daily.textContent=(record?'✓ ':'✉ ')+tr('Kiện hôm nay')+' · '+(record?tr('Kỷ lục ')+record:day.slice(8)+'/'+day.slice(5,7))
+      daily.title=tr(mailRule)
+      daily.onclick=()=>{const today=parcelDay();chooseTask(dailyIndex(today),today)}
+      catalog(!!game.challenge)
       el('packages').hidden=false
       el('packages').querySelector('article').scrollTop=0
       for(const button of document.querySelectorAll('[data-pack]')){
@@ -427,7 +510,10 @@ async function boot() {
       }
       el('closePacks').focus({preventScroll:true})
     }
-    el('closePacks').onclick=resume
+    el('closePacks').onclick=()=>{
+      if(game.challenge && !game.moreLayers && Number.isFinite(game.claimAt)){resume();taskWin()}
+      else resume()
+    }
     el('chest').hidden = false
     el('caption').hidden = false
     el('chest').onclick = () => {
@@ -443,10 +529,57 @@ async function boot() {
       sound.unlock()
       sound.play('shelfOpen')
 
+      const arrange=el('arrange')
+      let moving=false
+      arrange.hidden=!game.found.size
+      arrange.textContent=tr('Sắp xếp')
+      list.classList.remove('arranging')
+      arrange.onclick=()=>{
+        moving=!moving
+        list.classList.toggle('arranging',moving)
+        arrange.textContent=tr(moving?'Xong':'Sắp xếp')
+        el('roomCount').textContent=moving?tr('Kéo đồ chơi đến chỗ mới'):game.found.size+'/7 • '+tr('Chạm hoặc kéo đồ chơi để chơi')
+      }
+      function swap(a,b){
+        if(!a||!b||a===b)return
+        const order=game.album.order,from=order.indexOf(+a.dataset.toy),to=order.indexOf(+b.dataset.toy)
+        ;[order[from],order[to]]=[order[to],order[from]]
+        a.style.order=to
+        b.style.order=from
+        a.classList.toggle('lastSlot',to===6)
+        b.classList.toggle('lastSlot',from===6)
+        game.saveAlbum()
+        sound.play('turn')
+      }
+      let drag=null
+      list.onpointerdown=e=>{
+        if(!moving)return
+        const toy=e.target.closest('[data-toy]')
+        if(!toy||toy.disabled||drag)return
+        drag={toy,x:e.clientX,y:e.clientY,id:e.pointerId}
+        list.setPointerCapture(e.pointerId)
+        toy.classList.add('placing')
+      }
+      list.onpointermove=e=>{
+        if(drag?.id===e.pointerId)drag.toy.style.translate=(e.clientX-drag.x)+'px '+(e.clientY-drag.y)+'px'
+      }
+      list.onpointercancel=list.onpointerup=e=>{
+        if(drag?.id!==e.pointerId)return
+        const {toy}=drag
+        toy.classList.remove('placing')
+        toy.style.translate=''
+        drag=null
+        if(e.type==='pointercancel')return
+        const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('#toys [data-toy]')
+        swap(toy,dest)
+      }
       toyNames.forEach((key,i) => {
         const name = tr(key)
-        if (i === 6 && game.found.size < 6 && !game.found.has(i)) return
+
         const button = document.createElement('button')
+        button.dataset.toy=i
+        button.style.order=game.album.order.indexOf(i)
+        button.classList.toggle('lastSlot',game.album.order.indexOf(i)===6)
         button.disabled = !game.found.has(i)
         if(button.disabled){
           button.textContent='?'
@@ -570,6 +703,7 @@ async function boot() {
     fps?.setPaused(false)
     if(!sequence && !ending) controls.forEach(id=>{el(id).inert=false})
     el('stage').inert = false
+    el('challengeWon').hidden=true
     el('packages').hidden=true
     el('shelf').hidden = true
     offset = performance.now() - frozen
@@ -640,6 +774,10 @@ async function boot() {
     }
   })
   document.addEventListener('keydown', (e) => {
+    if(!el('challengeWon').hidden){
+      if(e.key==='Escape')el('taskMenu').click()
+      return
+    }
     if (ending || !el('outOfMoves').hidden) return
     if ((!paused || el('stage').inert) && framePauseKey(e)) {
       toggleCapture()
@@ -701,6 +839,10 @@ async function boot() {
         return
       }
       if (scene) {
+        if(game.challenge && !game.moreLayers && t>=game.arrival+950 && !game.pending.size){
+          taskWin()
+          return
+        }
         if(!stream && game.lastStorySheet && t>=game.arrival+1100){
           wake()
           return
@@ -721,7 +863,7 @@ async function boot() {
           hint.classList.toggle('long',caption.length>15)
         }
         if(game.canRetry(t)) {
-          el('retryScore').textContent=tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong ')+(game.limit+game.extraTurns)+tr(' lượt.')
+          el('retryScore').textContent=(game.challenge?.day?tr('Tem ')+game.mailCount+'/3 · ':'')+tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong ')+(game.limit+game.extraTurns)+tr(' lượt.')
           controls.forEach(id=>{el(id).inert=true})
           sound.play('emptySheet')
           el('outOfMoves').hidden=false

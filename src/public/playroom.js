@@ -22,7 +22,7 @@ export function shelfPlay(button,id,sound,paint,describe,reduced){
     loop=requestAnimationFrame(tick)
   }
   button.onpointerdown=e=>{
-    if(grip||e.button!==0)return
+    if(grip||e.button!==0||button.closest('.arranging'))return
     button.setPointerCapture(e.pointerId)
     button.birth=null
     const box=button.getBoundingClientRect()

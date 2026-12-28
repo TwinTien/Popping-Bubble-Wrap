@@ -6,6 +6,58 @@ import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
 
 // Impulses are sampled from game time so pausing and slow frames cannot accumulate drift.
+
+const tokenArt={
+  stamp:['#b63632','#fff4d6','M-33 -24H33V24H-33Z M-33 -23L0 2L33 -23 M-33 24L-9 -1 M33 24L9 -1'],
+  heart:['#942143','#ff5c73','M0 31C-72 -15 -19 -45 0 -17C19 -45 72 -15 0 31Z'],
+  cross:['#175342','#ffe675','M-42 0L-19 -21V-8H19V-21L42 0L19 21V8H-19V21Z'],
+  moon:['#632c81','#ffe570','M11 -32A33 33 0 1 0 32 11A28 28 0 0 1 11 -32Z']
+}
+function drawToken(ctx,mark,x,y,size){
+  const art=tokenArt[mark]
+  const path=art[3]??=new Path2D(art[2])
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(size,size)
+  ctx.lineCap=ctx.lineJoin='round'
+  ctx.strokeStyle='#fff9dd'
+  ctx.lineWidth=12
+  ctx.stroke(path)
+  ctx.fillStyle=art[1]
+  ctx.fill(path)
+  ctx.strokeStyle=art[0]
+  ctx.lineWidth=5
+  ctx.stroke(path)
+  ctx.restore()
+}
+function mailTray(ctx,game,t,reduced){
+  ctx.save()
+  ctx.translate(765,2166)
+  ctx.beginPath()
+  ctx.roundRect(-225,-60,450,120,36)
+  ctx.fillStyle='#214772'
+  ctx.fill()
+  ctx.strokeStyle='#ffdf96'
+  ctx.lineWidth=7
+  ctx.stroke()
+  let x=-140
+  for(const c of game.cells){
+    if(c.mark!=='stamp')continue
+    const collected=game.isFlat(c.i)
+    const u=reduced?1:clamp((t-game.popAt[c.i])/320)
+    ctx.globalAlpha=collected?1:.34
+    drawToken(ctx,'stamp',x,0,1.32+(collected ? .38*Math.sin(Math.PI*u):0))
+    if(collected){
+      ctx.beginPath()
+      ctx.arc(x+41,22,22,0,Math.PI*2)
+      ctx.fillStyle='#258559';ctx.fill()
+      ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke()
+      ctx.beginPath();ctx.moveTo(x+31,22);ctx.lineTo(x+39,30);ctx.lineTo(x+52,13);ctx.stroke()
+    }
+    x+=140
+  }
+  ctx.restore()
+}
 export function cartonMotion(game,t,reduced=false){
   const m={x:0,y:0,tilt:0,top:0,bottom:0,left:0,right:0}
   if(reduced) return m
@@ -162,11 +214,14 @@ export function sheetMotion(game, t, reduced = false) {
       if(game.isFlat(i) || game.presses.has(i))continue
       const dx=c.col-cells[i].col, dy=c.row-cells[i].row
       const facing=clamp(.5-(dx*press.dx+dy*press.dy)/156)
-      const force=depth*(dx && dy ? .43 : .84)*(game.charge[c.i]>=4?1.5:1)*(.65+.7*facing)
+      const force=depth*(dx && dy ? .53 : 1.06)*(game.charge[c.i]>=4?1.5:1)*(.65+.7*facing)
       const m=offsets.get(i)??{x:0,y:0,squeeze:0}
       m.x+=dx*force*cfg.pullPx
       m.y+=dy*force*cfg.pullPx
-      m.squeeze+=force*.47
+      m.squeeze+=force*.56
+      // When two fingers pull from opposite sides the shared dome rises.
+      if(m.from!=null && m.from!==press.cell) m.bridge=Math.min(.13,m.squeeze*.105)
+      m.from=press.cell
       offsets.set(i,m)
     }
   }
@@ -714,7 +769,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const left = Math.floor(c.x) - 80, top = Math.floor(c.y) - 80
       g.save()
       g.translate(c.x + m.x, c.y + m.y)
-      g.scale(1 - m.squeeze * 0.036, 1 - m.squeeze * 0.095)
+      g.scale(1 - m.squeeze * 0.036, 1 - m.squeeze * 0.095 + (m.bridge||0))
       g.drawImage(flexTile(c, left, top), left - c.x, top - c.y)
       if (m.squeeze > 0) {
         g.globalAlpha = m.squeeze * .085
@@ -1109,8 +1164,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   }
   return function render(t, stream, idle = false) {
     if (scene && stream && !game.extraMode) stream.background(t)
-    if (scene && cartonTheme!==game.extraMode) {
-      cartonTheme=game.extraMode
+    const theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
+    if (scene && cartonTheme!==theme) {
+      cartonTheme=theme
       emptyBox(scene,cartonTheme,empty)
       paintCarton=cartonParts(empty)
     }
@@ -1252,6 +1308,19 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280)*1.6 : 0
         drawPocket(g,c,game.material,false,null,level,swell)
       }
+      if(game.challenge) for(const c of cells){
+        if(!c.firm || c.mark || game.isFlat(c.i) || game.presses.has(c.i) || game.isGold(c.i) || t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs)continue
+        g.save()
+        g.translate(c.x,c.y+23)
+        g.lineCap='round'
+        for(const offset of [-14,0,14]){
+          g.beginPath()
+          g.moveTo(offset-5,7);g.lineTo(offset+5,-7)
+          g.strokeStyle='#43326188';g.lineWidth=9;g.stroke()
+          g.strokeStyle='#fffbce';g.lineWidth=5;g.stroke()
+        }
+        g.restore()
+      }
       drawRewards(g, game, art, t, reduced)
       // Keep the full-pressure finish bright even over a dark toy.
       for(const c of cells){
@@ -1262,6 +1331,10 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280)*1.55 : level===5 ? .82*sin(age/57)+.21*sin(age/23) : level===4 ? .49*sin(age/65) : .24*sin(age/85)
         drawPocket(g,c,game.material,false,null,level,swell)
       }
+    }
+    if(game.challenge) for(const c of cells){
+      if(!c.mark || game.isFlat(c.i) || (!reduced && t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs))continue
+      drawToken(g,c.mark,c.x,c.y+3,game.presses.has(c.i) ? .74:1)
     }
     if(scene && !reduced){
       // The air front inflates only the next pockets in the scheduled sequence.
@@ -1378,6 +1451,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       output.translate(-765,-1360)
       if(boxPose.x || boxPose.y || boxPose.tilt || boxPose.top || boxPose.bottom ||
           boxPose.left || boxPose.right) paintCarton(output,boxPose)
+      if(game.challenge?.day)mailTray(output,game,t,reduced)
       if(game.underlay && rolled>0) drawLowerSheet()
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.

@@ -1,7 +1,7 @@
 import { Game } from './game.js'
 
 export const toyNames = ['Vịt cao su','Trống bỏi','Ếch lên cót','Lật đật','Thú ảo','Còi chim đất','Máy xếp hình']
-export const materials = ['Bạc','Ngọc','Mật ong','Pha lê','Ánh trăng','Biển xanh']
+export const materials = ['Bạc','Ngọc','Mật ong','Pha lê','Ánh trăng','Biển xanh','Ngọc lục bảo','Bọt sóng']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
 export const parcelScale = 1.37
 export const filmArea = {
@@ -21,6 +21,26 @@ export function stampRank(level,moves){
   return moves<=goldLimits[level]?3:moves<=silverLimits[level]?2:1
 }
 const choose = arr => arr[Math.floor(Math.random()*arr.length)]
+// Optional chapters reuse the same grid, hit detection and toy art as the story.
+export const chapters=[
+  ['Tiệm đồ chơi','Bóng vân truyền 2 hơi cả khi nổ lan.',[1,1,1,2,2,2,2],[13,12,11,12,11,10,9],1],
+  ['Quà sinh nhật','Nổ tim theo cặp. Món đầu tặng 2 lượt.',[3,3,3,3,4,4,4],[18,17,16,15,16,15,14],5],
+  ['Kho bí mật','Hơi đi ngang, dọc. Mũi tên nổ ngang tới ô xẹp.',[3,3,4,4,4,4,4],[22,21,21,20,19,18,17],0],
+  ['Giấc mơ tuổi thơ','Hai lớp chung lượt. Bóp trăng để dành 2 hơi cho lớp sau.',[6,6,6,6,6,6,6],[30,29,28,27,26,25,24],4]
+]
+export const mailRule='Tìm hai món và thu 3 tem. Nổ lan trúng tem được thêm 1 lượt.'
+export function parcelDay(now=Date.now()){
+  return new Date(now+7*3600000).toISOString().slice(0,10)
+}
+export function dailyIndex(day){
+  return (Math.floor(Date.parse(day)/86400000)*9+5)%28
+}
+function parcelRandom(key){
+  let state=37
+  for(const ch of key) state=(Math.imul(state,31)+ch.charCodeAt(0))>>>0
+  return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+}
+const bonusKey='pop.extra.v1'
 const progressKey = 'boc-boc.collection.v1'
 
 export class Cascade extends Game {
@@ -33,6 +53,19 @@ export class Cascade extends Game {
     this.best = {}
     this.extraMode=''
     this.awake=false
+    this.challenge=null
+    this.album={mailVersion:1,scores:{},days:{},order:toyNames.map((_,i)=>i)}
+    try{
+      const a=JSON.parse(storage?.getItem(bonusKey)||'null')
+      if(a){
+        if(a.mailVersion!==1 || a.previousDays)this.album.previousDays=a.previousDays||a.days||{}
+        for(const k of (a.mailVersion===1?['scores','days']:['scores'])) for(const [id,n] of Object.entries(a[k]||{})){
+          if(/^(?:\d{1,2}|\d{4}-\d{2}-\d{2})$/.test(id)&&Number.isInteger(n)&&n>0&&n<=33) this.album[k][id]=n
+        }
+        if(Array.isArray(a.order)&&a.order.length===7&&this.album.order.every(i=>a.order.includes(i))) this.album.order=a.order
+      }
+    }catch{}
+
     try {
       if (reload) {
         storage?.removeItem(progressKey)
@@ -57,10 +90,27 @@ export class Cascade extends Game {
     try { this.storage.setItem(progressKey, JSON.stringify({rules:4,awake:this.awake,level:this.extraMode?this.storyLevel:this.level,found:[...this.found],best:this.best})) }
     catch { /* Keep the collection in memory. */ }
   }
+  saveAlbum(){
+    try{this.storage?.setItem(bonusKey,JSON.stringify(this.album))}catch{}
+  }
+  startChallenge(index,t,day=''){
+    if(!Number.isInteger(index)||index<0||index>=28)return
+    if(!this.extraMode)this.storyLevel=this.level
+    const chapter=day?4:Math.floor(index/7), stage=index%7
+    this.challenge={index,chapter,stage,day,rule:day?mailRule:chapters[chapter][1]}
+    this.extraMode=day?'daily':'chapter'
+    this.level=day?3:chapters[chapter][2][stage]
+    this.sheet(t,true)
+  }
+  get challengeBest(){
+    const c=this.challenge
+    return c.day?this.album.days[c.day]:this.album.scores[c.index]
+  }
   // The pausable game clock also drives delivery and the next sheet.
   playMode(mode,t,level=this.level){
     if(mode && (!this.awake || !['relax','mystery'].includes(mode))) return
     if(!this.extraMode) this.storyLevel=this.level
+    this.challenge=null
     this.extraMode=mode
     this.level=mode==='relax'?0:mode==='mystery'?choose([1,2,3,4]):level
     this.sheet(t,true)
@@ -71,6 +121,7 @@ export class Cascade extends Game {
   get moreLayers(){ return this.level>=5 && this.layer===1 }
   get lastStorySheet(){ return !this.extraMode && this.level===parcels.length-1 && !this.moreLayers }
   advanceIfReady(t,reduced=false) {
+    if(this.challenge && !this.moreLayers)return false
     if(!Number.isFinite(this.arrival) || t<this.arrival+(this.endless?220:1100) || this.pending.size) return false
     const alreadyVisible=!!this.underlay
     this.sheet(t,false,true)
@@ -127,6 +178,13 @@ export class Cascade extends Game {
     this.mega=this.highlights=null
     this.lastPocket=0
     this.limit=uncover && this.level===5 ? this.lowerLimit : parcelLimits[this.level]
+    if(this.challenge)this.limit=this.challenge.day?18:chapters[this.challenge.chapter][3][this.challenge.stage]
+    this.specialAt=-Infinity
+    this.specialText=''
+    if(!uncover)this.moonAir=0
+    else if(this.challenge?.chapter===3)this.giant.air=this.moonAir
+    this.partyGift=false
+    this.partyAt=-Infinity
     if(this.endless) this.limit=Infinity
     this.retryAt=Infinity
     const n=this.cells.length
@@ -160,19 +218,22 @@ export class Cascade extends Game {
   }
   // Preparing another level must not mutate the active board during the toy flight.
   makeLayout(level,uncover){
+    const task=this.challenge
+    const random=task?parcelRandom((task.day||'story')+'/'+task.index+'/'+Number(uncover)):Math.random
+    const choose=list=>list[Math.floor(random()*list.length)]
     const difficulty=level===0?0:level<3?1:2
     const cols=5+difficulty, rows=cols+1
     const cells=Array.from({length:cols*rows}, (_,i)=>({
       i, col:i%cols, row:Math.floor(i/cols),
       x:157+(i%cols)*156.55, y:554+Math.floor(i/cols)*156.55
     }))
-    const material=this.endless ? 5 : this.extraMode==='mystery' ? 4 : [0,1,3][difficulty]
+    const material=task?.day?0:task?chapters[task.chapter][4]:this.endless ? 7 : this.extraMode==='mystery' ? 6 : [0,1,3][difficulty]
     const grid={level,difficulty,cols,rows,cells,material,giant:null}
     const hard=difficulty===2
-    const left=Math.random()<.5
+    const left=random()<.5
     const place=(toy,side)=>{
-      const row=level===6 ? choose(side?[2,5]:[1,6]) : 1+Math.floor(Math.random()*(rows-2))
-      const col=hard ? (side?1:5) : 1+Math.floor(Math.random()*(cols-2))
+      const row=level===6 ? choose(side?[2,5]:[1,6]) : 1+Math.floor(random()*(rows-2))
+      const col=hard ? (side?1:5) : 1+Math.floor(random()*(cols-2))
       const center=row*cols+col
       return {toy,center,cover:[center,...this.neighbors(center,cells)],reactAt:-Infinity,noteAt:-Infinity}
     }
@@ -182,8 +243,10 @@ export class Cascade extends Game {
       firstToy=choose(pool.filter(i=>i!==this.toy))
       other=choose(pool.filter(i=>i!==firstToy))
     }
+    const pool=task?toyNames.map((_,i)=>(i+task.stage+task.chapter)%7):parcels[level]
+    if(task) [firstToy,other]=pool
     const primary=place(uncover?other:firstToy,left)
-    const second=level===6 ? (uncover?place(parcels[6][2],!left):null)
+    const second=level===6 ? (uncover?place(pool[2],!left):null)
       : hard && level!==5?place(other,!left):null
     const prizes=second?[primary,second]:[primary]
     const flat=new Set()
@@ -207,7 +270,7 @@ export class Cascade extends Game {
       const pick=list=>choose(list.filter(i=>!flat.has(i)))
       // Leave one intact bridge between the two halves of the Hard sheet.
       const maze=level===4
-      const bridge=maze?choose([24,31]):hard?(1+Math.floor(Math.random()*6))*7+3:-1
+      const bridge=maze?choose([24,31]):hard?(1+Math.floor(random()*6))*7+3:-1
       const protectedPath=hard?[bridge-1,bridge,bridge+1]:[]
       if(hard) for(const c of cells) if(c.col===3 && c.i!==bridge) flatten(c.i)
       for(const p of prizes){
@@ -233,6 +296,30 @@ export class Cascade extends Game {
       const goal=[0,5,7,11,12,14][level]
       while(flat.size<goal) flatten(pick(outside))
     }
+    if(task?.chapter===0 || task?.chapter===3){
+      for(const cell of cells){
+        if(!flat.has(cell.i)&&!grid.giant?.tiles.includes(cell.i))
+          cell.firm=grid.giant ? grid.giant.rim.includes(cell.i) && (cell.i+task.stage)%2===0 : random()<.32
+      }
+    }
+    if(task){
+      // Pick marks from intact cells without revealing the toy positions.
+      const intact=cells.filter(c=>!flat.has(c.i)&&!grid.giant?.tiles.includes(c.i))
+      const at=col=>choose(intact.filter(c=>c.col===col))
+      if(task.day){
+        for(const col of [1,3,5])at(col).mark='stamp'
+      }else if(task.chapter===1){
+        const a=at(1),b=at(5)
+        a.mark=b.mark='heart'
+        a.partner=b.i
+        b.partner=a.i
+      }else if(task.chapter===2){
+        at(3).mark='cross'
+      }else if(task.chapter===3&&!uncover){
+        const rim=intact.filter(c=>c.firm)
+        choose(rim).mark='moon'
+      }
+    }
     for(const p of prizes) p.spot=choose(p.cover.filter(i=>!flat.has(i)))
     return {grid,primary,second,left,flat}
   }
@@ -243,6 +330,9 @@ export class Cascade extends Game {
   opened(p){
     if(!p.cover.some(i=>this.isFlat(i) && !this.preFlat.has(i))) return 0
     return p.cover.filter(i=>this.isFlat(i)).length
+  }
+  get mailCount(){
+    return this.cells.filter(c=>c.mark==='stamp' && this.isFlat(c.i)).length
   }
   get progressCount(){
     return this.prizes.reduce((sum,p)=>sum+this.opened(p),0)
@@ -308,6 +398,7 @@ export class Cascade extends Game {
       return
     }
     for (const press of this.presses.values()) if (press.id===id && this.count===this.cells.length-1) press.duration=this.cfg.pressMs+200
+    for(const press of this.presses.values()) if(press.id===id && this.cells[press.cell].firm)press.duration=490
     // Pre-flattened pockets must not give away an unrevealed prize.
     for(const rub of this.rubs.values()){
       if(rub.id!==id) continue
@@ -356,6 +447,7 @@ export class Cascade extends Game {
       this.streams.push({from:i,to:24,t,added:amount})
     }
     for(const j of this.neighbors(i)){
+      if(this.challenge?.chapter===2 && this.cells[i].row!==this.cells[j].row && this.cells[i].col!==this.cells[j].col)continue
       if(this.giant?.tiles.includes(j) || this.isFlat(j) || this.pending.has(j) || this.charge[j]>=this.maxAir) continue
       // An isolated pocket has nothing left to detonate.
       if(!this.difficulty && !this.neighbors(j).some(k=>!this.isFlat(k) && !this.pending.has(k))) continue
@@ -429,9 +521,37 @@ export class Cascade extends Game {
         this.pending.set(j,t+(this.difficulty?72:95)*(k+1))
       })
       if(targets.length) this.sound('cascade')
-    } else if (press) {
-      this.transfer(i,t,bonus?2:1)
+    } else if (press || (a.firm && !this.giant) || a.mark==='stamp') {
+      this.transfer(i,t,bonus || a.firm || a.mark==='stamp'?2:1)
       if(bonus && this.streams.some(s=>s.from===i && s.added===2)) this.bonusAt=t
+    }
+    if(!Number.isFinite(this.claimAt)){
+      const notice=text=>{this.specialText=text;this.specialAt=t;this.sound('turn')}
+      if(a.mark==='stamp'){
+        if(!press)this.extraTurns++
+        notice(press?'Đã lấy tem!':'Tem nổ lan • +1 lượt')
+      }
+      if(a.mark==='heart' && this.available(a.partner)){
+        this.waves.set(a.partner,wave)
+        this.pending.set(a.partner,t+230)
+        notice('Nổ đôi!')
+      }
+      if(a.mark==='cross'){
+        for(const delta of [-1,1]){
+          for(let col=a.col+delta;col>=0 && col<this.cols;col+=delta){
+            const j=i+col-a.col
+            if(this.isFlat(j))break
+            if(!this.available(j))continue
+            this.waves.set(j,wave)
+            this.pending.set(j,t+85*Math.abs(col-a.col))
+          }
+        }
+        notice('Thông cả hàng!')
+      }
+      if(a.mark==='moon'){
+        this.moonAir=2
+        notice('Lớp sau +2 hơi!')
+      }
     }
     // Resolve the last hit of this wave only, even with simultaneous fingers.
     if(!press && wave.hits>=5 && ![...this.waves.values()].includes(wave)){
@@ -441,7 +561,13 @@ export class Cascade extends Game {
     for(const j of this.neighbors(i)){
       if(!this.difficulty && this.isGold(j) && !this.neighbors(j).some(k=>!this.isFlat(k) && !this.pending.has(k))) this.charge[j]=0
     }
-    if (this.total && this.claimAt===-Infinity && this.progressCount===this.total) {
+    if(this.challenge?.chapter===1 && !this.partyGift && hit && this.opened(target)===9){
+      this.extraTurns+=2
+      this.partyGift=true
+      this.partyAt=t
+      this.sound('turn')
+    }
+    if (this.total && this.claimAt===-Infinity && this.progressCount===this.total && (!this.challenge?.day || this.mailCount===3)) {
       if(this.giant && !this.moreLayers){
         if(!this.finishing){
           this.cancelHolds(t)
@@ -484,6 +610,14 @@ export class Cascade extends Game {
       this.best[size]=Math.min(this.best[size]??Infinity,this.totalMoves)
       this.stamp=stampRank(size,this.totalMoves)
       this.stampPending=true
+    }
+    if(this.challenge && !this.moreLayers){
+      const {index,day}=this.challenge
+      const scores=day?this.album.days:this.album.scores
+      scores[day||index]=Math.min(this.challengeBest??Infinity,this.totalMoves)
+      this.stamp=stampRank(this.level,this.totalMoves)
+      this.stampPending=true
+      this.saveAlbum()
     }
     const fresh=!this.found.has(this.toy)
     this.newStickers=this.prizes.filter(p=>!this.found.has(p.toy)).map(p=>p.toy)

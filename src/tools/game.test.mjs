@@ -2046,6 +2046,8 @@ test('bonus sheets keep their distinct palettes through a roll and restore story
   g.playMode('mystery',10000)
   const night=g.material
   assert.equal(new Set([story,sea,night]).size,3)
+  for(const chapter of chapters)assert.ok(![sea,night].includes(chapter[4]))
+  for(let level=0;level<7;level++)assert.ok(![sea,night].includes(trial(level).material))
   g.claim(11500)
   assert.ok(g.advanceIfReady(g.arrival+1100))
   assert.equal(g.material,night)
@@ -2160,5 +2162,165 @@ test('each corner of a hidden toy emits a note at the hit cell, nearby pops do n
     assert.equal(g.noteCell,i)
     assert.ok(Number.isFinite(g.noteAt))
     assert.equal(events.filter(e=>e==='toyHit').length,1)
+  }
+})
+
+import { parcelDay, dailyIndex, chapters } from '../public/cascade.js'
+
+function finishParcel(index,day=''){
+  const g=trial()
+  let t=1100
+  g.startChallenge(index,t,day)
+  for(let layer=1;layer<=2;layer++){
+    for(let z=0;z<40&&!Number.isFinite(g.claimAt);z++){
+      t+=1900
+      g.update(t)
+      if(Number.isFinite(g.claimAt))break
+      assert.ok(!g.exhausted,'out of moves '+index+' layer '+layer)
+      const hit=[...g.prizes.flatMap(p=>p.cover),...g.cells.filter(c=>c.mark==='stamp').map(c=>c.i)].filter(i=>!g.isFlat(i))
+      const rank=i=>(g.isGold(i)?100:0)+g.neighbors(i).filter(k=>hit.includes(k)).length+g.charge[i]*.4
+      const pt=g.finishing?g.giant:g.cells[hit.sort((a,b)=>rank(b)-rank(a))[0]]
+      assert.ok(pt,'target '+index)
+      g.down(t,pt.x,pt.y,3)
+      g.update(t+560)
+      g.up(t+570,3)
+      for(let m=600;m<1800;m+=100)g.update(t+m)
+    }
+    assert.ok(Number.isFinite(g.claimAt),'claim '+index)
+    t=g.arrival+1400
+    g.update(t)
+    if(!g.moreLayers)break
+    assert.ok(g.advanceIfReady(t,false))
+  }
+  assert.equal(g.challengeBest,g.totalMoves)
+  assert.equal(g.advanceIfReady(t,false),false)
+  assert.deepEqual(g.best,{})
+  return g
+}
+
+for(let i=0;i<chapters.length*7;i++) test('extra parcel '+(i+1)+' can be cleared with normal presses',()=>{
+  const g=finishParcel(i)
+  if(g.challenge.chapter===1) assert.equal(g.extraTurns,2)
+})
+
+test('daily parcel rolls at midnight in Vietnam and keeps records separate',()=>{
+  const day=parcelDay(Date.parse('2026-12-20T17:00:00Z'))
+  assert.equal(day,'2026-12-21')
+  assert.equal(parcelDay(Date.parse('2026-12-20T16:59:59Z')),'2026-12-20')
+  const index=dailyIndex(day)
+  const g=finishParcel(index,day)
+  assert.deepEqual(g.album.scores,{})
+  assert.ok(g.album.days[day]>0)
+  const layout=()=>JSON.stringify([g.cover,g.toy,g.cells.map(c=>[c.firm,g.isFlat(c.i)])])
+  g.startChallenge(index,100,day)
+  const before=layout()
+  g.sheet(300,true)
+  assert.equal(layout(),before)
+  const storage=new Map()
+  g.storage={getItem:key=>storage.get(key),setItem:(k,v)=>storage.set(k,v)}
+  g.album.order.reverse()
+  g.saveAlbum()
+  assert.deepEqual(new Cascade(cfg,()=>{},g.storage).album,g.album)
+  g.playMode('',400,0)
+  assert.equal(g.challenge,null)
+})
+
+test('nearby fingertips pull the film together without shortening the pop timer',()=>{
+  const g=trial(),a=g.cells[12],b=g.cells[13]
+  g.down(500,a.x,a.y,1)
+  const single=filmPose(g,12,650,false)
+  g.down(505,b.x,b.y,2)
+  const pair=filmPose(g,12,650,false)
+  assert.ok(pair.dx>single.dx && pair.tension>single.tension)
+  assert.equal(filmPose(g,12,650,true).dx,single.dx)
+  g.update(849)
+  assert.equal(g.moves,0)
+  g.update(860)
+  assert.equal(g.moves,2)
+})
+
+test('striped pockets take a longer press and charge neighbors twice',()=>{
+  const g=trial()
+  g.startChallenge(0,500)
+  const a=g.cells.find(c=>c.firm)
+  g.down(1300,a.x,a.y,1)
+  g.update(1700)
+  assert.equal(g.moves,0)
+  g.update(1800)
+  assert.equal(g.moves,1)
+  assert.ok(g.charge.includes(2))
+})
+
+test('warehouse air never crosses a diagonal',()=>{
+  const g=trial()
+  g.startChallenge(14,500)
+  g.transfer(8,900)
+  assert.ok(g.charge.some(Boolean))
+  for(const [i,n] of g.charge.entries()) if(n)assert.ok([1,7,9,15].includes(i))
+})
+
+test('post office requires all stamps even when both toys have been found',()=>{
+  const g=trial()
+  g.startChallenge(1,0,'2026-12-22')
+  for(const i of g.prizes.flatMap(p=>p.cover))if(!g.isFlat(i))g.pop(i,500)
+  assert.equal(g.progressCount,18)
+  assert.ok(!Number.isFinite(g.claimAt))
+  for(const c of g.cells)if(c.mark==='stamp'&&!g.isFlat(c.i))g.pop(c.i,900,{silver:true})
+  assert.equal(g.mailCount,3)
+  assert.ok(Number.isFinite(g.claimAt))
+})
+
+test('a stamp in a chain rescues the last paid move exactly once',()=>{
+  const g=trial()
+  g.startChallenge(1,0,'2026-12-22')
+  const stamp=g.cells.find(c=>c.mark==='stamp')
+  const origin=g.neighbors(stamp.i).find(i=>!g.isFlat(i))
+  g.moves=g.limit-1
+  g.charge[origin]=5
+  g.pop(origin,1000,{silver:true})
+  assert.ok(g.pending.has(stamp.i))
+  g.update(2000)
+  assert.ok(!g.exhausted)
+  assert.equal(g.remaining,g.mailCount)
+  const before=g.remaining
+  g.pop(stamp.i,2100)
+  assert.equal(before,g.remaining)
+})
+
+test('birthday hearts pop in pairs and warehouse arrows stop at flat cells',()=>{
+  const g=trial()
+  g.startChallenge(7,0)
+  const heart=g.cells.find(c=>c.mark==='heart')
+  g.pop(heart.i,1000,{silver:true})
+  g.update(1300)
+  assert.ok(g.isFlat(heart.partner))
+  assert.equal(g.moves,1)
+  g.startChallenge(14,1500)
+  const arrow=g.cells.find(c=>c.mark==='cross')
+  g.pop(arrow.i,2200,{silver:true})
+  assert.ok(g.pending.has(arrow.i-1)&&g.pending.has(arrow.i+1))
+  assert.ok([...g.pending.keys()].every(i=>g.cells[i].row===arrow.row))
+})
+
+test('moon charge crosses layers but not a restart',()=>{
+  const g=trial()
+  g.startChallenge(21,0)
+  const moon=g.cells.find(c=>c.mark==='moon')
+  g.pop(moon.i,800,{silver:true})
+  g.claim(900)
+  g.advanceIfReady(g.arrival+2000)
+  assert.equal(g.giant.air,2)
+  g.sheet(10000,true)
+  assert.equal(g.moonAir,0)
+  assert.equal(g.giant.air,0)
+})
+
+test('daily post has three intact stamps and a playable route over a full year',()=>{
+  for(let i=0;i<365;i++){
+    const day=parcelDay(Date.UTC(2027,0,1+i))
+    const g=finishParcel(dailyIndex(day),day)
+    assert.equal(g.mailCount,3)
+    assert.equal(g.cells.filter(c=>c.mark==='stamp').length,3)
+    assert.equal(g.prizes.length,2)
   }
 })

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 400 880">
+<defs>
+ <radialGradient id="wall"><stop stop-color="#148b78"/><stop offset="1" stop-color="#092939"/></radialGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff9ac"/><stop offset=".4" stop-color="#f6b74b"/><stop offset="1" stop-color="#a85825"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffcf53" stop-opacity=".68"/><stop offset="1" stop-color="#ffbc50" stop-opacity="0"/></radialGradient>
+ <pattern id="tile" width="50" height="68" patternUnits="userSpaceOnUse"><path fill="none" stroke="#79dec4" opacity=".1" d="M25 0L50 34L25 68L0 34Z"/><path fill="#7fe0c8" opacity=".13" d="M25 29L29 34L25 39L21 34Z"/></pattern>
+ <g id="lamp">
+  <circle r="51" fill="url(#halo)"/>
+  <path d="M0 -120V-25" stroke="#b9834d" stroke-width="3"/>
+  <path fill="url(#gold)" stroke="#55281c" stroke-width="2" d="M0 -31L17 -14L12 15L0 29L-12 15L-17 -14Z"/>
+  <path fill="#fff8b1" stroke="#c87b24" stroke-width="2" d="M0 -17L10 -11L7 12L0 17L-7 12L-10 -11Z"/>
+  <path d="M-12 15H12M-17 -14H17" stroke="#714017" stroke-width="3"/>
+ </g>
+ <g id="gem" stroke="#66351b" stroke-linejoin="round">
+  <path fill="url(#gold)" d="M0 -24L20 -4L0 24L-20 -4Z" stroke-width="2"/>
+  <path fill="#04b98f" stroke-width="1.5" d="M0 -16L13 -3L0 16L-13 -3Z"/>
+  <path fill="#a3ffda" stroke="none" d="M0 -16L-13 -3H-4Z"/><path fill="#146857" stroke="none" d="M13 -3L0 16L4 -3Z"/>
+ </g>
+</defs>
+<rect width="400" height="880" fill="url(#wall)"/>
+<rect width="400" height="880" fill="url(#tile)"/>
+<path d="M-2 124Q200 -48 402 124M-2 115Q200 -57 402 115M0 757L87 836H313L400 757M0 768L84 845H316L400 768" fill="none" stroke="#c58c46" stroke-width="2"/>
+<use href="#lamp" x="88" y="64"/><use href="#lamp" x="312" y="64"/>
+<use href="#gem" x="200" y="38"/><use href="#gem" x="200" y="840"/>
+<path stroke="#e5b061" stroke-width="3" fill="none" d="M30 862H370M114 824H169L176 831M286 824H231L224 831"/>
+</svg>
