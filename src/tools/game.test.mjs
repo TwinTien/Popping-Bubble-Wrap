@@ -1,5 +1,5 @@
 import { tr, practiceCluster, languageGrid, squeezeDepth, springStep, bulgeDirection, huskImages, huskCount, airPixels, FallingSheet } from '../public/language.js'
-import { toyNames } from '../public/cascade.js'
+import { toyNames, toySets, chapterPrizes } from '../public/cascade.js'
 import { toyLines } from '../public/toys.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Game, cells } from '../public/game.js'
 import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
-import { makeToyBuffers } from '../public/toy-audio.js'
+import { miniatureSound, makeToyBuffers } from '../public/toy-audio.js'
 import { createHaptics, duckCue, Sound, popSound, popSlots, popSlot } from '../public/audio.js'
 import { cartonMotion, sheetMotion, magnifierPose } from '../public/render.js'
 const tuning = JSON.parse(readFileSync(new URL('../public/tuning.json', import.meta.url)))
@@ -2347,4 +2347,88 @@ test('adjacent chapter parcels have distinct toys and every chapter uses the who
     }
     assert.equal(seen.size,7)
   }
+})
+
+test('pop forecast includes the held bubble, respects gaps and leaves the board untouched',()=>{
+  const sounds=[]
+  const g=trial(0,event=>sounds.push(event))
+  g.charge[7]=3
+  sounds.length=0
+  assert.equal(g.forecast(7),6)
+  assert.equal(g.forecast(8),0)
+  assert.equal(g.moves,0)
+  assert.equal(g.count,0)
+  assert.equal(g.pending.size,0)
+  assert.equal(g.charge[7],3)
+  assert.deepEqual(sounds,[])
+  g.pop(6,1000,{silver:true})
+  assert.equal(g.forecasts[7],0)
+  const corner=trial()
+  corner.charge[0]=3
+  corner.popAt[1]=0
+  assert.equal(corner.forecast(0),3)
+})
+test('forecast follows relay and special parcel waves without spending a turn',()=>{
+  for(const task of [0,7,14,21,27]){
+    const g=trial()
+    g.startChallenge(task,0)
+    const i=g.giant?24:g.cells.find(c=>c.mark)?.i??g.cells.find(c=>g.available(c.i)).i
+    for(const c of g.cells) if(g.available(c.i))g.charge[c.i]=c.i%2?3:4
+    if(g.giant)g.giant.air=4
+    const start=g.count
+    const expected=g.forecast(i)
+    assert.equal(g.moves,0)
+    assert.equal(g.count,start)
+    assert.equal(g.claimAt,-Infinity)
+    assert.ok(g.prizes.every(p=>p.reactAt===-Infinity))
+    g.pop(i,1000,{silver:true})
+    while(g.pending.size)g.update(Math.min(...g.pending.values()))
+    assert.equal(expected,g.count-start-(g.giant?3:0),'parcel '+task)
+  }
+})
+
+test('five shelves, 35 distinct toys and localized names',()=>{
+  assert.equal(toySets.length,5)
+  assert.equal(new Set(toySets.flatMap(page=>page.slice(1))).size,35)
+  for(const set of toySets){
+    assert.equal(set.length,8)
+    for(const name of set)for(const lang of ['en','zh-Hans']) assert.notEqual(tr(name,lang),name)
+  }
+})
+test('matching slots are independent, old wins restore the themed rewards and order',()=>{
+  const data=new Map()
+  const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+  const g=trial()
+  g.storage=storage
+  g.found.add(5)
+  g.startChallenge(0,0)
+  g.moves=4
+  g.claim(1300)
+  assert.deepEqual([...g.found],[0])
+  assert.deepEqual([...g.collections[0]],[5])
+  g.startChallenge(7,1600)
+  assert.equal(g.found.size,0)
+  g.album.orders[1].reverse()
+  g.saveAlbum()
+  const saved=new Cascade(tuning,()=>{},storage)
+  assert.deepEqual([...saved.found],[5])
+  assert.deepEqual([...saved.collections[1]],[0])
+  assert.equal(saved.album.orders[1][0],6)
+  assert.equal(saved.album.order[0],0)
+  storage.setItem('pop.extra.v1',JSON.stringify({mailVersion:1,scores:{7:9,21:14}}))
+  const upgraded=new Cascade(tuning,()=>{},storage)
+  assert.deepEqual([...upgraded.collections[2]],chapterPrizes(1,0))
+  assert.deepEqual([...upgraded.collections[4]],chapterPrizes(3,0))
+  assert.deepEqual([...upgraded.found],[5])
+})
+test('all chapter effects generate finite, distinct, non-silent samples',()=>{
+  const signatures=new Set()
+  for(let id=7;id<35;id++){
+    const data=new Float32Array(24000)
+    miniatureSound({createBuffer:()=>({getChannelData:()=>data})},id)
+    assert.ok(data.every(x=>Number.isFinite(x)&&Math.abs(x)<=1))
+    assert.ok(data.some(x=>Math.abs(x)>.04))
+    signatures.add(data.slice(50,100).join())
+  }
+  assert.equal(signatures.size,28)
 })

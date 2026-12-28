@@ -1,3 +1,4 @@
+import { paintMini } from './miniatures.js'
 import { filmRaster } from './pockets.js'
 // Original toy stickers, shared by the film, phone and shelf.
 // The toys share molded plastic finishes and small painted details.
@@ -84,6 +85,7 @@ export const toyLines=[
 ]
 
 export function drawToy(ctx,img,id,age,reduced){
+  if(img.book && !reduced && age>=0 && age<1150)return paintMini(ctx,img.book,id,age)
   if(reduced || age<0 || age>=1150){
     ctx.drawImage(img,-50,-50,100,100)
     return

@@ -1,3 +1,4 @@
+import { chapterArt } from './miniatures.js'
 import { tr } from './language.js'
 import { drawToy } from './toys.js'
 
@@ -160,7 +161,7 @@ export function makeLookout(stage,art,game){
       g.setTransform(1,0,0,1,90,90)
       g.clearRect(-90,-90,180,180)
       g.scale(1.35,1.35)
-      drawToy(g,art[id],id,cycle,false)
+      drawToy(g,chapterArt(art,game.book)[id],id,cycle,false)
       previous=t;last=id
     }
   }

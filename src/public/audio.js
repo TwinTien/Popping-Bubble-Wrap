@@ -1,4 +1,4 @@
-import { makeToyBuffers } from './toy-audio.js'
+import { miniatureSound, makeToyBuffers } from './toy-audio.js'
 
 // Hold pulses follow actual progress, so cancelling a press cannot leave a queued ramp.
 export function createHaptics(cfg, vibrate) {
@@ -228,12 +228,16 @@ export class Sound {
     }
   }
   playToy(event, id, strength=1) {
-    const buffer = this.toys[id]
+    if(id>=7 && id<35){
+      this.miniSounds??=new Map()
+      if(!this.miniSounds.has(id))this.miniSounds.set(id,miniatureSound(this.ctx,id))
+    }
+    const buffer = id>=7?this.miniSounds?.get(id):this.toys[id]
     if (!buffer) return
     const ctx = this.ctx, now = ctx.currentTime
     const near = event === 'toyNear', hit = event === 'toyHit'
     const full = event === 'listen' || event === 'prize' || event === 'toy'
-    const length = full ? buffer.duration : Math.min(buffer.duration, near ? .16 : .24)
+    const length = full ? (id>=7 && event==='listen'?buffer.duration*strength:buffer.duration) : Math.min(buffer.duration, near ? .16 : .24)
     const volume = near ? .24 : hit ? .61 : strength
     const previous = this.toyVoices.get(id)
     if (previous) {

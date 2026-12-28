@@ -978,9 +978,12 @@ body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 
 
 /* The two unused corners of the lowest shelf frame the last collectible. */
 #toys{position:relative}
-#toys::before,#toys::after{content:"";position:absolute;pointer-events:none;bottom:1.1cqw;border:.7cqw solid #653927;box-shadow:0 .8cqw 1cqw #101f36aa}
-#toys::before{left:5cqw;width:14cqw;height:16cqw;border-radius:7cqw 7cqw 1cqw 1cqw;box-shadow:0 0 0 .6cqw #dfa164,0 0 4cqw #65c4eb66; background:linear-gradient(transparent 61%,#c18751 61% 67%,transparent 67%),radial-gradient(circle at 57% 24%,#203760 15%,transparent 16%),radial-gradient(circle at 49% 27%,#ffedaa 18%,transparent 19%),radial-gradient(circle at 20% 46%,white 2%,transparent 3%),radial-gradient(circle at 82% 37%,white 2%,transparent 3%),linear-gradient(#203760 30%,#64bdda)}
-#toys::after{right:5cqw;width:15cqw;height:10cqw;border-radius:1.3cqw;background:linear-gradient(#ffefb7 0 16%,#e16d45 16% 26%,#643b26 26% 34%,#69c3aa 34% 43%,#ffefb7 43% 58%,#69c3aa 58% 67%,#643b26 67% 74%,#ffefb7 74% 90%,#ffbf44 90%)}
+#toys::before,#toys::after{
+  content:"";position:absolute;pointer-events:none;bottom:1.9cqw;width:16cqw;aspect-ratio:1;
+  background:center/contain no-repeat
+}
+#toys::before{left:5cqw;background-image:url("assets/shelf-sprout.svg")}
+#toys::after{right:5cqw;background-image:url("assets/shelf-daisy.svg")}
 
 #stage.boc[data-theme=ch4]:not(:has(#intro)){background:repeating-linear-gradient(135deg,#ffffff08 0 2cqw,transparent 2cqw 6cqw),radial-gradient(#64b9c2,#22518a)}
 #stage[data-theme=ch4] #playDock{--banner:linear-gradient(#b64038,#73272a)}
@@ -1022,3 +1025,33 @@ body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 
     background-position:center center;
   }
 }
+
+/* Anchor the playable sheet closer to the thumb on tall phones. The canvas
+   rect also supplies the pointer projection, including its horizontal offset. */
+#handMode{display:flex;gap:2cqw;margin:1.5cqw 0 0}
+.boc #overlay #handMode button{flex:1;width:auto;min-width:0;margin:0;height:max(10.5cqw,36px);background:var(--thread) center/100% 100% no-repeat,linear-gradient(#cf7938,#883a15);font-size:3.4cqw;padding:0}
+#handMode button[aria-pressed=true]{background:var(--thread) center/100% 100% no-repeat,linear-gradient(#3ab5a3,#106360);color:white}
+#handTip{font-size:3.5cqw}
+.boc[data-hand]:not(.between){
+  --axis:max(50%,75% - 43.5cqw);
+  --header-axis:calc(var(--axis) - 78cqw);
+}
+.boc[data-hand]:not(.between) #board{
+  position:absolute;top:var(--axis);left:0;translate:0 -50%;
+  width:100%;height:177.778cqw;
+}
+.boc[data-hand]:not(.between) #playDock{top:calc(var(--axis) + 65.5cqw)}
+.boc:is([data-hand=left],[data-hand=right]):not(.between){
+  --axis:calc(100% - 77cqw);--board-size:88%;--board-height:156.444cqw;
+  --header-axis:calc(var(--axis) - 69cqw);
+}
+.boc[data-hand=right]:not(.between){--board-left:12%}
+.boc:is([data-hand=left],[data-hand=right]):not(.between) #playDock{top:calc(100% - 19.5cqw)}
+body:has(.boc:is([data-hand=left],[data-hand=right])) #flaps{visibility:hidden}
+
+#toySets{display:flex;justify-content:space-between;align-items:center;margin:2cqw auto 0;font-size:4.55cqw;color:#fff1c0}
+#toySets button{width:max(10cqw,36px);height:auto;aspect-ratio:1;border-radius:50%;margin:0;background:var(--thread) center/100% 100% no-repeat,linear-gradient(#ffcc60,#da6518);font:900 7cqw/1 system-ui}
+#shelf article{max-height:96%;overflow-y:auto;touch-action:pan-y}
+#shelf :is(h1,#roomCount,#toySets,#setName){touch-action:pan-y}
+#shelf #toys button{min-width:0;padding:0}
+#shelf #toys button canvas{pointer-events:none}

@@ -275,6 +275,7 @@ function discovery(ctx,id,age){
 // Clear the level button and badge through the gap on the left of the gift.
 // A scalloped foil seal, shared by the carton and the parcel picker.
 export function drawSeal(ctx,rank,x,y,r){
+  if(!Number.isInteger(rank)||rank<1||rank>3)return
   const [pale,mid,edge,ink]=[
     [],['#ffdaa2','#e78845','#a94921','#742e15'],
     ['#ffffff','#bfdeef','#638cae','#254d72'],
@@ -363,7 +364,8 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const tx=spotlightX(game,c)
   const ty=game.second?1370:1380
   const route=giftRoute(reduced?0:u)
-  const px=x+(tx-x)*rise*(1-route.approach)+(1160-x)*route.approach+193*route.slide
+  const dockX=game.thumb?(1353-1530*game.thumb.x)/game.thumb.scale:1353
+  const px=x+(tx-x)*rise*(1-route.approach)+(dockX-193-x)*route.approach+193*route.slide
   const py=y+(ty-y)*rise*(1-route.rise)+(112-y)*route.rise+20*route.slide-132*leap+30*land+32*ready
   const scale=(1+((game.second?174:230)/w-1)*rise)*(1-route.rise)+.16*route.rise+.19*leap
   const squeeze=.16*dip+.11*land+.07*ready-.07*leap
@@ -428,7 +430,7 @@ export function sheetCaption(game,t){
   if(game.endless){
     const level=tr('Màn ')+(game.level+1)+'/'+parcels.length+' • '
     if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để mở quà!')
-    if(t>=game.revealAt) return level+tr(toyNames[game.second && t>=game.revealAt+650?game.second.toy:game.toy])
+    if(t>=game.revealAt) return level+tr((game.names||toyNames)[game.second && t>=game.revealAt+650?game.second.toy:game.toy])
     return playHint(game,t)
   }
   if(game.clutch && t>=game.revealAt && t<game.arrival) return tr('Vừa kịp lượt cuối!')
@@ -445,7 +447,7 @@ export function sheetCaption(game,t){
   if(Number.isFinite(game.claimAt)){
     const score=game.totalMoves===1?tr('1 lượt'):game.totalMoves+tr(' lượt')
     if(t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
-    return score+' • '+(t<game.arrival?tr(toyNames[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
+    return score+' • '+(t<game.arrival?tr((game.names||toyNames)[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
   }
   return playHint(game,t)
 }

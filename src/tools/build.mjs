@@ -44,7 +44,7 @@ const bundle = names => names
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
 const first = bundle(['game', 'cascade', 'pockets', 'language', 'toy-audio', 'audio', 'opening'])
-const js = bundle(['toys', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending-set', 'ending', 'main'])
+const js = bundle(['miniatures', 'toys', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'ending-set', 'ending', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
     .replace(/assets\/[\w-]+\.svg/g, name => 'data:image/svg+xml,' + encodeURIComponent(read(name).trim().replace(/>\s+</g,'><')))
@@ -75,8 +75,12 @@ if (!preview && packed.config.freePlay) {
   const assets = Object.fromEntries(['board.webp','memory-toys.png',...endingImages,duckSound,...toySounds,popSound,backgroundMusic].map(name=>[name,packed.assets[name]]))
   writeFileSync(quick,offlinePage({...packed.config,gameplayOnly:true,quickStart:true},{},assets))
   console.log(fileURLToPath(quick))
+  // Isolated, unsaved preview for testing the toy interactions.
+  const shelves = new URL('Toy-Shelves.html', output)
+  writeFileSync(shelves,offlinePage({...packed.config,gameplayOnly:true,quickStart:true,previewShelves:true},{},assets))
+  console.log(fileURLToPath(shelves))
   const page = read('../tools/toy-sounds.html')
-    .replace('/* GAME */', () => bundle(['game', 'cascade', 'toys', 'toy-audio', 'audio']))
+    .replace('/* GAME */', () => bundle(['game', 'cascade', 'pockets', 'miniatures', 'toys', 'toy-audio', 'audio']))
     .replace('/* CONFIG */', () => JSON.stringify(packed.config))
     .replace('/* SAMPLES */', () => JSON.stringify(Object.fromEntries(toySounds.map(file=>[file,packed.assets[file]]))))
     .replace('DUCK_URL', () => packed.assets[duckSound])

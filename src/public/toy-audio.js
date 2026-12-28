@@ -128,3 +128,44 @@ export function makeToyBuffers(ctx) {
   }
   return buffers
 }
+
+// Short original effects for the four themed shelves. No loops or timers.
+export function miniatureSound(ctx,id){
+  const book=Math.floor(id/7),slot=id%7
+  const hz=[[515,166,275,603,1270,106,875],[118,835,440,293,1020,1780,715],[705,390,870,135,178,248,85],[974,714,155,378,659,268,582]][book-1][slot]
+  const rate=24000,buf=ctx.createBuffer(1,rate,rate),data=buf.getChannelData(0)
+  let seed=id*709,phase=0,soft=0
+  const {sin,exp,PI}=Math
+  for(let i=0;i<rate;i++){
+    const t=i/rate, n=((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1
+    soft+=.13*(n-soft)
+    const turn=2*PI*t
+    let f=hz,amp=1,noise=0,harm=.3
+    if(book===1){
+      const u=slot===1||slot===2||slot===6?(t*2)%1:t
+      f*=1+.32*sin(PI*u)-.34*u+.05*sin(14*turn)+.01*n
+      amp=Math.min(1,28*u,5*(1-u))*(.82+.14*sin(turn*9))
+      noise=slot===5?1.4:.16
+      harm=slot===0?.88:.45
+    }else if(book===2){
+      const k=t%[.25,.14,.48,.5,1,.5,.25][slot]
+      amp=exp(-k*[17,66,3,5,4,7,10][slot])
+      noise=[.65,2,.22,.1,.08,3,.4][slot]
+      if(slot===3)f*=.65+1.4*exp(-k*10)+.15*sin(12*turn)
+      if(slot===6)f*=1+.4*sin(4*turn)
+      if(slot===1||slot===0)f*=1+.6*exp(-k*100)
+    }else if(book===3){
+      if(slot===0||slot===2)f*=slot===0?1+.3*sin(2*turn):1+.23*Math.sign(sin(turn*3))
+      else if(slot===1||slot===5){noise=slot===1?.9:.3; amp=slot===1?.45+.55*exp(-24*(t%.23)):1;f*=1+.04*sin(turn*2)}
+      else{f*=.7+.75*sin(PI*t);amp=.7+.3*sin(turn*(slot===6?13:35));noise=.95;harm=.75}
+    }else{
+      f*=[1,1.4-t,.55+.35*Math.floor((t*5)%3),1+.15*sin(turn*5),1,.6+.45*sin(turn*3),1.6-t][slot]
+      amp=[sin(9*turn)>.1?1:.04,exp(-45*(t%.32))*(t<.43),.68,exp(-6*(t%.32)),exp(-4*t),.4+.38*sin(6*turn),1-t][slot]
+      noise=slot===1?4:.08
+    }
+    phase+=2*PI*f/rate
+    const v=sin(phase)+harm*sin(phase*(book===2?2.41:2))+.24*sin(3*phase)+noise*(book===2?n:soft)
+    data[i]=.36*Math.tanh(v)*amp*Math.min(1,t*250,(1-t)*10)
+  }
+  return buf
+}

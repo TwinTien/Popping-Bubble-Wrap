@@ -1,6 +1,13 @@
 import { Game } from './game.js'
 
 export const toyNames = ['Vịt cao su','Trống bỏi','Ếch lên cót','Lật đật','Thú ảo','Còi chim đất','Máy xếp hình']
+export const toySets=[
+  ['Ký ức',...toyNames],
+  ["Thú cao su","Gà cao su","Heo hồng","Cún đốm","Mèo con","Cá heo","Khủng long","Thỏ trắng"],
+  ["Tiệc sinh nhật","Trống tiệc","Hàm răng cót","Kèn tiệc","Chú hề lò xo","Chuông tay","Chũm chọe","Búa chíp"],
+  ["Xe và tàu","Xe cứu hỏa","Tàu hỏa","Xe cảnh sát","Ô tô cót","Máy bay","Tàu thủy","Trực thăng"],
+  ["Đồ điện tử","Điện thoại","Máy ảnh","Rô-bốt","Mi-crô","Đàn phím","Máy nghe đĩa","Con quay đèn"]
+]
 export const materials = ['Bạc','Ngọc','Mật ong','Pha lê','Ánh trăng','Biển xanh','Ngọc lục bảo','Bọt sóng']
 // The film, pointer projection and reward effects share this 1530 × 2720 frame.
 export const parcelScale = 1.37
@@ -28,6 +35,10 @@ export const chapters=[
   ['Kho bí mật','Hơi đi ngang, dọc. Mũi tên nổ ngang tới ô xẹp.',[3,3,4,4,4,4,4],[22,21,21,20,19,18,17],0],
   ['Giấc mơ tuổi thơ','Hai lớp chung lượt. Bóp trăng để dành 2 hơi cho lớp sau.',[6,6,6,6,6,6,6],[30,29,28,27,26,25,24],4]
 ]
+export function chapterPrizes(chapter,stage){
+  const start=[0,1,2,4][chapter],stride=[1,2,2,3][chapter]
+  return Array.from({length:[1,2,2,3][chapter]},(_,i)=>(start+stride*stage+(chapter===2?3:1)*i)%7)
+}
 export const mailRule='Tìm hai món và thu 3 tem. Nổ lan trúng tem được thêm 1 lượt.'
 export function parcelDay(now=Date.now()){
   return new Date(now+7*3600000).toISOString().slice(0,10)
@@ -49,12 +60,12 @@ export class Cascade extends Game {
     this.storage = storage
     this.level = 0
     this.difficulty=0
-    this.found = new Set()
+    this.collections=toySets.map(()=>new Set())
     this.best = {}
     this.extraMode=''
     this.awake=false
     this.challenge=null
-    this.album={mailVersion:1,scores:{},days:{},order:toyNames.map((_,i)=>i)}
+    this.album={sets:toySets.slice(1).map(()=>[]),orders:toySets.slice(1).map(()=>toyNames.map((_,i)=>i)),mailVersion:1,scores:{},days:{},order:toyNames.map((_,i)=>i)}
     try{
       const a=JSON.parse(storage?.getItem(bonusKey)||'null')
       if(a){
@@ -62,10 +73,22 @@ export class Cascade extends Game {
         for(const k of (a.mailVersion===1?['scores','days']:['scores'])) for(const [id,n] of Object.entries(a[k]||{})){
           if(/^(?:\d{1,2}|\d{4}-\d{2}-\d{2})$/.test(id)&&Number.isInteger(n)&&n>0&&n<=33) this.album[k][id]=n
         }
+        this.album.orders.forEach((order,k)=>{
+          const saved=a.orders?.[k]
+          if(Array.isArray(saved)&&saved.length===7&&order.every(i=>saved.includes(i)))this.album.orders[k]=saved
+          const ids=a.sets?.[k]
+          if(Array.isArray(ids))this.collections[k+1]=new Set(ids.filter(i=>Number.isInteger(i)&&i>=0&&i<7))
+        })
         if(Array.isArray(a.order)&&a.order.length===7&&this.album.order.every(i=>a.order.includes(i))) this.album.order=a.order
       }
     }catch{}
 
+    // Restore chapter prizes from completed parcels on pre-collection saves.
+    for(let index=0;index<28;index++)if(this.album.scores[index]){
+      const chapter=Math.floor(index/7),stage=index%7
+      for(const id of chapterPrizes(chapter,stage))this.collections[chapter+1].add(id)
+    }
+    this.album.sets=this.collections.slice(1).map(ids=>[...ids])
     try {
       if (reload) {
         storage?.removeItem(progressKey)
@@ -86,11 +109,16 @@ export class Cascade extends Game {
       if(Array.isArray(data.found)) this.found=new Set(data.found.filter(i=>Number.isInteger(i)&&toyNames[i]))
     } catch { /* Storage is optional in private browsing. */ }
   }
+  get book(){return this.challenge && !this.challenge.day?this.challenge.chapter+1:0}
+  get found(){return this.collections[this.book]}
+  set found(ids){this.collections[this.book]=ids}
+  get names(){return toySets[this.book].slice(1)}
   save() {
-    try { this.storage.setItem(progressKey, JSON.stringify({rules:4,awake:this.awake,level:this.extraMode?this.storyLevel:this.level,found:[...this.found],best:this.best})) }
+    try { this.storage.setItem(progressKey, JSON.stringify({rules:4,awake:this.awake,level:this.extraMode?this.storyLevel:this.level,found:[...this.collections[0]],best:this.best})) }
     catch { /* Keep the collection in memory. */ }
   }
   saveAlbum(){
+    this.album.sets=this.collections.slice(1).map(ids=>[...ids])
     try{this.storage?.setItem(bonusKey,JSON.stringify(this.album))}catch{}
   }
   startChallenge(index,t,day=''){
@@ -195,6 +223,7 @@ export class Cascade extends Game {
     this.reset(t)
     this.pending = new Map()
     this.complete = false
+    this.forecasts = new Uint8Array(n)
     this.charge = new Uint8Array(n)
     this.chargedAt = new Float64Array(n).fill(-Infinity)
     this.startAt = t
@@ -247,10 +276,7 @@ export class Cascade extends Game {
     // Rotate the seven toys without sharing a prize with the preceding parcel.
     // Keep the daily seed, cover coordinates and collection IDs unchanged.
     if(task && !task.day){
-      const start=[0,1,2,4][task.chapter]
-      const stride=[1,2,2,3][task.chapter]
-      const gap=task.chapter===2?3:1
-      for(let i=0;i<3;i++) pool[i]=(start+stride*task.stage+gap*i)%toyNames.length
+      Object.assign(pool,chapterPrizes(task.chapter,task.stage))
     }
     if(task) [firstToy,other]=pool
     const primary=place(uncover?other:firstToy,left)
@@ -431,6 +457,31 @@ export class Cascade extends Game {
   available(i) {
     return !this.giant?.tiles.includes(i) && !this.isFlat(i) && !this.pending.has(i) && this.presses.get(i)?.id == null
   }
+  // Resolve the same queue as play on a private snapshot. Never award, save or
+  // reveal a prize, advance the random layout, play audio, or mutate live holds.
+  forecast(i) {
+    const big=this.giant && i===24
+    if(this.pending.size || this.isFlat(i) || this.finishing || this.exhausted ||
+        Number.isFinite(this.claimAt) || !(big?this.giant.air>=3:this.isGold(i))) return 0
+    if(this.forecasts[i])return this.forecasts[i]
+    const sim=Object.assign(Object.create(this),{
+      forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
+      second:this.second && {...this.second}, giant:this.giant && {...this.giant},
+      pending:new Map(),waves:new Map(),presses:new Map(),rings:[],streams:[],
+      note(){},sound(){},cancelHolds(){},claim(t){this.claimAt=t}
+    })
+    sim.prizes=sim.second?[sim,sim.second]:[sim]
+    sim.pop(i,0,{silver:true})
+    let hits=1
+    while(sim.pending.size){
+      const due=Math.min(...sim.pending.values())
+      for(const [j,at] of sim.pending) if(at===due){
+        sim.pop(j,due)
+        hits++
+      }
+    }
+    return this.forecasts[i]=hits
+  }
   isGold(i) {
     return this.charge[i]>=3 && !this.isFlat(i)
   }
@@ -470,6 +521,7 @@ export class Cascade extends Game {
   }
   pop(i,t,press=null) {
     if (this.isFlat(i) || (press && this.exhausted)) return
+    this.forecasts.fill(0)
     if(this.giant?.tiles.includes(i)) return this.burstGiant(t,press)
     const wave=this.waves.get(i) || {hits:0}
     wave.hits++
@@ -625,14 +677,14 @@ export class Cascade extends Game {
       scores[day||index]=Math.min(this.challengeBest??Infinity,this.totalMoves)
       this.stamp=stampRank(this.level,this.totalMoves)
       this.stampPending=true
-      this.saveAlbum()
     }
     const fresh=!this.found.has(this.toy)
     this.newStickers=this.prizes.filter(p=>!this.found.has(p.toy)).map(p=>p.toy)
     for(const p of this.prizes) this.found.add(p.toy)
+    if(this.challenge)this.saveAlbum()
     this.save()
     this.prizePending=true
-    this.setComplete=fresh && (this.toy===2 || this.toy===3)
+    this.setComplete=this.book ? this.newStickers.length>0 && this.found.size===7 : fresh && (this.toy===2 || this.toy===3)
   }
   burstGiant(t,press){
     const a=this.giant

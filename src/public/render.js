@@ -1,3 +1,4 @@
+import { chapterArt } from './miniatures.js'
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
 import { drawToyNotes, drawRewards, drawFlight, prizeConfetti, drawStamp } from './rewards.js'
@@ -325,8 +326,8 @@ function drawMagnifier(ctx, sheet, cell, kick, pose, pressure) {
   const {x, y, radius:r, opacity} = pose
   const layer = ctx.canvas
   layer.hidden = false
-  layer.style.left = (100*x/1530) + '%'
-  layer.style.top = 'calc(50% + '+((y-1360)/15.3)+'cqw)'
+  layer.style.left = 'calc(var(--board-left,0%) + var(--board-size,100%) * '+(x/1530)+')'
+  layer.style.top = 'calc(var(--axis,50%) + var(--board-height,177.778cqw) * '+(y/2720-.5)+')'
   ctx.clearRect(0, 0, layer.width, layer.height)
   ctx.save()
   ctx.translate(layer.width/2, layer.height/2)
@@ -373,7 +374,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   const raster=scene ? filmRaster : {}
   const output = display.getContext('2d', { alpha: Boolean(scene), ...raster })
   // Float over the level selector without intercepting any pointer events.
-  const label=scene && createParcelLabel(output,art)
+  const originals=art
+  let activeBook=0,label=scene && createParcelLabel(output,art)
   let lensContext
   if (scene && game.cfg.magnifier) {
     const layer = document.createElement('canvas')
@@ -1164,8 +1166,15 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     output.drawImage(lowerSheet.layer,78.725,475.725,pitch*grid.cols,pitch*grid.rows,
       filmArea.x,filmArea.y,filmArea.w,filmArea.h)
   }
+  let lastThumb
   return function render(t, stream, idle = false) {
     if (scene && stream && !game.extraMode) stream.background(t)
+    if(scene && activeBook!==game.book){
+      activeBook=game.book
+      art=chapterArt(originals,activeBook)
+      label=createParcelLabel(output,art)
+      restingCells=null
+    }
     const theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
     if (scene && cartonTheme!==theme) {
       cartonTheme=theme
@@ -1173,7 +1182,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       paintCarton=cartonParts(empty,raster)
     }
     const rest = scene && idle && game.canReuseSheet(t)
-    if (rest && restingCells === game.cells && restingTurns===game.remaining) return
+    if (rest && restingCells === game.cells && restingTurns===game.remaining && game.thumb===lastThumb) return
+    lastThumb=game.thumb
     restingCells = rest ? game.cells : null
     if(rest) restingTurns=game.remaining
     const cols = game.cols || 5
@@ -1336,7 +1346,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     }
     if(game.challenge) for(const c of cells){
       if(!c.mark || game.isFlat(c.i) || (!reduced && t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs))continue
-      drawToken(g,c.mark,c.x,c.y+3,game.presses.has(c.i) ? .74:1)
+      const badge=game.isGold(c.i) && !game.pending.size
+      drawToken(g,c.mark,c.x,c.y+(badge?-31:3),badge ? .57 : game.presses.has(c.i) ? .74 : 1)
     }
     if(scene && !reduced){
       // The air front inflates only the next pockets in the scheduled sequence.
@@ -1385,6 +1396,32 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if (press.id != null) touchPoint(press)
     }
     if(giant) drawGiant(g,game,t,reduced,game.isFlat(24),filmPose(game,24,t,reduced))
+    // The number includes the initial pocket. Recompute only after a wave settles.
+    if(scene && !game.pending.size && !game.finishing && !Number.isFinite(game.claimAt)){
+      for(const c of cells){
+        const big=giant && c.i===24
+        if(!(big?giant.air>=3:game.isGold(c.i)))continue
+        const hits=game.forecast(c.i)
+        if(!hits)continue
+        const age=t-(big?giant.at:game.chargedAt[c.i])
+        const bounce=reduced?0:.13*Math.sin(Math.PI*clamp((age-120)/240))
+        const size=(big?1.72:1)*(1+bounce)
+        const spot=big?giant:c
+        g.save()
+        g.translate(spot.x,spot.y+(big?-10:c.mark?17:1))
+        g.scale(size,size)
+        g.textAlign='center'
+        g.textBaseline='middle'
+        g.lineJoin='round'
+        g.font='1000 '+(hits>9?49:57)+'px system-ui,sans-serif'
+        g.lineWidth=11
+        g.strokeStyle='#71350f'
+        g.fillStyle='#fffbe1'
+        g.strokeText('×'+hits,0,-2,110)
+        g.fillText('×'+hits,0,-2,110)
+        g.restore()
+      }
+    }
     if(burst>=0 && megaAge(burst)<350) scope(()=>{
       const origin=giant && game.mega.i===24?giant:cells[game.mega.i], u=megaAge(burst)/350
       g.translate(origin.x,origin.y)
@@ -1440,6 +1477,11 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   function composite(t,cols,reduced,burst,preview,kick,incoming,rolled) {
       const giant=game.giant
       output.clearRect(0, 0, display.width, display.height)
+      if(game.thumb){
+        output.save()
+        output.translate(game.thumb.x*display.width,(1-game.thumb.scale)*display.height/2)
+        output.scale(game.thumb.scale,game.thumb.scale)
+      }
       const boxPose=cartonMotion(game,t,reduced)
       const pad=(1-parcelScale)/2
       output.drawImage(empty, display.width*pad, display.height*pad,
@@ -1505,6 +1547,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
       }
       output.restore()
+      if(game.thumb) output.restore()
   }
   function drawLights(t,frames,mode) {
     monitor(t, frames)

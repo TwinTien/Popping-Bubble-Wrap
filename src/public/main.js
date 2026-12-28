@@ -1,3 +1,4 @@
+import { chapterArt, playMini } from './miniatures.js'
 import { makeLookout, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
 import { endingImages, playEnding } from './ending.js'
 import { tr, applyLanguage, airLesson } from './language.js'
@@ -6,7 +7,7 @@ import { Game } from './game.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
-import { chapters, mailRule, parcelDay, dailyIndex, Cascade, toyNames, parcels, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
+import { toySets, chapters, mailRule, parcelDay, dailyIndex, Cascade, toyNames, parcels, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
 import { toyArt, drawToy } from './toys.js'
 import { sheetCaption, drawSeal } from './rewards.js'
 import { prepareIntro, playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
@@ -146,7 +147,8 @@ async function boot() {
     let warming = true
     const game = new Engine(cfg, (event, ...args) => {
       if (warming) return
-      sound.play(event, ...args)
+      if(game.book && ['toy','toyHit','toyNear','prize','listen'].includes(event))sound.play(event,game.book*7+args[0],...args.slice(1))
+      else sound.play(event, ...args)
       haptics(event, ...args)
     }, cfg.quickStart ? null : storage, reload)
     await breathe()
@@ -333,6 +335,36 @@ async function boot() {
     el('sound').classList.toggle('muted', sound.muted)
     el('sound').setAttribute('aria-label', sound.muted ? tr('Bật tiếng') : tr('Tắt tiếng'))
   }
+  if(scene){
+    const picker=document.createElement('div')
+    picker.id='handMode'
+    picker.setAttribute('role','group')
+    picker.setAttribute('aria-label',tr('Vị trí tấm bóng'))
+    const tip=document.createElement('p')
+    tip.id='handTip'
+    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')
+    el('resume').before(tip,picker)
+    const select=side=>{
+      stage.dataset.hand=side
+      game.thumb=side==='center'?null:{scale:.88,x:side==='right'?.12:0}
+      game.lastTouch=clock()
+      for(const b of picker.children)b.setAttribute('aria-pressed',String(b.dataset.side===side))
+    }
+    for(const [side,label] of [['left','Tay trái'],['center','Ở giữa'],['right','Tay phải']]){
+      const b=document.createElement('button')
+      b.dataset.side=side
+      b.textContent=tr(label)
+      stitch(b,230,40)
+      b.onclick=()=>{
+        select(side)
+        try{localStorage.setItem('pop.hand',side)}catch{}
+      }
+      picker.append(b)
+    }
+    let saved
+    try{saved=localStorage.getItem('pop.hand')}catch{}
+    select(['left','right'].includes(saved)?saved:'center')
+  }
   const basicHelp=el('airHelp').textContent
   const storyHelp=el('parcelHelp').textContent
   const stampHelp=document.createElement('p')
@@ -455,7 +487,7 @@ async function boot() {
         const h=document.createElement('strong')
         h.textContent=['⫽  ','♥  ','↔  ','☾  '][ch]+(ch+2)+' · '+tr(name)
         const desc=document.createElement('p')
-        desc.textContent=tr(rule)
+        desc.textContent=tr(toySets[ch+1][0])+' · '+game.collections[ch+1].size+'/7 — '+tr(rule)
         row.append(h,desc)
         limits.forEach((limit,k)=>{
           const b=document.createElement('button'), index=7*ch+k
@@ -524,100 +556,126 @@ async function boot() {
     }
     el('chest').hidden = false
     el('caption').hidden = false
+    for(const [id,label] of [['prevSet','Bộ trước'],['nextSet','Bộ sau']]){
+      el(id).setAttribute('aria-label',tr(label))
+      stitch(el(id),100,42)
+    }
     el('chest').onclick = () => {
       if (paused || leavingBoard()) return
       pause()
       el('overlay').hidden = true
       el('shelf').hidden = false
-      const list = el('toys')
-      list.replaceChildren()
-      const complete=game.found.size===toyNames.length
-      el('roomCount').textContent=game.found.size+'/7  •  '+tr('Chạm hoặc kéo đồ chơi để chơi')
-      el('shelf').classList.toggle('full',complete)
       sound.unlock()
       sound.play('shelfOpen')
+      const reduced=motionPref.matches
+      const showSet=page=>{
+        const found=game.collections[page]
+        const order=page?game.album.orders[page-1]:game.album.order
+        const sprites=chapterArt(art,page)
+        el('setName').textContent=(page+1)+' · '+tr(toySets[page][0])
+        el('prevSet').onclick=()=>showSet((page+toySets.length-1)%toySets.length)
+        el('nextSet').onclick=()=>showSet((page+1)%toySets.length)
+        const list = el('toys')
+        list.replaceChildren()
+        const complete=found.size===toyNames.length
+        el('roomCount').textContent=found.size+'/7  •  '+tr('Chạm hoặc kéo đồ chơi để chơi')
+        el('shelf').classList.toggle('full',complete)
 
-      const arrange=el('arrange')
-      let moving=false
-      arrange.hidden=!game.found.size
-      arrange.textContent=tr('Sắp xếp')
-      list.classList.remove('arranging')
-      arrange.onclick=()=>{
-        moving=!moving
-        list.classList.toggle('arranging',moving)
-        arrange.textContent=tr(moving?'Xong':'Sắp xếp')
-        el('roomCount').textContent=moving?tr('Kéo đồ chơi đến chỗ mới'):game.found.size+'/7 • '+tr('Chạm hoặc kéo đồ chơi để chơi')
-      }
-      function swap(a,b){
-        if(!a||!b||a===b)return
-        const order=game.album.order,from=order.indexOf(+a.dataset.toy),to=order.indexOf(+b.dataset.toy)
-        ;[order[from],order[to]]=[order[to],order[from]]
-        a.style.order=to
-        b.style.order=from
-        a.classList.toggle('lastSlot',to===6)
-        b.classList.toggle('lastSlot',from===6)
-        game.saveAlbum()
-        sound.play('turn')
-      }
-      let drag=null
-      list.onpointerdown=e=>{
-        if(!moving)return
-        const toy=e.target.closest('[data-toy]')
-        if(!toy||toy.disabled||drag)return
-        drag={toy,x:e.clientX,y:e.clientY,id:e.pointerId}
-        list.setPointerCapture(e.pointerId)
-        toy.classList.add('placing')
-      }
-      list.onpointermove=e=>{
-        if(drag?.id===e.pointerId)drag.toy.style.translate=(e.clientX-drag.x)+'px '+(e.clientY-drag.y)+'px'
-      }
-      list.onpointercancel=list.onpointerup=e=>{
-        if(drag?.id!==e.pointerId)return
-        const {toy}=drag
-        toy.classList.remove('placing')
-        toy.style.translate=''
-        drag=null
-        if(e.type==='pointercancel')return
-        const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('#toys [data-toy]')
-        swap(toy,dest)
-      }
-      toyNames.forEach((key,i) => {
-        const name = tr(key)
 
-        const button = document.createElement('button')
-        button.dataset.toy=i
-        button.style.order=game.album.order.indexOf(i)
-        button.classList.toggle('lastSlot',game.album.order.indexOf(i)===6)
-        button.disabled = !game.found.has(i)
-        if(button.disabled){
-          button.textContent='?'
-          button.setAttribute('aria-label',tr('Chưa mở'))
+        const arrange=el('arrange')
+        let moving=false
+        arrange.hidden=!found.size
+        arrange.textContent=tr('Sắp xếp')
+        list.classList.remove('arranging')
+        arrange.onclick=()=>{
+          moving=!moving
+          list.classList.toggle('arranging',moving)
+          arrange.textContent=tr(moving?'Xong':'Sắp xếp')
+          el('roomCount').textContent=moving?tr('Kéo đồ chơi đến chỗ mới'):found.size+'/7 • '+tr('Chạm hoặc kéo đồ chơi để chơi')
+        }
+        function swap(a,b){
+          if(!a||!b||a===b)return
+          const from=order.indexOf(+a.dataset.toy),to=order.indexOf(+b.dataset.toy)
+          ;[order[from],order[to]]=[order[to],order[from]]
+          a.style.order=to
+          b.style.order=from
+          a.classList.toggle('lastSlot',to===6)
+          b.classList.toggle('lastSlot',from===6)
+          game.saveAlbum()
+          sound.play('turn')
+        }
+        let drag=null
+        list.onpointerdown=e=>{
+          if(!moving)return
+          const toy=e.target.closest('[data-toy]')
+          if(!toy||toy.disabled||drag)return
+          drag={toy,x:e.clientX,y:e.clientY,id:e.pointerId}
+          list.setPointerCapture(e.pointerId)
+          toy.classList.add('placing')
+        }
+        list.onpointermove=e=>{
+          if(drag?.id===e.pointerId)drag.toy.style.translate=(e.clientX-drag.x)+'px '+(e.clientY-drag.y)+'px'
+        }
+        list.onpointercancel=list.onpointerup=e=>{
+          if(drag?.id!==e.pointerId)return
+          const {toy}=drag
+          toy.classList.remove('placing')
+          toy.style.translate=''
+          drag=null
+          if(e.type==='pointercancel')return
+          const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('#toys [data-toy]')
+          swap(toy,dest)
+        }
+        toySets[page].slice(1).forEach((key,i) => {
+          const name = tr(key)
+
+          const button = document.createElement('button')
+          button.dataset.toy=i
+          button.style.order=order.indexOf(i)
+          button.classList.toggle('lastSlot',order.indexOf(i)===6)
+          button.disabled = !found.has(i)
+          if(button.disabled){
+            button.textContent='?'
+            button.setAttribute('aria-label',tr('Chưa mở'))
+            list.append(button)
+            return
+          }
+          if(page){
+            const icon=document.createElement('canvas')
+            icon.width=icon.height=280
+            icon.getContext('2d').drawImage(sprites[i],20,20,240,240)
+            button.append(icon,name)
+            button.setAttribute('aria-label',name)
+            playMini(button,page,i,sound,hint=>{el('roomCount').textContent=found.size+'/7  •  '+tr(hint)},reduced)
+            list.append(button)
+            return
+          }
+          const picture=document.createElement('canvas')
+          picture.width=picture.height=280
+          const ctx=picture.getContext('2d')
+
+          function paint(ms,grip,age,action){
+            ctx.setTransform(1,0,0,1,0,0)
+            ctx.clearRect(0,0,280,280)
+            ctx.translate(140,140)
+            ctx.scale(2,2)
+            ctx.save()
+            const pose=reduced?ms:shelfPose(ctx,i,ms,grip,age,action)
+            drawToy(ctx,art[i],i,pose,reduced)
+            shelfDetail(ctx,i,ms,action)
+            ctx.restore()
+          }
+          paint(-1)
+          button.append(picture,name)
+          button.setAttribute('aria-label',name)
+          shelfPlay(button,i,sound,paint,hint=>{
+            el('roomCount').textContent=found.size+'/7  •  '+tr(hint)
+          },reduced)
           list.append(button)
-          return
-        }
-        const picture=document.createElement('canvas')
-        picture.width=picture.height=280
-        const ctx=picture.getContext('2d')
-        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-        function paint(ms,grip,age,action){
-          ctx.setTransform(1,0,0,1,0,0)
-          ctx.clearRect(0,0,280,280)
-          ctx.translate(140,140)
-          ctx.scale(2,2)
-          ctx.save()
-          const pose=reduced?ms:shelfPose(ctx,i,ms,grip,age,action)
-          drawToy(ctx,art[i],i,pose,reduced)
-          shelfDetail(ctx,i,ms,action)
-          ctx.restore()
-        }
-        paint(-1)
-        button.append(picture,name)
-        button.setAttribute('aria-label',name)
-        shelfPlay(button,i,sound,paint,hint=>{
-          el('roomCount').textContent=game.found.size+'/7  •  '+tr(hint)
-        },reduced)
-        list.append(button)
-      })
+        })
+        if(!found.size)el('roomCount').textContent='0/7  •  '+tr(page?chapters[page-1][0]:'Chọn kiện hàng')
+      }
+      showSet(game.book)
       el('back').focus({preventScroll:true})
     }
     el('back').onclick = resume
@@ -798,9 +856,17 @@ async function boot() {
     } else if (e.key === 'Escape') paused ? resume() : pause()
   })
   document.addEventListener('contextmenu', (e) => e.preventDefault())
+  function onSheet(e,box){
+    let x=(e.clientX-box.left)/box.width, y=(e.clientY-box.top)/box.height
+    if(game.thumb){
+      x=(x-game.thumb.x)/game.thumb.scale
+      y=.5+(y-.5)/game.thumb.scale
+    }
+    return [x,y]
+  }
   function point(e) {
     const box = canvas.getBoundingClientRect()
-    if (scene) return game.point((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height)
+    if (scene) return game.point(...onSheet(e,box))
     return [((e.clientX - box.left) * 941) / box.width, ((e.clientY - box.top) * 1672) / box.height]
   }
   canvas.onpointerdown = (e) => {
@@ -811,8 +877,8 @@ async function boot() {
     const t=clock()
     if(scene){
       game.lastTouch=t
-      const b=canvas.getBoundingClientRect()
-      if(tapSticker(game,t,(e.clientX-b.left)*1530/b.width,(e.clientY-b.top)*2720/b.height)) return
+      const [x,y]=onSheet(e,canvas.getBoundingClientRect())
+      if(tapSticker(game,t,x*1530,y*2720)) return
     }
     canvas.setPointerCapture(e.pointerId)
     game.down(t, ...point(e), e.pointerId)
@@ -925,7 +991,10 @@ async function boot() {
   el('intro')?.remove()
   el('loading').hidden = true
   frame()
-  enterBoard()
+  if(scene && cfg.quickStart && cfg.previewShelves){
+    for(const collection of game.collections)for(const i of toyNames.keys())collection.add(i)
+    el('chest').click()
+  }else enterBoard()
 }
 boot().catch((err) => {
   console.error(err)
