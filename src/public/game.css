@@ -827,7 +827,8 @@ html[lang=zh-Hans] .boc #nextParcel{font-size:5.5cqw}
   @keyframes airPulse{to{transform:scale(1.055)}}
 }
 .airNext{z-index:4;outline:.055em solid #fff6ab;outline-offset:.025em}
-.bubbleField i:has(.airDuck){z-index:4}
+/* A class, not :has(). With :has() every added effect makes the browser check all pockets again. */
+.bubbleField i.airWon{z-index:4}
 @media(prefers-reduced-motion:no-preference){
   .airHand{animation:teachHold 1.55s infinite ease-in-out}
   @keyframes teachHold{0%,85%,100%{transform:translate(16%,18%) rotate(-25deg)}30%,65%{transform:rotate(-25deg) scale(.83)}}

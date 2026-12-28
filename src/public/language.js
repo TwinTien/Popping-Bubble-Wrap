@@ -550,34 +550,42 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   }
   root.style.setProperty('--wave',waveMs+'ms')
   stage.inert = true
-  // Bake the burst textures once. Afterwards the GPU only moves and fades them.
-  const textures = []
+  // Bake the pocket and burst textures once. Afterwards the GPU only moves and fades them.
+  const textures = [], pictures = []
   async function useTexture(name, url) {
     const image = new Image()
+    // Keep the picture loaded, so a pocket never blinks when it first changes to this texture.
+    pictures.push(image)
     image.src = url
     // Decode before the first pop needs it.
     await image.decode().catch(()=>{})
     root.style.setProperty(name,'url("'+url+'")')
   }
-  // The offline build hands out data URLs. Short blob URLs keep style updates cheap.
-  function loadHusk(name, file) {
-    const url = asset(file)
-    if (!url.startsWith('data:')) return useTexture(name,new URL(url,document.baseURI).href)
+  // Never put a data URL in these properties. The browser reads the whole text again for every pocket
+  // on every frame of a squeeze, which drops phones to single digits. Blob URLs are short.
+  function useData(name, url) {
     const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),c => c.charCodeAt(0))
     const link = URL.createObjectURL(new Blob([bytes],{type:url.slice(5,url.indexOf(';'))}))
     textures.push(link)
     return useTexture(name,link)
   }
-  function bake(name, size, pixels) {
-    const sheet = document.createElement('canvas')
-    sheet.width = sheet.height = size
-    sheet.getContext('2d').putImageData(new ImageData(pixels,size,size),0,0)
+  function loadHusk(name, file) {
+    const url = asset(file)
+    return url.startsWith('data:') ? useData(name,url) : useTexture(name,new URL(url,document.baseURI).href)
+  }
+  function useCanvas(name, sheet) {
     sheet.toBlob(blob => {
       if (!blob) return
       const url = URL.createObjectURL(blob)
       textures.push(url)
       useTexture(name,url)
     })
+  }
+  function bake(name, size, pixels) {
+    const sheet = document.createElement('canvas')
+    sheet.width = sheet.height = size
+    sheet.getContext('2d').putImageData(new ImageData(pixels,size,size),0,0)
+    useCanvas(name,sheet)
   }
   for(let i=0;i<huskCount;i++) loadHusk('--husk'+i,huskImages[i])
   for(let i=0;i<2;i++) bake('--air'+i,144,airPixels(144,3+i*5))
@@ -679,11 +687,16 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   const tile=document.createElement('canvas')
   tile.width=tile.height=196
   const ink=tile.getContext('2d')
-  for(let i=0;i<4;i++) for(const flat of [false,true]){
+  function drawSkin(i, flat, air) {
     ink.clearRect(0,0,196,196)
-    drawPocket(ink,{x:98,y:98,i},0,flat)
-    root.style.setProperty((flat?'--fold':'--cap')+i,'url("'+tile.toDataURL()+'")')
+    drawPocket(ink,{x:98,y:98,i},0,flat,null,air)
+    return tile
   }
+  // The full pockets are on the first frame. The rest can be encoded behind it.
+  for(let i=0;i<4;i++) useData('--cap'+i,drawSkin(i,false).toDataURL())
+  for(let i=0;i<4;i++) useCanvas('--fold'+i,drawSkin(i,true))
+  // Each pocket owns its pressure. Share five still images instead of animating a canvas per cell.
+  for(let n=1;n<=5;n++) useCanvas('--pressure'+n,drawSkin(0,false,n))
   wrap.classList.add('painted')
   stream.then(draw => {
     if(dropped) return
@@ -746,7 +759,8 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       prize.className='airDuck'
       if(root.practiceDuck) prize.append(root.practiceDuck)
       hub.append(prize)
-      later(()=>prize.remove(),1700)
+      hub.classList.add('airWon')
+      later(()=>{ prize.remove(); hub.classList.remove('airWon') },1700)
     },reduced,previous,voice,()=>{learned=true})
   }
   function fill() {
@@ -938,8 +952,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     if (!body) bodies.set(cell, body = {x:0,y:0,vx:0,vy:0,tx:0,ty:0,p:0})
     return body
   }
-  // Each pocket owns its pressure. Share five still images instead of animating a canvas per cell.
-  const airSkins=new Set()
   function setAir(cell,n){
     spots.get(cell).air=n
     if(!n){
@@ -947,14 +959,8 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       cell.style.removeProperty('--charged')
       return
     }
-    if(!airSkins.has(n)){
-      ink.clearRect(0,0,196,196)
-      drawPocket(ink,{i:0,x:98,y:98},0,false,null,n)
-      root.style.setProperty('--pressure'+n,'url("'+tile.toDataURL()+'")')
-      airSkins.add(n)
-    }
     cell.dataset.air=n
-    cell.style.setProperty('--charged','var(--pressure'+n+')')
+    cell.style.setProperty('--charged','var(--pressure'+n+',var(--cap))')
   }
   function neighborsOf(cell){
     const ring=[]
