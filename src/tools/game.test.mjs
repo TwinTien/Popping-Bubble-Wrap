@@ -32,8 +32,10 @@ test('the language sheet staggers its rows and seats three large domes without o
     assert.deepEqual(word.map(c=>c.slot), [0,1,2,3,4,5,6])
     assert.equal(new Set(word.map(c=>c.y)).size, 1)
     for (const {x,y} of word) assert.ok(Math.abs(x)+radius <= w/2 && Math.abs(y)+radius <= h/2)
-    // The gap from the word to the first choice matches the gap between upright choices.
-    if (w <= h) assert.ok(Math.abs((choices[0].y-large-word[0].y-radius)-(choices[1].y-choices[0].y-2*large)) < size*.05)
+    // The choices stay upright in every window.
+    assert.ok(choices.every(c=>c.x === 0))
+    // The gap from the word to the first choice matches the gap between choices.
+    assert.ok(Math.abs((choices[0].y-large-word[0].y-radius)-(choices[1].y-choices[0].y-2*large)) < size*.05)
     // One full row of clear pockets sits above the word.
     assert.ok(word[0].y-size*Math.sqrt(3)/2-radius >= -h/2)
     // While loading, clear pockets hold the places of the three languages.

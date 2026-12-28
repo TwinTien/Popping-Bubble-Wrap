@@ -207,16 +207,16 @@ export function applyLanguage(language) {
 // Real wrap staggers its rows, so each pocket nests between two in the next row.
 // A large dome replaces one pocket and its six neighbors. Positions are pixels from the center.
 // Seven colored pockets in one row above the choices spell PopPop!.
+// Every window keeps the phone's upright layout. A wide one only gets more clear pockets at the sides.
 export function languageGrid(width, height) {
-  const wide = width > height
-  const size = Math.min(110, wide ? width/10.6 : width/7, wide ? height/5.3 : height/13.2)
+  const size = Math.min(110, width/7, height/13.2)
   const line = size*Math.sqrt(3)/2
   const radius = size*.4, large = size*1.1
-  // One row of clear pockets above the word, one below it, and one between upright choices.
+  // One row of clear pockets above the word, one below it, and one between choices.
   // The word is three rows above a choice yet centered like it, so the stagger restarts there.
   // That row sits straight above the next one and needs a full pocket of height.
-  const shift = size*(wide ? 1.45 : -.53), wordRow = wide ? -3 : -5
-  const choices = [-4,0,4].map(step => ({x:wide ? step*size : 0, y:(wide ? 0 : (step+2)*line)+shift}))
+  const shift = size*-.53, wordRow = -5
+  const choices = [-4,0,4].map(step => ({x:0, y:(step+2)*line+shift}))
   // Covered pockets fill the sheet until a choice takes their place.
   const cells = [], covered = []
   const rows = Math.ceil((height/2+radius)/line)+1, cols = Math.ceil((width/2+radius)/size)
@@ -239,7 +239,7 @@ export function practiceCluster(grid,width,height){
   for(const c of cells){
     const near=cells.filter(q=>c!==q && Math.hypot(q.x-c.x,q.y-c.y)<grid.size*1.04)
     // Keep the same upright hub when browser chrome changes the visible height.
-    const rank=near.length*3-Math.hypot(c.x/grid.size+2,c.y/grid.size+(width<=height ? .53 : 0))*.7
+    const rank=near.length*3-Math.hypot(c.x/grid.size+2,c.y/grid.size+.53)*.7
     if(near.length>=3 && rank>score){
       best=[c,...near.sort((a,b)=>a.y-b.y||a.x-b.x)]
       score=rank
