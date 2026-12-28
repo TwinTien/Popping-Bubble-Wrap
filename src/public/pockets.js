@@ -1,7 +1,8 @@
 import { filmArea, parcelScale } from './cascade.js'
 
-// Avoid copying animated film between hardware and software canvases on low-DPI displays.
-export const filmRaster=globalThis.devicePixelRatio<=1 ? {willReadFrequently:true} : {}
+// Shared 2D context options for every film canvas. Keep willReadFrequently out: it forces CPU
+// drawing, and on a PC with a graphics card each frame then costs about three times as much.
+export const filmRaster={}
 
 // Paint still artwork once at the resolution of its display, then reuse the pixels. Phones pay
 // for every live shadow, clip and glyph on each frame. ox, oy is where the local origin rests, so
