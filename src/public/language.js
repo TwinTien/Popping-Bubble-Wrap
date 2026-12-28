@@ -2,6 +2,11 @@ import { drawPocket, drawMenuPocket } from './pockets.js'
 
 let locale = 'vi'
 const translations = {
+  'Dồn 3, 4, 5 hơi để nổ lan tối đa 5, 7, 8 ô. Ô xẹp chặn hơi.':['Charge 3, 4 or 5 to pop up to 5, 7 or 8 more. Flat bubbles block air.','蓄气3、4、5格，最多连爆5、7、8个泡。扁泡阻断气流。'],
+  "Bơm lại vẫn giữ vị trí tem và đồ chơi.":["Refill keeps stamps and toys in place.","充气后邮票和玩具位置不变。"],
+  "Hết lượt hoặc bơm lại sẽ về lớp 1.":["Refill or run out of moves to restart at layer 1.","充气或用完步数后回到第一层。"],
+  "Bơm lại giữ nguyên vị trí đồ chơi.":["Refill keeps toys in place.","充气后玩具位置不变。"],
+  'Mở món đầu để cuộn tấm xốp và tìm món thứ hai bên dưới.':['Find the first toy to roll up the wrap and look for the second underneath.','找到第一件玩具后卷起气泡膜，继续寻找下面的第二件。'],
 "Bóng vân truyền 2 hơi cả khi nổ lan.":["Stripes send 2 air even in chains.","条纹泡泡连爆也传两格气。"],
 "Nổ tim theo cặp. Món đầu tặng 2 lượt.":["Hearts pop in pairs. First toy gives 2 moves.","爱心成对爆开。首件玩具奖励两步。"],
 "Hơi đi ngang, dọc. Mũi tên nổ ngang tới ô xẹp.":["Air moves in straight lines. Arrows clear a row until a gap.","气沿横竖传递。箭头横向爆到空格。"],
@@ -53,7 +58,7 @@ const translations = {
   'Bấm Bơm lại bất cứ lúc nào để làm căng cả tấm.':['Tap Refill anytime to inflate the whole sheet.','随时点重新充气，让整张气泡膜鼓起来。'],
   'Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.':['Tap Refill to retry. Find all the toys to reveal the next sheet.','点重新充气再试一次。找齐玩具后，下一张气泡膜会自动展开。'],
   'Chạm hoặc kéo đồ chơi để chơi':['Tap or drag a toy to play','点击或拖动玩具'],
-  'Không giới hạn lượt. Mở hết vùng đồ chơi để cuộn lên và chơi lớp bên dưới. Qua màn 7 sẽ trở lại màn 1.':['Unlimited moves. Uncover all the toys to roll up the sheet and play the layer below. Level 7 loops back to level 1.','不限次数。找出所有玩具后，泡泡膜会卷起，露出下一层。第7关结束后回到第1关。'],
+  "Không giới hạn lượt. Qua màn 7 sẽ về màn 1.":["Unlimited moves. Level 7 loops back to level 1.","不限步数。第7关后回到第1关。"],
   'Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi nhấn giữ cho nổ lan. Cuối lớp 2, giữ bóng lớn lần nữa để mở quà.':['Pop nearby bubbles to charge the giant to 3 or more, then hold it for a chain reaction. Hold it again at the end of layer 2 to reveal the toys.','捏破周围的气泡，蓄气至少3格后长按大气泡引爆连锁。第2层结束时再次长按大气泡打开礼物。'],
   'Góc tuổi thơ':['Childhood corner','童年角落'],
   'Chào buổi sáng!':['Good morning!','早上好！'],

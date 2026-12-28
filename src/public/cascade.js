@@ -244,6 +244,14 @@ export class Cascade extends Game {
       other=choose(pool.filter(i=>i!==firstToy))
     }
     const pool=task?toyNames.map((_,i)=>(i+task.stage+task.chapter)%7):parcels[level]
+    // Rotate the seven toys without sharing a prize with the preceding parcel.
+    // Keep the daily seed, cover coordinates and collection IDs unchanged.
+    if(task && !task.day){
+      const start=[0,1,2,4][task.chapter]
+      const stride=[1,2,2,3][task.chapter]
+      const gap=task.chapter===2?3:1
+      for(let i=0;i<3;i++) pool[i]=(start+stride*task.stage+gap*i)%toyNames.length
+    }
     if(task) [firstToy,other]=pool
     const primary=place(uncover?other:firstToy,left)
     const second=level===6 ? (uncover?place(pool[2],!left):null)

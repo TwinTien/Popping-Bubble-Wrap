@@ -1,5 +1,8 @@
 import { filmArea, parcelScale } from './cascade.js'
 
+// Avoid copying animated film between hardware and software canvases on low-DPI displays.
+export const filmRaster=globalThis.devicePixelRatio<=1 ? {willReadFrequently:true} : {}
+
 // Paint still artwork once at the resolution of its display, then reuse the pixels. Phones pay
 // for every live shadow, clip and glyph on each frame. ox, oy is where the local origin rests, so
 // a resting layer lands on whole pixels.
@@ -14,7 +17,7 @@ export function stillLayer(){
       tile ??= document.createElement('canvas')
       tile.width=Math.ceil(w*k)+1
       tile.height=Math.ceil(h*k)+1
-      const g=tile.getContext('2d')
+      const g=tile.getContext('2d',filmRaster)
       g.scale(k,k)
       g.translate(-left,-top)
       paint(g)
@@ -194,7 +197,7 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
   if(!foldedSurfaces.has(key)){
     const tile=document.createElement('canvas')
     tile.width=tile.height=156
-    paintPocket(tile.getContext('2d'),{i:c.i,x:78,y:78},material,true,null,0,0)
+    paintPocket(tile.getContext('2d',filmRaster),{i:c.i,x:78,y:78},material,true,null,0,0)
     foldedSurfaces.set(key,tile)
   }
   ctx.drawImage(foldedSurfaces.get(key),c.x-78,c.y-78)
@@ -219,7 +222,7 @@ export function warmPocket(c,material,charge){
     const paint=(old,layer)=>{
       const surface=old || document.createElement('canvas')
       surface.width=surface.height=2*chargedHalf
-      paintPocket(surface.getContext('2d'),{i:c.i,x:c.x-x,y:c.y-y},material,false,null,charge,0,layer)
+      paintPocket(surface.getContext('2d',filmRaster),{i:c.i,x:c.x-x,y:c.y-y},material,false,null,charge,0,layer)
       return surface
     }
     tile={charge,material,weld:tile?.material===material ? tile.weld : paint(null,'weld'),cap:paint(tile?.cap,'cap')}
@@ -767,7 +770,7 @@ function chapterPrint(ctx,ch){
 export function emptyBox(scene,theme='',bed=document.createElement('canvas')){
   bed.width=1080
   bed.height=1920
-  const ctx=bed.getContext('2d')
+  const ctx=bed.getContext('2d',filmRaster)
   ctx.translate(0, -192)
   const carton = new Path2D('M190 762 L80 724 Q65 718 65 732 L65 1565 Q66 1576 84 1572 L185 1530 L189 1537 L142 1622 L146 1641 L938 1641 L940 1622 L892 1536 L895 1529 L998 1573 Q1014 1574 1014 1564 L1014 734 Q1014 720 998 724 L887 763 Z')
   ctx.save()
@@ -850,7 +853,7 @@ function rollStrip(game,fresh){
   const strip=document.createElement('canvas')
   strip.width=156*game.cols
   strip.height=156*4
-  const g=strip.getContext('2d')
+  const g=strip.getContext('2d',filmRaster)
   g.fillStyle=skins[game.material][0]
   g.fillRect(0,0,strip.width,strip.height)
   for(let i=0;i<game.cols*3;i++){

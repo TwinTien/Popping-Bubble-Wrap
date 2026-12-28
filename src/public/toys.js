@@ -1,3 +1,4 @@
+import { filmRaster } from './pockets.js'
 // Original toy stickers, shared by the film, phone and shelf.
 // The toys share molded plastic finishes and small painted details.
 const finishes={
@@ -46,12 +47,12 @@ async function decodeSticker(body){
 export async function toyArt(atlas){
   const duck=document.createElement('canvas')
   duck.width=duck.height=338
-  duck.getContext('2d').drawImage(atlas,22,56,299,338,19,0,299,338)
+  duck.getContext('2d',filmRaster).drawImage(atlas,22,56,299,338,19,0,299,338)
   const toys=await Promise.all(bodies.map(async make=>{
     const still=await decodeSticker(make(0))
     const sprite=document.createElement('canvas')
     sprite.width=sprite.height=440
-    sprite.getContext('2d').drawImage(still,0,0)
+    sprite.getContext('2d',filmRaster).drawImage(still,0,0)
     return sprite
   }))
   // The first board only needs stills. Decode one toy's moving poses per

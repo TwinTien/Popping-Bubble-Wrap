@@ -278,7 +278,13 @@ async function boot() {
   function enterBoard() {
     if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     stage.classList.add('entering')
-    el('parcelMode').addEventListener('animationend', () => stage.classList.remove('entering'), {once:true})
+    // Move the dock as one piece so its caption and buttons stay inside the rim.
+    const dock=el('playDock')
+    dock.onanimationend=dock.onanimationcancel=e=>{
+      if(e.target!==dock || e.animationName!=='enter-board')return
+      stage.classList.remove('entering')
+      dock.onanimationend=dock.onanimationcancel=null
+    }
   }
   function leavingBoard() {
     return (game.challenge && Number.isFinite(game.claimAt)) || !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
@@ -351,12 +357,12 @@ async function boot() {
       if(game.challenge){
         const c=game.challenge
         el('parcelMode').textContent=(c.day?tr('Hôm nay'):tr('Chương ')+(c.chapter+2)+' · '+(c.stage+1)+'/7')+' ▾'
-        el('airHelp').textContent=tr(c.rule)+' '+el('airHelp').textContent
+        el('airHelp').textContent=tr(c.rule)+' '+(game.giant?el('airHelp').textContent:tr('Dồn 3, 4, 5 hơi để nổ lan tối đa 5, 7, 8 ô. Ô xẹp chặn hơi.'))
       }
-      if(game.endless && game.level===5) el('airHelp').textContent=basicHelp
+      if(game.endless && game.level===5) el('airHelp').textContent=tr('Mở món đầu để cuộn tấm xốp và tìm món thứ hai bên dưới.')
       if(game.endless && game.giant) el('airHelp').textContent=tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi nhấn giữ cho nổ lan. Cuối lớp 2, giữ bóng lớn lần nữa để mở quà.')
     }
-    el('limitText').textContent=game.endless?'∞':game.limit+tr(' lượt')
+    el('limitText').textContent=game.endless?'∞':(game.limit+game.extraTurns)+tr(' lượt')
     canvas.dataset.level = game.level
     canvas.setAttribute('aria-label', (game.cells.length-(game.giant?3:0)) + tr(' bóng. Nhấn giữ để bóp.'))
     el('giftCount').textContent = game.chestLabel(clock())
@@ -460,11 +466,13 @@ async function boot() {
           b.classList.toggle('earned',!!record)
           b.setAttribute('aria-current',String(game.challenge?.index===index && !game.challenge?.day))
           b.onclick=()=>chooseTask(index)
-          stitch(b,100,40)
+          stitch(b,127,41)
           row.append(b)
         })
         list.append(row)
       })
+      const current=list.querySelector('[aria-current=true]')
+      list.scrollTop=current?current.parentElement.offsetTop-list.firstElementChild.offsetTop:0
     }
     el('storyTab').onclick=()=>catalog(false)
     el('albumTab').onclick=()=>catalog(true)
@@ -483,8 +491,8 @@ async function boot() {
       daily.textContent=(record?'✓ ':'✉ ')+tr('Kiện hôm nay')+' · '+(record?tr('Kỷ lục ')+record:day.slice(8)+'/'+day.slice(5,7))
       daily.title=tr(mailRule)
       daily.onclick=()=>{const today=parcelDay();chooseTask(dailyIndex(today),today)}
-      catalog(!!game.challenge)
       el('packages').hidden=false
+      catalog(!!game.challenge)
       el('packages').querySelector('article').scrollTop=0
       for(const button of document.querySelectorAll('[data-pack]')){
         const d=Number(button.dataset.pack)
@@ -680,12 +688,16 @@ async function boot() {
     if(scene){
       let instructions=storyHelp
       if(game.endless){
-        instructions=tr('Không giới hạn lượt. Mở hết vùng đồ chơi để cuộn lên và chơi lớp bên dưới. Qua màn 7 sẽ trở lại màn 1.')
+        instructions=tr('Không giới hạn lượt. Qua màn 7 sẽ về màn 1.')
+      }else if(game.challenge){
+        instructions=game.challenge.day?tr('Bơm lại vẫn giữ vị trí tem và đồ chơi.'):
+          tr(game.giant?'Hết lượt hoặc bơm lại sẽ về lớp 1.':'Bơm lại giữ nguyên vị trí đồ chơi.')
       }else if(game.level>=5){
         instructions=tr('Bơm lại hoặc hết lượt sẽ quay về lớp 1. Đồ chơi đã nhận vẫn được giữ.')
       }else if(!stream || game.extraMode){
         instructions=tr('Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.')
       }
+      if(!game.endless)el('limitText').textContent=(game.limit+game.extraTurns)+tr(' lượt')
       el('parcelHelp').textContent=instructions
       stampHelp.hidden=!!game.extraMode
       stampHelp.textContent=tr('Tem vàng')+' ≤ '+goldLimits[game.level]+tr(' lượt')+' · '+tr('Tem bạc')+' ≤ '+silverLimits[game.level]+tr(' lượt')
@@ -779,6 +791,8 @@ async function boot() {
       return
     }
     if (ending || !el('outOfMoves').hidden) return
+    if(e.key==='Escape' && sequence && !paused)return
+    if(e.key==='Escape' && !el('packages').hidden){el('closePacks').click();return}
     if ((!paused || el('stage').inert) && framePauseKey(e)) {
       toggleCapture()
     } else if (e.key === 'Escape') paused ? resume() : pause()

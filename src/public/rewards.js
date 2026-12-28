@@ -1,3 +1,4 @@
+import { filmRaster } from './pockets.js'
 import { tr } from './language.js'
 import { drawToy } from './toys.js'
 import { clamp } from './game.js'
@@ -15,7 +16,7 @@ function underFilm(game,image) {
   // Only the diffuse shadow needs a blur. Reuse it as more pockets open.
   const layer=cached?.layer ?? document.createElement('canvas')
   if(!cached) layer.width=layer.height=240
-  const g=layer.getContext('2d')
+  const g=layer.getContext('2d',filmRaster)
   g.save()
   g.clearRect(0,0,240,240)
   g.scale(.5,.5)

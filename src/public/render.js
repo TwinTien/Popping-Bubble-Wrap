@@ -1,7 +1,7 @@
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
 import { drawToyNotes, drawRewards, drawFlight, prizeConfetti, drawStamp } from './rewards.js'
-import { fillSheet, drawPocket, warmPocket, filmPose, sheetRim, drawRoll, drawReadyShine, emptyBox } from './pockets.js'
+import { filmRaster, fillSheet, drawPocket, warmPocket, filmPose, sheetRim, drawRoll, drawReadyShine, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
 
@@ -114,19 +114,19 @@ export function cartonMotion(game,t,reduced=false){
 }
 
 // Paint each flap about its crease. A narrow overlap hides subpixel seams at the hinges.
-function cartonParts(box){
+function cartonParts(box,raster){
   const part=(x,y,w,h,path)=>{
     const tile=document.createElement('canvas')
     tile.width=w
     tile.height=h
-    const ctx=tile.getContext('2d')
+    const ctx=tile.getContext('2d',raster)
     ctx.translate(-x,-y)
     ctx.clip(new Path2D(path))
     ctx.drawImage(box,0,0)
     const shadow=document.createElement('canvas')
     shadow.width=w
     shadow.height=h
-    const shade=shadow.getContext('2d')
+    const shade=shadow.getContext('2d',raster)
     shade.drawImage(tile,0,0)
     shade.globalCompositeOperation='source-in'
     shade.fillStyle='#632807'
@@ -309,7 +309,7 @@ function lensShadow(radius) {
   if (lensBase?.radius === radius) return lensBase.tile
   const tile = document.createElement('canvas')
   tile.width = tile.height = 2 * (radius + 60)
-  const ctx = tile.getContext('2d')
+  const ctx = tile.getContext('2d',filmRaster)
   ctx.shadowColor = '#06344488'
   ctx.shadowBlur = 18
   ctx.shadowOffsetY = 10
@@ -369,7 +369,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     display.width = units * 9
     display.height = units * 16
   }
-  const output = display.getContext('2d', { alpha: Boolean(scene) })
+  // Keep the sheet, lens and flap caches on the same raster path for low-DPI screens.
+  const raster=scene ? filmRaster : {}
+  const output = display.getContext('2d', { alpha: Boolean(scene), ...raster })
   // Float over the level selector without intercepting any pointer events.
   const label=scene && createParcelLabel(output,art)
   let lensContext
@@ -380,7 +382,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     layer.setAttribute('aria-hidden', 'true')
     layer.style.cssText = 'position:absolute;pointer-events:none;transform:translate(-50%,-50%);height:auto;width:' + (100*layer.width/1530) + '%'
     document.getElementById('chest').after(layer)
-    lensContext = layer.getContext('2d')
+    lensContext = layer.getContext('2d',raster)
   }
   const empty=scene && emptyBox(scene)
   if(scene) {
@@ -392,8 +394,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     document.getElementById('stage').before(empty)
   }
   let flapLift=0
-  let paintCarton=scene && cartonParts(empty), cartonTheme=''
-  let g = canvas.getContext('2d', { alpha: false })
+  let paintCarton=scene && cartonParts(empty,raster), cartonTheme=''
+  let g = canvas.getContext('2d', { alpha: false, ...raster })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
   const motion = game.cfg.motion
@@ -554,7 +556,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     const layer = document.createElement('canvas')
     layer.width = layer.height = 320
     surface.solve(surfacePose({ dx: 0, dy: 0, depth: 0, tension: 0 }, elastic, 0), type, true)
-    surface.monitor(layer.getContext('2d'), 160, 160, magnifier.r)
+    surface.monitor(layer.getContext('2d',raster), 160, 160, magnifier.r)
     return layer
   })
   // Cache by the original press so rubbing, repainting and the angled view share one split.
@@ -706,7 +708,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   board.width = canvas.width
   board.height = canvas.height
   const screen = g
-  g = board.getContext('2d')
+  g = board.getContext('2d',raster)
   if (!scene) g.drawImage(parcel, 0, 0, 941, 1672)
   const plate = new Path2D()
   plate.roundRect(58, 452, scene ? 1140 : 825, scene ? 1300 : 988, 23)
@@ -755,7 +757,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     if (!tile) {
       flexTiles.set(c, tile = document.createElement('canvas'))
       tile.width = tile.height = 160
-      const ctx = tile.getContext('2d')
+      const ctx = tile.getContext('2d',filmRaster)
       ctx.beginPath()
       ctx.arc(c.x - left, c.y - top, 78, 0, tau)
       ctx.fill()
@@ -801,7 +803,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   // Refract a moving band of the sheet, leaving the cut itself in focus.
   const air = document.createElement('canvas')
   air.width = air.height = 272
-  const lens = air.getContext('2d')
+  const lens = air.getContext('2d',raster)
   const mask = lens.createRadialGradient(136, 136, 0, 136, 136, 136)
   mask.addColorStop(0.2, '#ffffff00')
   mask.addColorStop(0.55, '#ffffff80')
@@ -1151,7 +1153,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         layer.width=board.width
         layer.height=board.height
       }
-      const ctx=layer.getContext('2d')
+      const ctx=layer.getContext('2d',raster)
       ctx.clearRect(0,0,layer.width,layer.height)
       fillSheet(ctx,grid)
       for(const i of flat) drawPocket(ctx,grid.cells[i],grid.material,true)
@@ -1168,7 +1170,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     if (scene && cartonTheme!==theme) {
       cartonTheme=theme
       emptyBox(scene,cartonTheme,empty)
-      paintCarton=cartonParts(empty)
+      paintCarton=cartonParts(empty,raster)
     }
     const rest = scene && idle && game.canReuseSheet(t)
     if (rest && restingCells === game.cells && restingTurns===game.remaining) return

@@ -1,4 +1,4 @@
-import { drawPocketProfile, stillLayer } from './pockets.js'
+import { filmRaster, drawPocketProfile, stillLayer } from './pockets.js'
 import { drawToy } from './toys.js'
 import { parcelScale } from './cascade.js'
 import { tr } from './language.js'
@@ -74,7 +74,7 @@ export function tapSticker(game,t,x,y){
 function outlinedToy(img){
   const tile=document.createElement('canvas')
   tile.width=tile.height=256
-  const g=tile.getContext('2d')
+  const g=tile.getContext('2d',filmRaster)
   for(let k=0;k<24;k++){
     const a=k*Math.PI/12
     g.drawImage(img,17+12*Math.cos(a),17+12*Math.sin(a),222,222)
@@ -92,7 +92,7 @@ export function createParcelLabel(g,art){
   const shadows=art.map(img=>{
     const tile=document.createElement('canvas')
     tile.width=tile.height=222
-    const ctx=tile.getContext('2d')
+    const ctx=tile.getContext('2d',filmRaster)
     ctx.drawImage(img,0,0,222,222)
     ctx.globalCompositeOperation='source-in'
     ctx.fillStyle='#35263a'

@@ -2324,3 +2324,27 @@ test('daily post has three intact stamps and a playable route over a full year',
     assert.equal(g.prizes.length,2)
   }
 })
+
+test('adjacent chapter parcels have distinct toys and every chapter uses the whole collection',()=>{
+  let previous=[]
+  const g=trial()
+  for(let ch=0;ch<chapters.length;ch++){
+    const seen=new Set()
+    for(let k=0;k<7;k++){
+      g.startChallenge(ch*7+k,1000)
+      const ids=g.prizes.map(p=>p.toy)
+      if(g.giant){
+        const {primary,second}=g.makeLayout(g.level,true)
+        ids.push(primary.toy,second.toy)
+      }
+      assert.equal(new Set(ids).size,ids.length)
+      for(const id of ids){
+        assert.ok(Number.isInteger(id)&&id>=0&&id<7)
+        assert.ok(!previous.includes(id))
+        seen.add(id)
+      }
+      previous=ids
+    }
+    assert.equal(seen.size,7)
+  }
+})

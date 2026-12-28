@@ -450,18 +450,18 @@ html[lang=vi] .boc #parcelMode.long{font-size:4.1cqw}
   mask-image:radial-gradient(black 28%,transparent 70%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .boc.entering :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
+  .boc.entering :is(#pause,#chest,#playDock,#action,#help) {
     animation:enter-board .5s cubic-bezier(.18,.8,.25,1) backwards;
   }
   .boc :is(#pause,#chest) { --entry:-36cqw; }
-  .boc.between :is(#pause,#chest,#parcelMode,#caption,#action,#sound,#help) {
+  .boc.between :is(#pause,#chest,#playDock,#action,#help) {
     animation:leave-board .42s ease-in both;
   }
   .boc #nextParcel { animation:enter-board .4s cubic-bezier(.18,.8,.25,1) backwards; }
-  .boc.between[inert] button, .boc.between[inert] #caption { animation-play-state:paused; }
+  .boc.between[inert] button, .boc.between[inert] #playDock { animation-play-state:paused; }
   @keyframes leave-board {from {translate:0 0;opacity:1}to {translate:0 var(--entry,42cqw);opacity:0}}
-  .boc.entering :is(#parcelMode,#sound) { animation-delay:.055s; }
-  .boc.entering[inert] button, .boc.entering[inert] #caption {animation-play-state:paused;}
+  .boc.entering #playDock { animation-delay:.055s; }
+  .boc.entering[inert] button, .boc.entering[inert] #playDock {animation-play-state:paused;}
   @keyframes enter-board {from {translate:0 var(--entry,42cqw);}to {translate:0 0;}}
 }
 #shelf, #outOfMoves {position:absolute;inset:0;background:#0c3d4caa;display:grid;place-items:center;text-align:center}
@@ -944,13 +944,18 @@ body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 
 #routes{display:flex;justify-content:center;gap:2cqw;margin:2cqw auto}
 #packages #routes button{width:34cqw;font-size:3.65cqw}
 #packages #todayPack{width:72cqw;margin:0 auto;height:11cqw;background:linear-gradient(#ffc354,#eb751b);color:#542302;text-shadow:0 .22cqw #ffe484;font-size:4.1cqw}
-#chapterList{margin:3cqw auto;display:grid;gap:2cqw;text-align:left}
-#chapterList section{display:grid;grid-template-columns:repeat(7,1fr);gap:1cqw;padding:2cqw;border-radius:3cqw;background:#ffdfa4}
+#chapterList{margin:3cqw auto;display:grid;gap:3cqw;text-align:left;
+  max-height:min(101cqw,56dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a85b27 #ffdfa4}
+#packages article:has(#chapterList:not([hidden])){display:flex;flex-direction:column}
+#packages article:has(#chapterList:not([hidden]))>:not(#chapterList){flex:none}
+#packages #packGrid button,#packages #routes button,#packages #closePacks{min-height:clamp(36px,11cqw,46px)}
+#chapterList section{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2.4cqw;padding:3cqw;border-radius:3cqw;background:#ffdfa4}
 #chapterList section:where(:nth-child(odd)){background:#d2efdc}
 #chapterList strong,#chapterList p{grid-column:1/-1;margin:0;line-height:1.2}
 #chapterList strong{font-size:4.25cqw;font-weight:900}
-#chapterList p{font-size:3.22cqw}
-#packages #chapterList button{width:100%;height:auto;aspect-ratio:1;font-size:4cqw}
+#chapterList p{font-size:max(12px,3.45cqw)}
+#packages #chapterList button{grid-column:span 2;justify-self:center;width:100%;height:clamp(42px,12cqw,52px);font-size:max(15px,4cqw)}
+#packages #chapterList button:nth-of-type(5){grid-column:2/span 2}
 #chapterList button.earned::before{content:'★';position:absolute;top:-1.6cqw;right:-.4cqw;color:#ffdf46;text-shadow:0 .4cqw #813208}
 #challengeWon{position:absolute;inset:0;background:#032637aa;z-index:15;display:grid;place-items:center;text-align:center}
 #challengeWon button,#shelf #arrange{background:var(--thread) center/100% 100% no-repeat,linear-gradient(#ffc85d,#d16013);font-size:4.2cqw;height:11cqw;width:54cqw;margin:2cqw auto}
