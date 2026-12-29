@@ -719,7 +719,7 @@ test('cover and preview squeezes cannot consume an upcoming target', () => {
 import { Cascade, filmArea, parcels, stampRank } from '../public/cascade.js'
 import { ParcelSequence, bindTape, FilmReel, introImages, deskImages } from '../public/intro.js'
 
-test('the default intro includes the family reel in playback order', () => {
+test('archived intro settings retain the family reel in playback order', () => {
   assert.equal(tuning.gameplayOnly, false)
   assert.deepEqual(tuning.dream.family, [
     'intro/family-box.png', 'intro/family-wrap.png',
@@ -809,6 +809,19 @@ test('idle desk presses one new bubble each beat and lifts before moving', () =>
     assert.equal(lifted.next,at(i+1.01).cell)
   }
 })
+test('first and Endless parcels arrive without a postcard and require a full cut', () => {
+  const cfg = tuning.dream
+  const scene = new ParcelSequence(cfg, 100, 'incoming')
+  const cut = 100 + cfg.nextParcelMs
+  assert.equal(scene.ready(cut), false)
+  assert.equal(scene.canCut(cut - 1), false)
+  assert.equal(scene.canCut(cut), true)
+  scene.slice(cut, .5)
+  assert.equal(scene.done(cut + cfg.durationMs), false)
+  scene.slice(cut + cfg.durationMs, 1)
+  assert.equal(scene.done(cut + 2 * cfg.durationMs - cfg.openAtMs), true)
+})
+
 
 test('a memory waits for Next, then waits for a complete cut before the next board', () => {
   const cfg = tuning.dream
@@ -1897,7 +1910,7 @@ test('toy takes the spotlight before a shorter flight, preserving the delivery d
   }
 })
 
-test('only the second layer of the last story parcel can lead into the ending',()=>{
+test('only the second layer of the last story parcel can unlock Endless',()=>{
   for(let i=0;i<parcels.length;i++){
     const g=trial(i)
     assert.equal(g.lastStorySheet,false)
@@ -1933,7 +1946,7 @@ test('the gold reveal keeps the last parcel, collection and best score when ente
   assert.equal(g.lastStorySheet,false)
 })
 
-test('endless unlocks with the ending and allows chains without charging a move',()=>{
+test('endless unlocks after the last story parcel and allows chains without charging a move',()=>{
   const g=trial(3)
   g.playMode('relax',1000)
   assert.equal(g.extraMode,'')

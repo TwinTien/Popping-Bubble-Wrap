@@ -92,11 +92,11 @@ export function bindTape(cut, view, sound, blocked, onSlice, listen = (target, t
 }
 
 // The interlude uses the pause-aware gameplay clock. Waiting for Next or a
-// complete swipe holds only the parcel animation, while the backdrop continues.
+// complete swipe holds the parcel animation.
 export class ParcelSequence {
-  constructor(cfg, now) {
+  constructor(cfg, now, phase = 'memory') {
     this.cfg = cfg
-    this.phase = 'memory'
+    this.phase = phase
     this.start = now
     this.cut = 0
   }
@@ -158,6 +158,12 @@ export class FilmReel {
     }
     return lead(this.time)-lead(previous) + Math.max(0, step - Math.max(0, this.parcelAt - previous))
   }
+}
+
+export async function prepareParcels(board, cfg, loadImage) {
+  const images = await Promise.all(introImages.map(name => loadImage(name)))
+  const art = createIntroArt(board, board, [...deskImages.map(() => null), ...images], cfg)
+  return art.parcels()
 }
 
 export async function prepareIntro(board, sound, cfg, loadImage, asset) {
@@ -338,7 +344,7 @@ export async function playIntro(sound, cfg, prepared, fps, sheet) {
       animationId = requestAnimationFrame(tick)
       if (!cfg.desk) dropTimer=setTimeout(dropSheet,Math.max(0,cfg.sheet.settleMs-(sheet?.age()??cfg.sheet.settleMs)))
     })
-    return art.continueStream(idle)
+    return art.parcels()
   } finally {
     clearTimeout(dropTimer)
     if (fps) fps.toggle = null

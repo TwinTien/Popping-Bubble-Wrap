@@ -11,7 +11,7 @@ async function openSheet() {
     cfg.gameplayOnly=true
     cfg.quickStart=true
   }
-  const opened = {cfg, sound:new Sound(cfg), fps:null, picked:null, showStream() {}}
+  const opened = {cfg, sound:new Sound(cfg), picked:null, boardReady() {}}
   if (cfg.freePlay && !cfg.gameplayOnly) {
     try {
       opened.sound.open()
@@ -19,8 +19,8 @@ async function openSheet() {
     } catch (err) {
       console.warn('Audio unavailable', err)
     }
-    const stream = new Promise(done => { opened.showStream = done })
-    opened.picked = chooseLanguage(opened.sound, cfg, stream, phase => opened.fps?.(phase), asset)
+    const boardReady = new Promise(done => { opened.boardReady = done })
+    opened.picked = chooseLanguage(opened.sound, cfg, boardReady, asset)
   }
   return opened
 }

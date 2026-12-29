@@ -1,6 +1,5 @@
 import { chapterArt, playMini } from './miniatures.js'
 import { makeLookout, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
-import { endingImages, playEnding } from './ending.js'
 import { tr, applyLanguage, airLesson } from './language.js'
 import { tapSticker, lidTurns } from './toy-phone.js'
 import { Game } from './game.js'
@@ -10,7 +9,7 @@ import { createRenderer } from './render.js'
 import { toySets, chapters, mailRule, parcelDay, dailyIndex, Cascade, toyNames, parcels, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
 import { toyArt, drawToy } from './toys.js'
 import { sheetCaption, drawSeal } from './rewards.js'
-import { prepareIntro, playIntro, framePauseKey, bindTape, ParcelSequence } from './intro.js'
+import { prepareParcels, framePauseKey, bindTape, ParcelSequence } from './intro.js'
 
 const el = (id) => document.getElementById(id)
 const canvas = el('board')
@@ -73,19 +72,10 @@ async function loadImage(name) {
   await img.decode()
   return img
 }
-// Decode away from the main thread and keep the pixels, so a scene's first frame never waits.
-async function loadBitmap(name) {
-  try {
-    return await createImageBitmap(await (await fetch(asset(name))).blob())
-  } catch {
-    return loadImage(name)
-  }
-}
 // Load and draw the first board behind the language sheet. Each step yields, so squeezes stay smooth.
 async function boot() {
   const opened = await opening
   const {cfg, sound} = opened
-  opened.fps = fps
   // Rounded, embossed stitches scale with the face of each control.
   function stitch(control,w,r){
       const inset=9
@@ -120,7 +110,6 @@ async function boot() {
   const {scene, prepared, game, art, render} = await prepareGame()
   const sheet = await opened.picked
   if (sheet || cfg.quickStart) applyLanguage(sheet?.language || 'vi')
-  game.learned=!!sheet?.learned
   async function prepareGame() {
     // A suspended audio decoder must not gate the language screen.
     const audioReady=sound.prepare(asset).catch(err => console.warn('Audio unavailable',err))
@@ -132,8 +121,8 @@ async function boot() {
       cfg.freePlay ? null : loadImage('wrap.png'),
       cfg.freePlay ? loadImage('board.webp') : null,
       cfg.freePlay ? loadImage('memory-toys.png').then(toyArt) : [],
-      selection ? prepareIntro(canvas, sound, cfg.dream, loadImage, asset).catch(err => {
-        console.warn('Intro unavailable, continuing to the board', err)
+      selection ? prepareParcels(canvas, cfg.dream, loadImage).catch(err => {
+        console.warn('Parcel artwork unavailable, continuing to the board', err)
         return null
       }) : null,
     ])
@@ -153,37 +142,20 @@ async function boot() {
     }, cfg.quickStart ? null : storage, reload)
     await breathe()
     const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
-    // Deal and paint the first board and the stream now. Doing it after the language dome bursts
-    // would freeze the sheet just as it should start to fall.
-    if (scene) {
-      game.sheet(0, true)
-      if (prepared) {
-        await breathe()
-        render(0)
-        await breathe()
-        prepared.art.frame(4.8, 0, sound.muted)
-        // Browsers upload a scene's pictures to the GPU only once it is on the page. Show it now,
-        // underneath the opaque language sheet, so the upload does not stall the fall.
-        if (selection && !cfg.dream.desk) {
-          for (const button of document.querySelectorAll('#intro > button')) button.hidden = true
-          el('intro').hidden = false
-        }
-      }
-    }
+    if (scene) game.sheet(0, true)
     warming = false
-    if(selection) el('language').practiceDuck=art[0]
-    opened.showStream(prepared?.art.drawStream)
+    opened.boardReady()
     return {scene, prepared, game, art, render}
   }
   if (cfg.freePlay) el('reset').textContent = tr('Bơm lại')
   const controls = ['parcelMode', 'pause', 'sound', 'help', 'action', 'chest', 'caption']
-  let stream, paused = false,
+  let paused = false,
     frozen = 0,
     offset = 0,
     lastStatus = ''
   const clock = () => (paused ? frozen : performance.now() - offset)
   const stage = el('stage'), next = el('nextParcel'), blade = el('nextTape')
-  let sequence, tape, autoPaused = false, ending=false, endingArt
+  let sequence, tape, autoPaused = false
   const peek=scene?makeLookout(stage,art,game):null
   const motionPref=matchMedia('(prefers-reduced-motion: reduce)')
   // Only one board callback may be pending. Input bypasses the ambient timer.
@@ -244,38 +216,17 @@ async function boot() {
     refreshSheet()
     enterBoard()
   }
-  async function wake(){
-    sequence=null
-    ending=true
-    frozen=clock()
-    paused=true
-    stopFrames()
-    game.awake=true
-    game.save()
-    sound.quietTurn(false)
-    stage.inert=true
-    el('lookout').hidden=true
-    function reveal(){
-      stage.classList.remove('between')
-      chooseMode('relax')
-      stage.inert=true
-    }
-    try {
-      const pictures=await endingArt
-      const ids=toyNames.map((_,i)=>i).filter(i=>game.found.has(i))
-      if(pictures) await playEnding(stage,cfg,art,pictures,ids,stream?.seconds??0,sound,reveal)
-    } catch(err) {
-      console.warn('Ending unavailable, continuing to free play',err)
-    } finally {
-      // Skip and decode failures lead to the same sheet as a full viewing.
-      if(!game.extraMode) reveal()
-      endingArt?.then(list=>list?.forEach(picture=>picture.close?.()))
-      endingArt=null
-      ending=false
-      stage.inert=false
-      game.readyAt=clock()
-      controls.forEach(id=>{el(id).inert=false})
-    }
+  function incomingParcel(now){
+    sequence = new ParcelSequence(cfg.dream, now, 'incoming')
+    controls.forEach(id => { el(id).inert = true })
+    stage.classList.remove('entering')
+    stage.classList.add('between')
+    tape.reset()
+    render(now)
+    prepared.prepareParcel()
+    const label = game.endless ? tr('Vô tận') : tr('Màn ') + (game.level + 1)
+    canvas.setAttribute('aria-label', label)
+    el('status').textContent = label + tr(' • Kéo dao sang phải để mở hộp')
   }
   function enterBoard() {
     if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -289,7 +240,7 @@ async function boot() {
     }
   }
   function leavingBoard() {
-    return (game.challenge && Number.isFinite(game.claimAt)) || !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!stream || clock() < game.arrival))
+    return (game.challenge && Number.isFinite(game.claimAt)) || !!sequence || game.exhausted || (Number.isFinite(game.claimAt) && (!!prepared || clock() < game.arrival))
   }
   function beginMemory(now) {
     el('lookout').hidden=true
@@ -306,7 +257,7 @@ async function boot() {
     // Render just the transparent carton, without the backdrop.
     render(now)
     sound.play('postcard')
-    stream.remember(ids, art, names, game.level + 1)
+    prepared.remember(ids, art, names, game.level + 1)
   }
   function betweenFrames(now) {
     if (sequence.done(now)) {
@@ -318,7 +269,7 @@ async function boot() {
       enterBoard()
       return false
     }
-    stream.interlude(now, sequence)
+    prepared.interlude(now, sequence)
     if (sequence.ready(now) && next.hidden) {
       next.hidden = false
       next.focus({preventScroll:true})
@@ -410,23 +361,13 @@ async function boot() {
     lastStatus = ''
   }
   if (scene) {
-    // Render one real sheet for the opening flaps. Start its clock and input only after the dream.
-    paused = true
     refreshSheet()
-    if (prepared) {
-      canvas.hidden = true
-      try {
-        stream = await playIntro(sound, cfg.dream, prepared, fps, sheet)
-      } catch (err) {
-        console.warn('Intro unavailable, continuing to the board', err)
-      }
-    }
     sheet?.drop(true)
     offset = performance.now()
     paused = false
     canvas.hidden = false
     updateSoundButton()
-    if (stream) {
+    if (prepared) {
       tape = bindTape(blade, canvas, sound, () => paused || !sequence, progress => {
         sequence.slice(clock(), progress)
         if (progress === 1) sound.play('inflate', 900)
@@ -435,16 +376,10 @@ async function boot() {
         const now = clock()
         if (paused || !sequence?.next(now)) return
         next.hidden = true
-        tape.reset()
         sound.unlock()
         sound.play('turn')
-        if(game.lastStorySheet){wake();return}
         newSheet(false)
-        // Reuse this exact board when the flaps open. Do not roll a second layout.
-        render(now)
-        stream.prepareParcel()
-        canvas.setAttribute('aria-label', tr('Hộp ký ức tiếp theo'))
-        el('status').textContent = tr('Màn ') + (game.level + 1) + tr(' • Kéo dao sang phải để mở hộp')
+        incomingParcel(now)
         betweenFrames(now)
       }
     }
@@ -761,7 +696,7 @@ async function boot() {
           tr(game.giant?'Hết lượt hoặc bơm lại sẽ về lớp 1.':'Bơm lại giữ nguyên vị trí đồ chơi.')
       }else if(game.level>=5){
         instructions=tr('Bơm lại hoặc hết lượt sẽ quay về lớp 1. Đồ chơi đã nhận vẫn được giữ.')
-      }else if(!stream || game.extraMode){
+      }else if(!prepared || game.extraMode){
         instructions=tr('Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.')
       }
       if(!game.endless)el('limitText').textContent=(game.limit+game.extraTurns)+tr(' lượt')
@@ -780,7 +715,7 @@ async function boot() {
   }
   function resume() {
     fps?.setPaused(false)
-    if(!sequence && !ending) controls.forEach(id=>{el(id).inert=false})
+    if(!sequence) controls.forEach(id=>{el(id).inert=false})
     el('stage').inert = false
     el('challengeWon').hidden=true
     el('packages').hidden=true
@@ -801,7 +736,6 @@ async function boot() {
     el('action').hidden = true
   }
   function toggleCapture() {
-    if (ending) return
     if (!paused) pause(false, true)
     else if (stage.inert) resume()
   }
@@ -836,7 +770,6 @@ async function boot() {
   document.addEventListener('visibilitychange', () => {
     if(document.hidden) stopFrames()
     else queueFrame()
-    if (ending) return
     if (sequence) {
       if (document.hidden && !paused) {
         autoPaused = true
@@ -857,7 +790,7 @@ async function boot() {
       if(e.key==='Escape')el('taskMenu').click()
       return
     }
-    if (ending || !el('outOfMoves').hidden) return
+    if (!el('outOfMoves').hidden) return
     if(e.key==='Escape' && sequence && !paused)return
     if(e.key==='Escape' && !el('packages').hidden){el('closePacks').click();return}
     if ((!paused || el('stage').inert) && framePauseKey(e)) {
@@ -913,14 +846,16 @@ async function boot() {
       const t = clock()
       if (!sequence) {
         game.update(t)
-        // Decode during the last delivery, never on startup or while playing earlier sheets.
-        if (game.lastStorySheet && Number.isFinite(game.arrival) && !endingArt) {
-          endingArt=Promise.all(endingImages.map(loadBitmap)).catch(err=>{
-            console.warn('Ending images unavailable',err)
-            return null
-          })
-        }
-        if (stream && !game.extraMode && !game.moreLayers && t >= game.arrival + (game.newStickers.length ? 960 : 180)) beginMemory(t)
+        if (game.lastStorySheet && t>=game.arrival+1100 && !game.pending.size) {
+          game.awake=true
+          game.save()
+          sound.quietTurn(false)
+          game.playMode('relax',t)
+          refreshSheet()
+          if (prepared) incomingParcel(t)
+          else enterBoard()
+        } else if (prepared && !game.extraMode && !game.moreLayers && !game.lastStorySheet &&
+          t >= game.arrival + (game.newStickers.length ? 960 : 180)) beginMemory(t)
       }
       if (sequence && betweenFrames(t)) {
         fps?.(tr('Chuyển cảnh'))
@@ -932,11 +867,7 @@ async function boot() {
           taskWin()
           return
         }
-        if(!stream && game.lastStorySheet && t>=game.arrival+1100){
-          wake()
-          return
-        }
-        if((!stream || game.extraMode || game.moreLayers) && game.advanceIfReady(t,motionPref.matches)) refreshSheet()
+        if((!prepared || game.extraMode || game.moreLayers) && game.advanceIfReady(t,motionPref.matches)) refreshSheet()
         peek(t,motionPref.matches)
         sound.quietTurn(t>=game.claimAt && t<game.claimAt+150 ? 'reveal' :
           game.remaining===1 && !Number.isFinite(game.claimAt))
@@ -966,7 +897,7 @@ async function boot() {
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
         (scene && (game.spreadProgress(t)<1 || game.hasSheetMotion(t))) ||
         (game.mode === 'ready' && game.preview(t))
-      render(t, stream, !active)
+      render(t, !active)
       fps?.(active ? tr('Chơi') : tr('Nghỉ'))
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
       if (status !== lastStatus) {
@@ -999,11 +930,12 @@ async function boot() {
   el('help').hidden = cfg.freePlay
   el('intro')?.remove()
   el('loading').hidden = true
+  if (prepared) incomingParcel(clock())
   frame()
   if(scene && cfg.quickStart && cfg.previewShelves){
     for(const collection of game.collections)for(const i of toyNames.keys())collection.add(i)
     el('chest').click()
-  }else enterBoard()
+  }else if(!sequence) enterBoard()
 }
 boot().catch((err) => {
   console.error(err)

@@ -2151,7 +2151,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     })
     alpha(light, () => streamLight(view, true))
   }
-  function continueStream(start) {
+  function parcels() {
     night.remove()
     releaseRoom()
     smallParcel = riverBackground = null
@@ -2160,16 +2160,12 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     g = board.getContext('2d')
     film = family = skyline = desk = nod = rest = menu = mist = parcelArt = null
     t = cfg.durationMs / 1000
-    // Keep the moving stream behind the transparent board. A quiet sheet
-    // can stay on screen without a full-size canvas copy every frame.
-    const backdrop = createCanvas(720, 1280)
-    backdrop.id = 'streamBackdrop'
-    backdrop.setAttribute('aria-hidden','true')
-    board.before(backdrop)
+    memoryBackdrop.id = 'streamBackdrop'
+    memoryBackdrop.setAttribute('aria-hidden','true')
+    board.before(memoryBackdrop)
     board.after(reach)
-    const bg = backdrop.getContext('2d',{alpha:false})
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let lastGlow, print, lastPaint = -Infinity
+    let print
     function stage(fn) {
       if (margins && !cfg.desk) return moving(fn)
       save(() => {
@@ -2178,15 +2174,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
         fn()
       })
     }
-    function background(ms, glow = 0) {
-      const redraw = lastGlow !== glow || (!reduced.matches && (ms < lastPaint || ms - lastPaint >= 65))
-      if (redraw) lastPaint = ms
-      drawStream(bg, start + ms / 1000, glow, redraw)
-      lastGlow = glow
-    }
     return {
-      background,
-      get seconds() { return idle },
       remember(ids, art, title, level) {
         // The board is also our destination after the intro. Cache only the
         // transparent carton to avoid sampling previously painted frames.
@@ -2198,8 +2186,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
         const age = sequence.age(ms), quiet = reduced.matches
         const leaving = sequence.phase === 'memory', opening = sequence.phase === 'opening'
         const away = leaving ? 0 : opening ? 1 : smooth(age/680)
-        const glow = leaving ? smooth((age-340)/1040) : 1-away
-        background(ms, glow)
+        idle = ms / 1000
         g.clearRect(0,0,board.width,board.height)
         stage(() => {
           if (leaving) {
@@ -2212,7 +2199,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
             })
             return
           }
-          showPrint(print, 1, away, quiet)
+          if (print) showPrint(print, 1, away, quiet)
           if (away === 1) print = null
           // Reuse the original bends, lid, blade and flaps without replaying the desk scene.
           t = opening ? openAt+age/1000 : mix(4.84,cutAt,sat(age/cfg.nextParcelMs))
@@ -2379,5 +2366,5 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     })
   }
 
-  return { frame, drawStream, drawReturn, continueStream }
+  return { frame, drawStream, drawReturn, parcels }
 }

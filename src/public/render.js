@@ -1294,8 +1294,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       filmArea.x,filmArea.y,filmArea.w,filmArea.h)
   }
   let lastThumb
-  return function render(t, stream, idle = false) {
-    if (scene && stream && !game.extraMode) stream.background(t)
+  return function render(t, idle = false) {
     if(scene && activeBook!==game.book){
       activeBook=game.book
       art=chapterArt(originals,activeBook)

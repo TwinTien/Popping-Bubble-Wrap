@@ -625,7 +625,7 @@ export function airPixels(size, seed, tint = [255,255,255]) {
 }
 
 // Show the final sheet immediately. The background and reward art can finish loading underneath.
-export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/'+name) {
+export function chooseLanguage(sound, cfg, boardReady, asset = name => 'assets/'+name) {
   const root = document.querySelector('#language')
   const wrap = root.querySelector('.bubbleField')
   const stage = document.querySelector('#stage')
@@ -700,92 +700,13 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   })
   const bg = root.querySelector('canvas').getContext('2d', {alpha:false})
   const started = performance.now()
-  // Diffuse the stream by shrinking it in steps. A full-screen CSS blur of a live canvas
-  // costs phones a blur pass on every frame.
-  const soft = [90,45,30,60].map(width => {
-    const sheet = document.createElement('canvas')
-    sheet.width = width
-    sheet.height = Math.round(width*16/9)
-    const ctx = sheet.getContext('2d',{alpha:false})
-    ctx.imageSmoothingQuality = 'high'
-    return ctx
-  })
-  bg.imageSmoothingQuality = 'high'
-  let ready = false, readyAt = 0
-  let drawStream, streamAt = 0
-  // Plain water stands in until the stream has loaded.
+  let ready = false
   const water = bg.createRadialGradient(90,150,10,90,160,190)
   water.addColorStop(0,'#8fd3b6')
   water.addColorStop(.5,'#58b3b2')
   water.addColorStop(1,'#2f86a3')
-  // Out-of-focus lights drift behind the film.
-  const lights = ['#ffe7a0','#ffb6d2','#c8fff2','#d9c4ff'].map(color => {
-    const sheet = document.createElement('canvas')
-    sheet.width = sheet.height = 64
-    const ctx = sheet.getContext('2d'), glow = ctx.createRadialGradient(32,32,0,32,32,32)
-    glow.addColorStop(0,color)
-    glow.addColorStop(.55,color+'b0')
-    glow.addColorStop(1,color+'00')
-    ctx.fillStyle = glow
-    ctx.fillRect(0,0,64,64)
-    return sheet
-  })
-  function paintLights(seconds, fade) {
-    const {width,height} = bg.canvas
-    bg.save()
-    bg.globalCompositeOperation = 'lighter'
-    for(let i=0;i<idle.lights;i++) {
-      const seed = i*.618%1, other = i*.377%1
-      const r = 7+17*other, span = height+2*r
-      const y = height+r-((seed*span+seconds*idle.lightSpeed*(.5+seed))%span)
-      const x = ((i+.5)/idle.lights)*width+Math.sin(seconds*(.25+.3*other)+i*2)*12
-      bg.globalAlpha = fade*(.13+.13*Math.sin(seconds*(.6+seed)+i*1.7))
-      bg.drawImage(lights[i%lights.length],x-r,y-r,r*2,r*2)
-    }
-    bg.restore()
-  }
-  function paintWater(alpha) {
-    bg.save()
-    bg.globalAlpha = alpha
-    bg.fillStyle = water
-    bg.fillRect(0,0,bg.canvas.width,bg.canvas.height)
-    bg.restore()
-  }
-  function paint(seconds, now) {
-    const clear = drawStream ? filmClamp((now-streamAt)/900) : 0
-    if (clear) paintStream(seconds)
-    if (clear < 1) paintWater(1-clear)
-    if (ready) paintLights(seconds,filmClamp((now-readyAt)/900))
-  }
-  function paintStream(seconds) {
-    const {width,height} = bg.canvas
-    bg.save()
-    bg.scale(width/720,height/1280)
-    drawStream(bg, seconds, idle.glow)
-    bg.restore()
-    let from = bg.canvas
-    for(const ctx of soft) {
-      ctx.drawImage(from,0,0,ctx.canvas.width,ctx.canvas.height)
-      from = ctx.canvas
-    }
-    bg.drawImage(from,0,0,width,height)
-    bg.save()
-    bg.globalCompositeOperation = 'saturation'
-    bg.fillStyle = '#80808026'
-    bg.fillRect(0,0,width,height)
-    bg.restore()
-  }
-  let animation, painted = -Infinity
-  function animate(now) {
-    fps?.('Language')
-    // The slow mist needs half the frames. Leave the rest to the fingers.
-    if (now-painted > 30) {
-      painted = now
-      paint((now-started)/1000,now)
-    }
-    if (!reduced) animation = requestAnimationFrame(animate)
-  }
-  animate(started)
+  bg.fillStyle = water
+  bg.fillRect(0,0,bg.canvas.width,bg.canvas.height)
   // Install all styles before exposing the sheet, even when the intro is slow.
   const tile=document.createElement('canvas')
   tile.width=tile.height=196
@@ -801,18 +722,12 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
   // Each pocket owns its pressure. Share five still images instead of animating a canvas per cell.
   for(let n=1;n<=5;n++) useCanvas('--pressure'+n,drawSkin(0,false,n))
   wrap.classList.add('painted')
-  stream.then(draw => {
+  boardReady.then(() => {
     if(dropped) return
     ready=true
-    readyAt=performance.now()
     if(!chosen){
-      later(()=>{if(!lesson) guide()},Math.max(0,550-(readyAt-started)))
       keys.forEach((key,i)=>shine(key,350+i*120,800))
     }
-    if (!draw) return
-    drawStream = draw
-    streamAt = reduced ? -Infinity : performance.now()
-    if (reduced) paint(0,0)
   })
   root.hidden = false
   let active, chosen = false, dropped = false, touched = -Infinity, grid
@@ -839,33 +754,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     node.style.removeProperty('transform')
     spots.set(node,{x,y,r,seed})
   }
-  let lesson,learned=false,bounds
-  function guide(previous){
-    if(chosen || learned || !ready) return
-    // During a slow preload the player may already be building a charge.
-    // Start the guide on fresh film instead of taking over that pocket.
-    const busy=new Set()
-    if(!previous) for(const [n,p] of spots){
-      if(p.key && (p.air || p.pending || n.classList.contains('flat') || squeezes.has(n))) busy.add(p.key)
-    }
-    const available=busy.size ? {...grid,cells:grid.cells.filter(q=>!busy.has(q.row+','+q.col))} : grid
-    const cluster=practiceCluster(available,bounds.width,bounds.height)
-    const cells=cluster.map(q=>[...spots.keys()].find(n=>spots.get(n).x===q.x && spots.get(n).y===q.y))
-    if(!cells.length || cells.some(c=>!c)) return
-    cells.forEach(inflate)
-    if(spots.get(cells[0]).air) setAir(cells[0],0)
-    lesson=airLesson(cells,c=>{
-      if(!chosen && spots.has(c) && !c.classList.contains('flat')) pop(c,squeezes.get(c)||{seed:spots.get(c).seed,start:0},true)
-    },inflate,hub=>{
-      voice('toy',0)
-      const prize=document.createElement('b')
-      prize.className='airDuck'
-      if(root.practiceDuck) prize.append(root.practiceDuck)
-      hub.append(prize)
-      hub.classList.add('airWon')
-      later(()=>{ prize.remove(); hub.classList.remove('airWon') },1700)
-    },reduced,previous,voice,()=>{learned=true})
-  }
+  let bounds
   function fill() {
     const rect=root.getBoundingClientRect()
     if(!rect.width || !rect.height) return
@@ -888,14 +777,11 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     cancel()
     if(active) return
     bounds=rect
-    const previous=lesson?.progress()
     const saved=new Map()
     for(const [cell,p] of spots){
-      if(p.key && !cell.classList.contains('airCell') && !root.classList.contains('refilling'))
+      if(p.key && !root.classList.contains('refilling'))
         saved.set(p.key,cell.classList.contains('flat')?-1:p.air)
     }
-    lesson?.stop()
-    lesson=null
     strokes.clear()
     for(const [cell,squeeze] of squeezes) if(squeeze.voiced) voice('release',cell,0)
     squeezes.clear()
@@ -933,7 +819,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
       }
     }
     wrap.replaceChildren(...[...spots.keys()].map(cell => holders.get(cell)))
-    if(ready) guide(previous)
   }
   // The sheet keeps itself company while nobody touches it. Only transforms move, as during a squeeze.
   const later = (fn, ms) => setTimeout(()=>{ if (!dropped) fn() },ms)
@@ -959,7 +844,7 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     }
   }
   function inflate(cell) {
-    if (chosen || lesson?.holds(cell) || !spots.has(cell) || !cell.classList.contains('flat')) return
+    if (chosen || !spots.has(cell) || !cell.classList.contains('flat')) return
     cell.classList.remove('flat')
     printed.get(cell)?.()
     if (reduced) return
@@ -1129,8 +1014,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     buzz(cfg.haptics.popMs)
     burst(cell, squeeze.seed, force, !squeeze.voiced)
     if(spot.key && !cell.classList.contains('airHub')) spreadAir(cell,power,relay)
-    lesson?.hit(cell)
-    if(lesson?.holds(cell)) return
     if(!chosen && !cell.classList.contains('letter')){
       const plain=[...spots.keys()].filter(n=>n.tagName==='I' && !n.classList.contains('letter'))
       const flat=plain.filter(n=>n.classList.contains('flat'))
@@ -1262,7 +1145,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     touched = performance.now()
     if (cell.classList.contains('flat')) return crinkle(cell)
     const guided=cell.classList.contains('filmPocket')
-    if(cell.classList.contains('airCell')) lesson?.touch()
     const squeeze = {start:performance.now(),released:0,depth:0,voiced:!swipe,seed:spots.get(cell).seed,
       duration:guided?cfg.pressMs:clear.holdMs}
     if (reduced && !guided) { pop(cell,squeeze); return }
@@ -1478,7 +1360,6 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
     function choose(button) {
       const force = Math.min(1,(performance.now()-active.start)/holdMs)
       chosen = true
-      lesson?.stop()
       abort.abort()
       cancelAnimationFrame(squeezeFrame)
       for(const [cell,squeeze] of squeezes) if(squeeze.voiced) voice('snap',cell)
@@ -1504,14 +1385,13 @@ export function chooseLanguage(sound, cfg, stream, fps, asset = name => 'assets/
         textures.forEach(url => URL.revokeObjectURL(url))
       }
       resolve({
-        language:button.lang,learned,
+        language:button.lang,
         age:() => performance.now()-burstAt,
         seconds:() => (performance.now()-started)/1000,
         drop(immediate=false) {
           if (immediate) removeSheet()
           if (dropped) return
           dropped = true
-          cancelAnimationFrame(animation)
           stage.inert = false
           if (!immediate) fallAway(button).then(removeSheet,removeSheet)
         },
