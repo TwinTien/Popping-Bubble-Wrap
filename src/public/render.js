@@ -8,6 +8,133 @@ import { createMembrane, surfacePose } from './membrane.js'
 
 // Impulses are sampled from game time so pausing and slow frames cannot accumulate drift.
 
+const arrowColors={
+  1:['#a7eeff','#399cff','#1956ae'],
+  4:['#f5ccff','#be6aff','#6730a9'],
+  3:['#ffcfbd','#ff6868','#b32647'],
+  2:['#ffe3a4','#ff9033','#bb4916'],
+  8:['#bdf9ff','#00b6cb','#075668'],
+  12:['#eedaff','#8940df','#40108c'],
+  5:['#ffd1fb','#f246a4','#9c1f69'],
+  9:['#ffcbb4','#f47958','#9c311c'],
+  6:['#deffa7','#79c334','#336d19'],
+  10:['#a7ffdc','#28b789','#085e47'],
+  7:['#ffc8d7','#e23866','#96113b'],
+  11:['#fff2b6','#db9b38','#894715'],
+  13:['#ccdaff','#595ee9','#262194'],
+  14:['#f6c5ff','#bf33b0','#71166c'],
+  15:['#fff9c3','#ffcf26','#a75c09']
+}
+function arrowPalette(ranks){
+  return arrowColors[ranks.reduce((m,n,k)=>n?m|(1<<k):m,0)]
+}
+function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
+ const busy=ranks.filter(Boolean).length>2
+ const dot=(ctx,x,y,w,h,fill,angle=0)=>{
+   ctx.beginPath();ctx.ellipse(x,y,w,h,angle,0,2*Math.PI);ctx.fillStyle=fill;ctx.fill()
+ }
+ film.save()
+ film.translate(c.x,c.y)
+ const [light,mid,dark]=arrowPalette(ranks)
+ const full=ranks.includes(3)
+ film.scale(scale,scale)
+ if(full){
+   film.shadowColor='#fff472'
+   film.shadowBlur=13
+ }
+ // The weld stays in place while the colored dome compresses.
+ dot(film,0,0,74,74,dark)
+ film.shadowBlur=0
+ dot(film,0,0,70,70,mid)
+ film.scale(1+.06*squeeze,1-.18*squeeze)
+ const grad=film.createLinearGradient(0,-69,0,69)
+ grad.addColorStop(0,light);grad.addColorStop(.53,mid);grad.addColorStop(1,dark)
+ dot(film,0,0,73,73,dark)
+ dot(film,0,0,69,69,light)
+ dot(film,0,0,66,66,grad)
+ const gloss=film.createRadialGradient(-19,-48,2,-19,-48,73)
+ gloss.addColorStop(0,'#ffffff60')
+ gloss.addColorStop(1,'#ffffff00')
+ dot(film,0,0,65,65,gloss)
+ dot(film,-23,-44,24,9,'#ffffffe0',-.44)
+ dot(film,-48,-23,6,5,'#fff')
+ film.beginPath();film.arc(0,0,58,.26,1.77)
+ film.lineWidth=5;film.strokeStyle=light;film.stroke()
+ const icon=new Path2D()
+ for(let k=0;k<8;k++){
+   const rank=ranks[[0,2,1,3][k%4]]
+   if(!rank)continue
+   const angle=k*Math.PI/4,x=Math.cos(angle),y=Math.sin(angle),a=busy?9:13
+   if(rank>=2){
+     icon.moveTo(44*x-a*y,44*y+a*x);icon.lineTo(56*x,56*y);icon.lineTo(44*x+a*y,44*y-a*x)
+   }
+   if(rank===3){
+     film.save();film.shadowColor='#fff472';film.shadowBlur=10;film.strokeStyle='#ffffad';film.lineWidth=10;film.beginPath()
+     film.arc(0,0,70,angle-.31,angle+.31);film.stroke();film.restore()
+   }
+   icon.moveTo(0,0);icon.lineTo(41*x,41*y)
+   icon.moveTo(29*x-a*y,29*y+a*x);icon.lineTo(41*x,41*y);icon.lineTo(29*x+a*y,29*y-a*x)
+ }
+ film.save()
+ const size=hits>20 ? .45:hits>6 ? .72:.76
+ film.translate(0,hits>6?0:-13)
+ film.scale(size,size)
+ film.lineCap='round';film.lineJoin='round'
+ for(const [color,w] of [[dark,15],['#fffdf2',busy?7:9]]){
+   film.strokeStyle=color;film.lineWidth=w;film.stroke(icon)
+ }
+ film.restore()
+ if(hits)drawBlastPearls(film,hits,dark)
+ if(glint>.03){
+   film.translate(36,-43)
+   film.scale(glint,glint)
+   film.fillStyle='#ffffdf'
+   film.fill(new Path2D('M0 -20 Q2 -2 15 0 Q2 2 0 20 Q-2 2 -15 0 Q-2 -2 0 -20'))
+ }
+ film.restore()
+}
+
+// Each pearl stands for one distinct pocket, including the source and relays.
+function drawBlastPearls(ctx,hits,dark){
+  ctx.save()
+  const pearl=(x,y,r)=>{
+    ctx.beginPath()
+    ctx.arc(x,y,r+1.9,0,Math.PI*2)
+    ctx.fillStyle=dark
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(x,y,r,0,Math.PI*2)
+    ctx.fillStyle='#ffdf62'
+    ctx.fill()
+    ctx.strokeStyle='#fff9d2'
+    ctx.lineWidth=1.7
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(x-r*.26,y-r*.34,r*.34,0,Math.PI*2)
+    ctx.fillStyle='#fff'
+    ctx.fill()
+  }
+  if(hits<=6){
+    const step=Math.min(.48,2.12/Math.max(1,hits-1))
+    for(let i=0;i<hits;i++){
+      const angle=(i-(hits-1)/2)*step
+      pearl(51*Math.sin(angle),51*Math.cos(angle),hits===6?8.2:9.5)
+    }
+  }else{
+    const rows=Math.ceil(hits/20)
+    for(let row=0;row<rows;row++){
+      const count=Math.min(20,hits-20*row)
+      const radius=58-row*14
+      const step=Math.min(.36,Math.PI*2/count)
+      for(let i=0;i<count;i++){
+        const angle=(i-(count-1)/2)*step
+        pearl(radius*Math.sin(angle),radius*Math.cos(angle),Math.min(7,radius*step*.35))
+      }
+    }
+  }
+  ctx.restore()
+}
+
 const tokenArt={
   stamp:['#b63632','#fff4d6','M-33 -24H33V24H-33Z M-33 -23L0 2L33 -23 M-33 24L-9 -1 M33 24L9 -1'],
   heart:['#942143','#ff5c73','M0 31C-72 -15 -19 -45 0 -17C19 -45 72 -15 0 31Z'],
@@ -1225,7 +1352,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
           tear(c.i,c.x,c.y,73,t,false)
           scope(()=>{
             g.globalAlpha=1-pose.collapse**2
-            drawPocket(g,c,game.material,false,pose,pose.charge)
+            const ranks=game.arrows && game.rings.find(r=>r.i===c.i)?.ranks
+            if(ranks)drawArrowBubble(g,c,ranks,pose.depth,1-.35*pose.collapse)
+            else drawPocket(g,c,game.material,false,pose,pose.charge)
           })
           return
         }
@@ -1336,7 +1465,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       drawRewards(g, game, art, t, reduced)
       // Keep the full-pressure finish bright even over a dark toy.
       for(const c of cells){
-        if(!game.isGold(c.i) || game.presses.has(c.i)) continue
+        if(game.arrows || !game.isGold(c.i) || game.presses.has(c.i)) continue
         const age=t-game.chargedAt[c.i]
         if(waiting(c)) continue
         const level=game.charge[c.i]
@@ -1353,7 +1482,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       // The air front inflates only the next pockets in the scheduled sequence.
       for(const [i,due] of game.pending){
         const q=clamp(1-(due-t)/105)
-        if(q && !game.presses.has(i)) drawPocket(g,cells[i],game.material,false,null,game.charge[i],3.35*q*q)
+        if(q && !game.arrows?.[i] && !game.presses.has(i)) drawPocket(g,cells[i],game.material,false,null,game.charge[i],3.35*q*q)
       }
       for(const r of game.rings){
         const age=t-r.t
@@ -1384,7 +1513,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const c = cells[press.cell]
       if (frames[c.i] >= 12 || giant?.tiles.includes(c.i)) continue
       if (scene) {
-        drawPocket(g,c,game.material,false,filmPose(game,c.i,t,reduced),game.charge[c.i])
+        if(!game.arrows?.[c.i])drawPocket(g,c,game.material,false,filmPose(game,c.i,t,reduced),game.charge[c.i])
         continue
       }
       const pose = surfacePose(game.deformation(press, t), elastic, t)
@@ -1395,9 +1524,21 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       })
       if (press.id != null) touchPoint(press)
     }
+    if(scene && game.arrows)for(const c of cells){
+      if(!game.arrows[c.i] || game.isFlat(c.i) || game.crushedAt.has(c.i))continue
+      if(!reduced && t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs)continue
+      const age=t-game.chargedAt[c.i]
+      const ranks=game.arrows[c.i], full=ranks.includes(3)
+      const pulse=!reduced && full ? .035+.016*sin(t*.024):0
+      const pending=game.pending.get(c.i)
+      const swell=reduced?0:.08*sin(Math.PI*clamp(age/330))+(pending ? .07*clamp(1-(pending-t)/105):0)
+      const pose=filmPose(game,c.i,t,reduced)
+      const glint=reduced || pose.depth?0:Math.max(0,Math.cos(t*.003-c.col*1.18-c.row*.84))**8
+      drawArrowBubble(g,c,ranks,pose.depth,1+pulse+swell,glint,game.forecast(c.i))
+    }
     if(giant) drawGiant(g,game,t,reduced,game.isFlat(24),filmPose(game,24,t,reduced))
     // The number includes the initial pocket. Recompute only after a wave settles.
-    if(scene && !game.pending.size && !game.finishing && !Number.isFinite(game.claimAt)){
+    if(scene && !game.arrows && !game.pending.size && !game.finishing && !Number.isFinite(game.claimAt)){
       for(const c of cells){
         const big=giant && c.i===24
         if(!(big?giant.air>=3:game.isGold(c.i)))continue
@@ -1532,6 +1673,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         if(wave<1) profile.collapse=(1-wave)**3
       }
       if(giant && sample.i===24 && !game.isFlat(24)) profile.charge=giant.air
+      const ranks=game.arrows && (game.arrows[sample.i] || game.rings.find(r=>r.i===sample.i)?.ranks)
+      if(ranks)profile.palette=arrowPalette(ranks)
       label(game,t,profile,reduced,boxPose)
       prizeConfetti(output,game,t,reduced)
       if(game.stamp && rolled===1) drawStamp(output,game,t,reduced)

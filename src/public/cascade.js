@@ -238,10 +238,16 @@ export class Cascade extends Game {
     this.second=layout.second
     this.prizes=this.second?[this,this.second]:[this]
     this.prizeSlots=this.second && !layout.left ? [this.second,this] : this.prizes
-    this.total=this.prizes.length*9
+    this.total=this.prizes.reduce((sum,p)=>sum+p.cover.length,0)
     this.scoreKey=this.level
     this.preFlat=layout.flat
     for(const i of this.preFlat) this.popAt[i]=-1000000
+    this.arrows=!this.extraMode && this.cfg.directional?.enabled ? Array(n).fill(null) : null
+    this.arrowDue=0
+    if(this.arrows){
+      const firstMask=this.spawnArrow(-Infinity)
+      this.spawnArrow(-Infinity,firstMask)
+    }
     this.save()
     if (!first && !fresh && !advancing) this.sound('inflate',this.refillDelay(0)+this.cfg.motion.inflateMs)
   }
@@ -285,6 +291,7 @@ export class Cascade extends Game {
     const prizes=second?[primary,second]:[primary]
     const flat=new Set()
     const flatten=i=>flat.add(i)
+    let protectedPath=[]
     if(level===6){
       // The four central squares share one membrane and one pressure reservoir.
       const tiles=[24,25,31,32]
@@ -305,7 +312,7 @@ export class Cascade extends Game {
       // Leave one intact bridge between the two halves of the Hard sheet.
       const maze=level===4
       const bridge=maze?choose([24,31]):hard?(1+Math.floor(random()*6))*7+3:-1
-      const protectedPath=hard?[bridge-1,bridge,bridge+1]:[]
+      protectedPath=hard?[bridge-1,bridge,bridge+1]:[]
       if(hard) for(const c of cells) if(c.col===3 && c.i!==bridge) flatten(c.i)
       for(const p of prizes){
         const edge=p.cover.slice(1).filter(i=>!protectedPath.includes(i))
@@ -354,8 +361,41 @@ export class Cascade extends Game {
         choose(rim).mark='moon'
       }
     }
+    // Select an intact 2x2 quadrant inside the duck's original reserved area.
+    if(!this.extraMode && this.cfg.directional?.enabled)for(const p of prizes){
+      if(p.toy!==0)continue
+      const blocks=[0,-1,-cols,-cols-1].map(offset=>{
+        const i=p.center+offset
+        return [i,i+1,i+cols,i+cols+1]
+      })
+      const clear=blocks.filter(block=>block.every(i=>!flat.has(i)))
+      const block=choose(clear.length?clear:blocks)
+      // Relocate any overlapping pre-flats without blocking the bridge.
+      for(const i of block)if(flat.delete(i)){
+        flatten(choose(p.cover.filter(j=>!flat.has(j) && !block.includes(j) && !protectedPath.includes(j))))
+      }
+      p.cover=block
+      p.center=p.cover[0]
+    }
     for(const p of prizes) p.spot=choose(p.cover.filter(i=>!flat.has(i)))
     return {grid,primary,second,left,flat}
+  }
+  get untilColor(){
+    const every=this.cfg.directional.spawnEvery
+    return every-this.moves%every
+  }
+  distanceToPrize(i,prize=null){
+    const a=this.cells[i]
+    let distance=Infinity
+    for(const p of this.prizes){
+      if(prize && p!==prize)continue
+      for(const j of p.cover){
+        if(this.isFlat(j))continue
+        const b=this.cells[j]
+        distance=Math.min(distance,Math.max(Math.abs(a.col-b.col),Math.abs(a.row-b.row)))
+      }
+    }
+    return distance
   }
   get totalMoves(){return this.firstMoves+this.moves}
   get openedCover() {
@@ -454,6 +494,69 @@ export class Cascade extends Game {
     }
     return super.deformation(press,t)
   }
+  setArrow(i,ranks,t){
+    this.arrows[i]=ranks
+    this.charge[i]=2+Math.max(...ranks)
+    this.chargedAt[i]=t
+    this.forecasts.fill(0)
+  }
+  axisBetween(i,j){
+    const a=this.cells[i], b=this.cells[j]
+    return a.row===b.row?0:a.col===b.col?1:(b.col-a.col)*(b.row-a.row)>0?2:3
+  }
+  spawnArrow(t,exclude=0){
+    const options=this.cells.filter(c=>this.available(c.i) && !this.arrows[c.i])
+    if(!options.length)return
+    const axes=i=>this.neighbors(i).filter(j=>this.available(j)).map(j=>1<<this.axisBetween(i,j))
+    const useful=options.filter(c=>axes(c.i).length)
+    const {i}=choose(useful.length?useful:options)
+    const pool=[1,2,4,8,3].filter(m=>m!==exclude)
+    const adjacent=axes(i)
+    const viable=pool.filter(m=>adjacent.some(a=>a&m))
+    const mask=choose(viable.length?viable:pool)
+    this.setArrow(i,[1,2,4,8].map(bit=>Number(!!(mask&bit))),t)
+    return mask
+  }
+  pumpArrows(i,t){
+    let highest=0
+    for(const j of this.neighbors(i)){
+      if(!this.arrows[j] || this.pending.has(j) || this.isFlat(j))continue
+      const ranks=this.arrows[j].slice()
+      let axis=this.axisBetween(i,j)
+      if(ranks[axis]===3)axis=ranks.includes(0)?ranks.indexOf(0):ranks.findIndex(n=>n<3)
+      if(axis<0)continue
+      ranks[axis]++
+      this.setArrow(j,ranks,t)
+      this.streams.push({from:i,to:j,t,added:1})
+      highest=Math.max(highest,this.charge[j])
+    }
+    return highest
+  }
+  fireArrows(i,ranks,t,wave){
+    const a=this.cells[i]
+    let fired=false
+    for(const c of this.cells){
+      const dx=Math.abs(c.col-a.col),dy=Math.abs(c.row-a.row)
+      if(dx && dy && dx!==dy)continue
+      const rank=ranks[this.axisBetween(i,c.i)]
+      if(!rank || (rank<3 && Math.max(dx,dy)>rank) || !this.available(c.i))continue
+      this.waves.set(c.i,wave)
+      this.pending.set(c.i,t+this.cfg.directional.waveMs)
+      fired=true
+    }
+    if(fired)this.sound('cascade')
+  }
+  countSqueeze(){
+    this.moves++
+    if(this.arrows && this.moves%this.cfg.directional.spawnEvery===0)this.arrowDue++
+  }
+  settleArrows(t){
+    if(this.pending.size || this.exhausted || this.finishing || Number.isFinite(this.claimAt))return
+    while(this.arrowDue>0){
+      this.arrowDue--
+      this.spawnArrow(t)
+    }
+  }
   available(i) {
     return !this.giant?.tiles.includes(i) && !this.isFlat(i) && !this.pending.has(i) && this.presses.get(i)?.id == null
   }
@@ -465,7 +568,7 @@ export class Cascade extends Game {
         Number.isFinite(this.claimAt) || !(big?this.giant.air>=3:this.isGold(i))) return 0
     if(this.forecasts[i])return this.forecasts[i]
     const sim=Object.assign(Object.create(this),{
-      forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
+      arrows:this.arrows?.slice(),spawnArrow(){},forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
       second:this.second && {...this.second}, giant:this.giant && {...this.giant},
       pending:new Map(),waves:new Map(),presses:new Map(),rings:[],streams:[],
       note(){},sound(){},cancelHolds(){},claim(t){this.claimAt=t}
@@ -505,6 +608,11 @@ export class Cascade extends Game {
       highest=a.air
       this.streams.push({from:i,to:24,t,added:amount})
     }
+    if(this.arrows){
+      highest=Math.max(highest,this.pumpArrows(i,t))
+      if(highest)this.sound('airTransfer',highest)
+      return
+    }
     for(const j of this.neighbors(i)){
       if(this.challenge?.chapter===2 && this.cells[i].row!==this.cells[j].row && this.cells[i].col!==this.cells[j].col)continue
       if(this.giant?.tiles.includes(j) || this.isFlat(j) || this.pending.has(j) || this.charge[j]>=this.maxAir) continue
@@ -536,16 +644,19 @@ export class Cascade extends Game {
     const target=this.prizes.find(p=>p.cover.includes(i))
     const hit=!!target
     const nearToy=press && this.prizes.find(p=>{
+      if(this.arrows)return this.distanceToPrize(i,p)===1
       const b=this.cells[p.center]
       return Math.max(Math.abs(a.col-b.col),Math.abs(a.row-b.row))===2
     })
     const near=!hit && !!nearToy
     const prize=target || nearToy
     const bonus=press && !gold && hit && !this.opened(target)
+    const ranks=this.arrows?.[i]
+    if(this.arrows)this.arrows[i]=null
     this.charge[i]=0
     this.lastPocket=i
     this.pending.delete(i)
-    if (press && !this.endless && !Number.isFinite(this.claimAt)) this.moves++
+    if (press && !this.endless && !Number.isFinite(this.claimAt)) this.countSqueeze()
     super.pop(i,t,press,Math.min(9,wave.hits))
     if(press || wave.hits>1) this.sound('filmSnap',i,power,2*a.col/(this.cols-1)-1,press?1:0)
     if(gold || t-this.lastFold>190){
@@ -553,13 +664,16 @@ export class Cascade extends Game {
       this.sound('carton',gold?1:press?.silver ? .46 : .28)
     }
     const left=this.cells.length-this.count
-    this.rings.push({i,t,power,manual:!!press,chain:press?.chain || wave.hits})
+    this.rings.push({i,t,power,ranks,manual:!!press,chain:press?.chain || wave.hits})
     if(hit && this.claimAt===-Infinity){
       target.reactAt=t
       // A cascade is one discovery, not a new message for every bubble.
       if(t-this.hitNoticeAt>=3000) this.hitNoticeAt=t
     }
-    if (gold && (press || this.difficulty)) {
+    if(ranks){
+      if(!press)this.relayAt=t
+      this.fireArrows(i,ranks,t,wave)
+    } else if (gold && (press || this.difficulty)) {
       if(power>=4 && (press || !this.mega || t-this.mega.t>420)){
         this.mega={i,t,power}
         this.sound('mega',power)
@@ -581,9 +695,9 @@ export class Cascade extends Game {
         this.pending.set(j,t+(this.difficulty?72:95)*(k+1))
       })
       if(targets.length) this.sound('cascade')
-    } else if (press || (a.firm && !this.giant) || a.mark==='stamp') {
+    } else if (press || (!this.arrows && ((a.firm && !this.giant) || a.mark==='stamp'))) {
       this.transfer(i,t,bonus || a.firm || a.mark==='stamp'?2:1)
-      if(bonus && this.streams.some(s=>s.from===i && s.added===2)) this.bonusAt=t
+      if(!this.arrows && bonus && this.streams.some(s=>s.from===i && s.added===2)) this.bonusAt=t
     }
     if(!Number.isFinite(this.claimAt)){
       const notice=text=>{this.specialText=text;this.specialAt=t;this.sound('turn')}
@@ -618,7 +732,7 @@ export class Cascade extends Game {
       this.aftershock={i,t,hits:wave.hits}
       this.sound('waveEnd',wave.hits)
     }
-    for(const j of this.neighbors(i)){
+    if(!this.arrows)for(const j of this.neighbors(i)){
       if(!this.difficulty && this.isGold(j) && !this.neighbors(j).some(k=>!this.isFlat(k) && !this.pending.has(k))) this.charge[j]=0
     }
     if(this.challenge?.chapter===1 && !this.partyGift && hit && this.opened(target)===9){
@@ -648,6 +762,7 @@ export class Cascade extends Game {
       this.cancelHolds(t)
       if(!this.pending.size) this.retryAt=t+430
     }
+    if(this.arrowDue)this.settleArrows(t)
     if (!left) {
       this.complete=true
       this.finishAt=t
@@ -689,7 +804,7 @@ export class Cascade extends Game {
   burstGiant(t,press){
     const a=this.giant
     if(!press || a.air<3) return
-    if(!this.endless && !this.finishing) this.moves++
+    if(!this.endless && !this.finishing) this.countSqueeze()
     if(this.exhausted) this.cancelHolds(t)
     for(const i of a.tiles) this.popAt[i]=t
     this.lastSnap=t
@@ -709,6 +824,7 @@ export class Cascade extends Game {
     })
     if(targets.length) this.sound('cascade')
     else if(this.exhausted) this.retryAt=t+430
+    if(this.arrowDue)this.settleArrows(t)
   }
   rollProgress(t) {
     if(t<=this.rollAt) return 0
@@ -744,7 +860,7 @@ export class Cascade extends Game {
     if (!this.pending) return
     if(this.giant && t>=this.stirAt && !this.finishing && !this.exhausted && !Number.isFinite(this.claimAt)){
       this.stirAt=t+4800
-      const p=choose(this.prizes.filter(p=>this.opened(p)<9))
+      const p=choose(this.prizes.filter(p=>this.opened(p)<p.cover.length))
       if(p && t-this.lastSnap>750){
         p.stir=t
         this.sound('toyNear',p.toy)

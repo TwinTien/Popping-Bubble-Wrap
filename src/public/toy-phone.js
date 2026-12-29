@@ -10,6 +10,59 @@ export function lidTurns(game,t){
   return game.remaining
 }
 
+function paintColorTimer(g,game,t,reduced){
+  const left=game.untilColor, every=game.cfg.directional.spawnEvery
+  g.save()
+  g.translate(475,0)
+  g.beginPath()
+  g.roundRect(-110,-102,220,204,38)
+  g.fillStyle='#fff2c5'
+  g.fill()
+  g.strokeStyle='#874518'
+  g.lineWidth=6
+  g.stroke()
+  g.save()
+  g.translate(-44,-21)
+  if(!reduced && left===1){
+    const pulse=1+.07*Math.sin(t/135)
+    g.scale(pulse,pulse)
+  }
+  const hue=g.createLinearGradient(-40,-42,37,44)
+  for(const [i,color] of ['#9af7ff','#209ee3','#9851ed','#ff6789'].entries())hue.addColorStop(i/3,color)
+  g.beginPath()
+  g.arc(0,0,49,0,Math.PI*2)
+  g.fillStyle=hue
+  g.fill()
+  g.strokeStyle='#473578'
+  g.lineWidth=5
+  g.stroke()
+  g.beginPath()
+  g.ellipse(-19,-30,15,6,-.5,0,Math.PI*2)
+  g.fillStyle='white'
+  g.fill()
+  g.strokeStyle='white'
+  g.lineWidth=9
+  g.lineJoin=g.lineCap='round'
+  g.stroke(new Path2D('M-30 3H30M-14 -12L-30 3L-14 18M14 -12L30 3L14 18'))
+  g.restore()
+  g.fillStyle=left===1?'#b93917':'#663316'
+  g.font='1000 97px system-ui'
+  g.textAlign='center'
+  g.textBaseline='middle'
+  g.fillText(String(left),53,-22)
+  const step=184/every
+  for(let k=0;k<every;k++){
+    g.beginPath()
+    g.roundRect(-92+k*step+3,49,step-6,29,10)
+    g.fillStyle=k<every-left?'#16bea2':'#d7ad79'
+    g.fill()
+    g.strokeStyle='#845324'
+    g.lineWidth=4
+    g.stroke()
+  }
+  g.restore()
+}
+
 function paintTurns(g,n,sea,night){
   const low=n!==null && n<=3
   const dark=low?'#801c12':'#62300c'
@@ -187,6 +240,7 @@ export function createParcelLabel(g,art){
     g.translate(765+9*wobble,lidY)
     g.rotate(.052*wobble)
     const turns=lidTurns(game,t)
+    if(game.arrows){g.translate(-90,0);g.scale(.77,.82)}
     if(turns!==lastCount){
       changedAt=Number.isFinite(lastCount) && Number.isFinite(turns) ? t : -Infinity
       lastCount=turns
@@ -200,6 +254,7 @@ export function createParcelLabel(g,art){
     }
     badge(g,game.extraMode+String(turns),[-128,-120,256,252],ctx=>paintTurns(ctx,turns,sea,night),523,lidY)
     g.restore()
+    if(game.arrows && turns!==null)paintColorTimer(g,game,t,reduced)
     g.translate(cardOffset,0)
     const count=game.prizeSlots.length
     const slotX=k=>-89+(k-(count-1)/2)*100, size=count===1?142:92
@@ -281,7 +336,8 @@ export function createParcelLabel(g,art){
       const p=1-(1-u)**3
       const x=765+(sx-540)*zoom,y=1360+(sy-960)*zoom
       const source=game.prizeSlots.findIndex(q=>q.toy===id)
-      const start=676+cardOffset+(source-(count-1)/2)*100
+      const origin=cardOffset+slotX(source)
+      const start=765+(game.arrows?origin*.77-90:origin)
       const size=(sy>900?144:167)*(1+.24*Math.sin(Math.PI*u)+.12*Math.sin(3*Math.PI*u))
       g.save()
       if(sy>900) hinge(1338,pose.bottom*p)

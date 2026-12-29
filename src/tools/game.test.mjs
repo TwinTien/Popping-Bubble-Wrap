@@ -947,8 +947,10 @@ test('magnifier follows the last hold, closes on release and lingers after a pop
   assert.equal(lens(pop + tuning.magnifier.holdMs + tuning.magnifier.closeMs),null)
 })
 
+// Isolate the classic air rules still used by the side modes.
+const classicTuning={...tuning,directional:{enabled:false}}
 function trial(level=0, sound) {
-  const game = new Cascade(tuning,sound)
+  const game = new Cascade(classicTuning,sound)
   game.level=level
   game.sheet(0,true)
   game.update(410)
@@ -1366,7 +1368,7 @@ test('the roller pops only intact pockets once in row order, preserving score',(
 })
 
 function parcelGame(d,sound){
-  const g=new Cascade(tuning,sound)
+  const g=new Cascade(classicTuning,sound)
   g.level=[0,1,3][d]
   g.sheet(0,true)
   g.popAt.fill(Infinity); g.preFlat.clear()
@@ -2431,4 +2433,137 @@ test('all chapter effects generate finite, distinct, non-silent samples',()=>{
     signatures.add(data.slice(50,100).join())
   }
   assert.equal(signatures.size,28)
+})
+
+function arrowBoard(){
+  const g=new Cascade(tuning)
+  g.sheet(0,true)
+  g.arrows.fill(null)
+  g.charge.fill(0)
+  return g
+}
+
+test('each story sheet opens with two distinct playable colors, side modes use air',()=>{
+  const g=new Cascade(tuning)
+  for(let level=0;level<7;level++){
+    g.playMode('',0,level)
+    const colors=g.cells.filter(c=>g.arrows[c.i])
+    assert.equal(colors.length,2)
+    assert.notDeepEqual(...colors.map(c=>g.arrows[c.i]))
+    for(const {i} of colors)assert.ok(g.available(i))
+  }
+  g.awake=true
+  for(const mode of ['relax','mystery']){
+    g.playMode(mode,0)
+    assert.equal(g.arrows,null)
+    assert.ok(!g.charge.some(Boolean))
+  }
+  g.startChallenge(0,0)
+  assert.equal(g.arrows,null)
+  g.startChallenge(0,0,'2026-12-28')
+  assert.equal(g.arrows,null)
+})
+
+test('a direct squeeze pumps only immediate colored neighbors in all four axes',()=>{
+  const g=arrowBoard()
+  for(const i of [6,7,8,11,13,16,17,18,2])g.setArrow(i,[1,0,0,0],0)
+  g.pop(12,500,{silver:true})
+  for(const i of [11,13])assert.deepEqual(g.arrows[i],[2,0,0,0])
+  for(const i of [7,17])assert.deepEqual(g.arrows[i],[1,1,0,0])
+  for(const i of [6,18])assert.deepEqual(g.arrows[i],[1,0,1,0])
+  for(const i of [8,16])assert.deepEqual(g.arrows[i],[1,0,0,1])
+  assert.deepEqual(g.arrows[2],[1,0,0,0])
+  assert.equal(g.streams.length,8)
+})
+
+test('second rank reaches two spaces and full rank crosses gaps without wrapping',()=>{
+  const g=arrowBoard()
+  g.setArrow(11,[1,0,0,0],0)
+  g.pop(10,400,{silver:true})
+  assert.equal(g.forecast(11),3)
+  g.pop(12,800,{silver:true})
+  assert.equal(g.arrows[11][0],3)
+  g.pop(11,1200,{silver:true})
+  assert.deepEqual([...g.pending.keys()],[13,14])
+})
+
+test('a fourth squeeze resolves a crossing chain once before adding one new color',()=>{
+  const g=arrowBoard()
+  g.moves=3
+  g.setArrow(7,[0,1,0,0],0)
+  g.setArrow(12,[1,1,0,0],0)
+  g.setArrow(13,[1,0,0,0],0)
+  g.setArrow(19,[0,1,0,0],0)
+  const before=JSON.stringify(g.arrows)
+  assert.equal(g.forecast(7),7)
+  assert.equal(g.forecast(13),7)
+  assert.equal(g.moves,3)
+  assert.equal(JSON.stringify(g.arrows),before)
+  g.pop(7,500,{silver:true})
+  assert.equal(g.arrows.filter(Boolean).length,3)
+  for(const t of [605,710,815])g.update(t)
+  assert.equal(g.pending.size,0)
+  assert.equal(g.count,7)
+  assert.equal(g.moves,4)
+  assert.equal(g.arrows.filter(Boolean).length,2)
+  assert.deepEqual(g.arrows[19],[0,1,0,0])
+  assert.equal(g.streams.length,0)
+})
+
+test('the last manual turn can win through a free directional relay',()=>{
+  const g=arrowBoard()
+  const i=g.center
+  for(const j of g.cover)if(j!==i && j!==i+1 && j!==i+g.cols)g.popAt[j]=10
+  g.moves=g.limit-1
+  g.setArrow(i+g.cols,[0,1,0,0],0)
+  g.setArrow(i,[1,0,0,0],0)
+  g.pop(i+g.cols,500,{silver:true})
+  assert.equal(g.canRetry(2000),false)
+  g.update(605)
+  g.update(710)
+  assert.ok(Number.isFinite(g.claimAt))
+  assert.equal(g.moves,g.limit)
+  assert.equal(g.arrows.filter(Boolean).length,0)
+})
+
+test('story ducks occupy four intact tiles and other toys retain nine',()=>{
+  const g=new Cascade(tuning)
+  for(const level of [0,3,6]){
+    const layout=g.makeLayout(level,level===6)
+    const prizes=[layout.primary,layout.second].filter(Boolean)
+    const duck=prizes.find(p=>p.toy===0)
+    const i=duck.center,w=layout.grid.cols
+    assert.deepEqual(duck.cover,[i,i+1,i+w,i+w+1])
+    assert.ok(duck.cover.every(j=>!layout.flat.has(j)&&!layout.grid.giant?.tiles.includes(j)))
+    for(const p of prizes)if(p!==duck)assert.equal(p.cover.length,9)
+  }
+  g.playMode('',0,3)
+  assert.equal(g.total,13)
+  g.awake=true
+  g.playMode('relax',0)
+  assert.equal(g.total,9)
+})
+
+test('distance follows the nearest still covered tile including diagonals',()=>{
+  const g=arrowBoard()
+  g.cover=[12,13,17,18]
+  assert.equal(g.distanceToPrize(0),2)
+  assert.equal(g.distanceToPrize(6),1)
+  g.pop(12,500,{silver:true})
+  assert.equal(g.distanceToPrize(0),3)
+  assert.equal(g.distanceToPrize(6),2)
+  for(const i of [13,17,18])g.pop(i,500+i*400,{silver:true})
+  assert.equal(g.progressCount,4)
+  assert.ok(Number.isFinite(g.claimAt))
+})
+
+test('lid counts manual squeezes and resets when a new color arrives',()=>{
+  const g=arrowBoard()
+  assert.equal(g.untilColor,4)
+  const misses=g.cells.filter(c=>!g.cover.includes(c.i))
+  for(let k=0;k<4;k++){
+    g.pop(misses[k].i,500+k*400,{silver:true})
+    assert.equal(g.untilColor,[3,2,1,4][k])
+    assert.equal(g.arrows.filter(Boolean).length,k===3?1:0)
+  }
 })

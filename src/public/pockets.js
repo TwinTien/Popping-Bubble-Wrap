@@ -105,7 +105,7 @@ export function filmPose(game,i,t,reduced){
 export function drawPocketProfile(ctx,material,pose){
   const [base,ink,light,mid,low,spent]=skins[material]
   const {charge,depth=0,tension=0,collapse=0}=pose
-  const edge=charge>=3?'#ae561d':ink
+  const edge=pose.palette?.[2] ?? (charge>=3?'#ae561d':ink)
   const h=1-collapse
   ctx.save()
   ctx.translate(31,24)
@@ -148,9 +148,10 @@ export function drawPocketProfile(ctx,material,pose){
   if(charge){
     ctx.globalAlpha*=[0,.14,.43,1,1,1][charge]
     const warm=ctx.createLinearGradient(0,crest,0,10)
-    warm.addColorStop(0,'#fff8ad')
-    warm.addColorStop(.55,charge===5?'#ff4832':charge===4?'#ff9022':'#ffbe35')
-    warm.addColorStop(1,charge===5?'#c22917':charge===4?'#e5560e':'#ff8416')
+    const colors=pose.palette ?? ['#fff8ad',charge===5?'#ff4832':charge===4?'#ff9022':'#ffbe35',charge===5?'#c22917':charge===4?'#e5560e':'#ff8416']
+    warm.addColorStop(0,colors[0])
+    warm.addColorStop(.55,colors[1])
+    warm.addColorStop(1,colors[2])
     ctx.fillStyle=warm
     ctx.fill(dome)
   }

@@ -1,5 +1,6 @@
 {
   "freePlay": true,
+  "directional": {"enabled": true, "spawnEvery": 4, "waveMs": 105},
   "gameplayOnly": false,
   "ending": {
     "duration": 17.2,

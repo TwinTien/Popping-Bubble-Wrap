@@ -6,12 +6,18 @@ import { filmArea, toyNames, parcels } from './cascade.js'
 
 const spacing = 156.55
 
-// Only the alpha silhouette passes through the wrapper, even at 8/9.
+function prizeOrigin(board,prize){
+  const c=board.cells[prize.center]
+  if(prize.cover.length!==4)return c
+  return {x:c.x+spacing/2,y:c.y+spacing/2,col:c.col+.5,row:c.row+.5}
+}
+
+// Only the alpha silhouette passes through the wrapper.
 const revealLayers = new WeakMap()
 function underFilm(game,image) {
-  const center=game.cells[game.center]
+  const key=game.cells[game.center], center=prizeOrigin(game,game)
   const opened=game.openedCover
-  const cached=revealLayers.get(center)
+  const cached=revealLayers.get(key)
   if(cached?.opened===opened) return cached.layer
   // Only the diffuse shadow needs a blur. Reuse it as more pockets open.
   const layer=cached?.layer ?? document.createElement('canvas')
@@ -20,7 +26,7 @@ function underFilm(game,image) {
   g.save()
   g.clearRect(0,0,240,240)
   g.scale(.5,.5)
-  const extent=spacing*2.68, inset=(480-extent)/2
+  const extent=spacing*(game.cover.length===4?1.86:2.68), inset=(480-extent)/2
   g.filter='blur('+((11-opened*.75)/2)+'px)'
   g.drawImage(image,inset,inset,extent,extent)
   g.filter='none'
@@ -39,11 +45,42 @@ function underFilm(game,image) {
     g.fillRect(x-45,y-45,90,90)
   }
   g.restore()
-  revealLayers.set(center,{opened,layer})
+  revealLayers.set(key,{opened,layer})
   return layer
 }
 
+// Bake the soft ink once per digit, like the toy silhouette under the film.
+const clueShadows=new Map()
+function clueShadow(distance){
+  if(!clueShadows.has(distance)){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=144
+    const ink=tile.getContext('2d')
+    ink.textAlign='center'
+    ink.textBaseline='middle'
+    ink.font='1000 88px system-ui,sans-serif'
+    ink.filter='blur(3.6px)'
+    ink.fillStyle='rgba(8,6,5,.44)'
+    ink.fillText(String(distance),72,75)
+    clueShadows.set(distance,tile)
+  }
+  return clueShadows.get(distance)
+}
+
 export function drawRewards(ctx,game,art,t,reduced) {
+  if(game.arrows && !Number.isFinite(game.claimAt) && !game.finishing){
+    ctx.save()
+    for(const c of game.cells){
+      const i=c.i
+      if(!game.isFlat(i) || game.preFlat.has(i) || game.giant?.tiles.includes(i) ||
+         game.prizes.some(p=>p.cover.includes(i)))continue
+      const distance=game.distanceToPrize(i)
+      if(!Number.isFinite(distance))continue
+      ctx.globalAlpha=reduced?1:clamp((t-game.popAt[i]-70)/145)
+      ctx.drawImage(clueShadow(distance),c.x-72,c.y-72)
+    }
+    ctx.restore()
+  }
   for(const prize of game.prizes) drawShadow(ctx,game,prize,art,t,reduced)
   if(reduced)return
   drawStreams(ctx,game,t)
@@ -53,7 +90,7 @@ export function drawRewards(ctx,game,art,t,reduced) {
 export function toyResponse(board,prize,t,reduced){
   const rest={x:0,y:0,turn:0,squash:0}
   if(reduced || !board.opened(prize)) return rest
-  const center=board.cells[prize.center], id=prize.toy
+  const center=prizeOrigin(board,prize), id=prize.toy
   let x=0,y=0,turn=0,squash=0
   for(const r of board.rings){
     const u=(t-r.t)/450
@@ -74,14 +111,14 @@ export function toyResponse(board,prize,t,reduced){
 
 function drawShadow(ctx,board,prize,art,t,reduced){
   const game=prize===board ? board : Object.assign(Object.create(board),prize)
-  const at=game.cells[game.center]
+  const at=prizeOrigin(game,game)
   ctx.save()
   if(game.openedCover>0 && t<game.revealAt){
     const toy = underFilm(game,art[game.toy])
     const motion=toyResponse(board,prize,t,reduced)
     const elapsed=t-game.reactAt
     const idle=reduced || elapsed<600 ? 0 : Math.sin(Math.PI*clamp(((elapsed-600)%3200)/580))**2
-    const almost=!reduced && game.openedCover===8 && !Number.isFinite(board.claimAt)
+    const almost=!reduced && game.openedCover===game.cover.length-1 && !Number.isFinite(board.claimAt)
     const hop=almost?Math.sin(Math.PI*clamp((elapsed-100)/480))**2:0
     const wiggle=(idle+hop)*Math.sin(elapsed*[.016,.044,.021,.013,.032,.035,.024][game.toy])
     ctx.translate(at.x+motion.x+wiggle*(almost?20:board.giant?15:4),at.y+motion.y-idle*(game.toy===2?13:4)-hop*19)
@@ -168,7 +205,7 @@ export function prizeConfetti(ctx,game,t,reduced){
   if(finale) return confettiAt(ctx,765,1360,t-game.claimAt,78)
   if(t<game.revealAt || t>=game.arrival) return
   game.prizes.forEach((prize,k)=>{
-    const x=spotlightX(game,game.cells[prize.center])
+    const x=spotlightX(game,prizeOrigin(game,prize))
     confettiAt(ctx,x,1270,t-game.revealAt-105-k*650,game.second?42:70)
   })
 }
@@ -345,7 +382,7 @@ export function giftRoute(u){
 
 function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const age=t-game.revealAt-delay
-  const c=game.cells[prize.center], w=filmArea.w/game.cols,h=filmArea.h/game.rows
+  const c=prizeOrigin(game,prize), w=filmArea.w/game.cols,h=filmArea.h/game.rows
   const x=filmArea.x+(c.col+.5)*w, y=filmArea.y+(c.row+.5)*h
   const flight=game.arrival-game.liftAt-(game.second?650:0)
   // The first toy waits for the other to spring up, then they bump.
@@ -418,6 +455,10 @@ function playHint(game,t){
   if(game.level>=5 && t-game.startAt<1700 && !game.moves) return tr('Lớp ')+game.layer+'/2 • '+tr('Tìm đồ chơi')
   if(game.giant && !game.isFlat(24)) return tr(game.giant.air>=3?'Giữ bóng lớn!':'Bóp quanh bóng lớn')
   if(!game.count || (!game.level && !game.moves && !game.endless)) return tr('Nhấn giữ một bóng đến khi nổ')
+  if(game.arrows){
+    if(!game.arrows.some(Boolean))return tr(game.progressCount?'Bóp quanh bóng mờ':'Tìm đồ chơi')
+    return tr(game.streams.length || game.moves%2===0?'Giữ bóng màu để nổ lan':'Bóp cạnh bóng màu để nâng cấp')
+  }
   if(game.charge.includes(5)) return tr('Bóp bóng đỏ để nổ lớn')
   if(game.charge.includes(4)) return tr('Bóp bóng cam để nổ lan')
   if(game.charge.includes(3)) return tr('Bóp bóng vàng để nổ lan')

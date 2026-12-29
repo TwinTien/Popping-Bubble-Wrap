@@ -366,6 +366,9 @@ async function boot() {
     select(['left','right'].includes(saved)?saved:'center')
   }
   const basicHelp=el('airHelp').textContent
+  const toyTip=el('toyHelp').textContent
+  const retryTip=el('retryScore').nextElementSibling
+  const retryText=retryTip.textContent
   const storyHelp=el('parcelHelp').textContent
   const stampHelp=document.createElement('p')
   el('parcelHelp').after(stampHelp)
@@ -379,8 +382,14 @@ async function boot() {
     el('chest').classList.remove('earned')
     el('parcelMode').classList.toggle('long',game.difficulty===1 || !!game.giant)
     el('parcelMode').textContent=(game.giant?tr('Siêu khó'):[tr('Dễ'),tr('Trung bình'),tr('Khó')][game.difficulty])+' '+(game.level+1)+'/'+parcels.length+' ▾'
-    el('goalText').textContent=game.giant?tr('3 món trong 2 lớp'):game.second?tr('18 ô của hai món'):tr('9 ô')
+    el('goalText').textContent=game.giant?tr('3 món trong 2 lớp'):game.total===4?tr('4 ô'):game.total===13?tr('13 ô của hai món'):game.second?tr('18 ô của hai món'):tr('9 ô')
     el('airHelp').textContent=game.level===5?tr('Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.'):game.giant?tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.'):game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
+    if(game.arrows){
+      const extra=game.giant || game.level===5?' '+el('airHelp').textContent:''
+      el('airHelp').textContent=tr('Bóp bóng thường kề bóng màu để thêm hướng. Lặp cùng hướng để vươn 2 ô rồi xuyên cả hàng, cột hoặc đường chéo. Bóng màu kích nổ nhau theo mũi tên. Cứ 4 lượt thêm 1 bóng màu.')+extra
+    }
+    el('toyHelp').textContent=game.arrows?tr('Số dưới ô xẹp cho biết còn cách phần đồ chơi chưa mở gần nhất bao nhiêu ô, tính cả đường chéo. Số cạnh bóng màu trên nắp là số lượt còn lại để có bóng màu mới.'):toyTip
+    retryTip.textContent=game.arrows?tr('Bóp bóng thường cạnh bóng màu để thêm hướng. Giữ bóng màu để nổ theo mũi tên.'):retryText
     el('goalText').parentElement.hidden=game.endless
     el('toyHelp').hidden=!game.prizes.length
     if(game.extraMode){
@@ -760,7 +769,7 @@ async function boot() {
       stampHelp.hidden=!!game.extraMode
       stampHelp.textContent=tr('Tem vàng')+' ≤ '+goldLimits[game.level]+tr(' lượt')+' · '+tr('Tem bạc')+' ≤ '+silverLimits[game.level]+tr(' lượt')
     }
-    practice.hidden=!help || !scene
+    practice.hidden=!help || !scene || !!game.arrows
     if(!practice.hidden) replayLesson()
     el('overlay').hidden = false
     el('overlay').querySelector('h1').textContent = help ? tr('Cách chơi') : tr('Tạm dừng')
