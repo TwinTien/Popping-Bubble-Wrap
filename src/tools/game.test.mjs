@@ -1183,17 +1183,17 @@ test('spreading out costs one move per pocket, with no random full clear',()=>{
   assert.equal(g.moves,4)
 })
 
-test('six sheets collect seven toys with separate best scores before Expert',()=>{
+test('the first six story boxes collect all seven toys with separate scores',()=>{
   let data
   const store={getItem:()=>data,setItem:(_,s)=>{data=s}}
   const g=new Cascade(tuning,undefined,store)
-  const order=[[0],[1],[2],[3,0],[4,1],[5,6]]
+  const order=[[0],[1,4],[2],[3],[4,1],[5,6]]
   for(let k=0;k<6;k++){
     g.sheet(0)
     assert.equal(g.level,k)
-    assert.deepEqual(g.prizes.map(p=>p.toy),k===5?[5]:order[k])
+    assert.deepEqual(g.prizes.map(p=>p.toy),order[k])
     assert.equal(g.cells.length,[30,42,42,56,56,56][k])
-    assert.equal(g.preFlat.size,[0,5,7,11,12,14][k])
+    assert.equal(g.preFlat.size,[0,0,0,0,0,0][k])
     assert.equal(g.progressCount,0)
     let time=1000
     for(const p of g.prizes){
@@ -1204,22 +1204,10 @@ test('six sheets collect seven toys with separate best scores before Expert',()=
         for(let j=0;j<8;j++) g.update(time+=600)
       }
     }
-    if(k===5){
-      const before=g.moves
-      assert.equal(g.best[5],undefined)
-      g.sheet(time)
-      assert.equal(g.totalMoves,before)
-      assert.equal(g.remaining,7)
-      assert.equal(g.toy,6)
-      for(const i of g.cover){
-        if(!g.isFlat(i)) squeeze(g,i,time)
-        for(let j=0;j<8;j++) g.update(time+=600)
-      }
-    }
     assert.equal(g.progressCount,g.total)
     assert.ok(g.moves<=g.limit)
     assert.equal(g.best[k],g.totalMoves)
-    assert.equal(g.found.size,k===5?7:k+1)
+    assert.equal(g.found.size,[1,3,4,5,5,7][k])
   }
   const saved=new Cascade(tuning,undefined,store)
   assert.equal(saved.found.size,7)
@@ -2448,6 +2436,82 @@ test('all chapter effects generate finite, distinct, non-silent samples',()=>{
   assert.equal(signatures.size,28)
 })
 
+function guidedBoard(storage){
+  const g=new Cascade(tuning,()=>{},storage)
+  g.enableTutorial()
+  g.sheet(0,true)
+  return g
+}
+function tapGuide(g,i,t,cancelled=false){
+  const c=g.cells[i]
+  g.down(t,c.x,c.y,1)
+  g.up(t+30,1,cancelled)
+}
+test('duck tutorial accepts three taps and reveals two, three, then four squares',()=>{
+  const g=guidedBoard()
+  assert.equal(g.arrows.filter(Boolean).length,1)
+  assert.ok(g.arrows[g.guideTarget])
+  tapGuide(g,0,100)
+  tapGuide(g,g.guideTarget,200,true)
+  assert.equal(g.moves,0)
+  tapGuide(g,g.guideTarget,300)
+  assert.equal(g.guideTarget,null)
+  tapGuide(g,g.cover[2],350)
+  g.update(600)
+  assert.equal(g.openedCover,2)
+  assert.equal(g.moves,1)
+  tapGuide(g,g.guideTarget,700)
+  assert.equal(g.openedCover,3)
+  tapGuide(g,g.guideTarget,800)
+  assert.equal(g.openedCover,4)
+  assert.equal(g.moves,3)
+  assert.ok(g.found.has(0))
+  assert.equal(g.guiding,false)
+  g.sheet(g.arrival+1200)
+  assert.equal(g.level,1)
+  assert.equal(g.arrows.filter(Boolean).length,0)
+  assert.equal(g.guiding,true)
+})
+test('replaying level one keeps the tutorial unless explicitly skipped',()=>{
+  const data=new Map()
+  const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+  const g=guidedBoard(storage)
+  const cover=g.cover.slice()
+  for(const t of [100,500,900]){
+    g.update(t)
+    tapGuide(g,g.guideTarget,t)
+  }
+  assert.ok(Number.isFinite(g.claimAt))
+  g.playMode('',5000,0)
+  for(const board of [g,guidedBoard(storage)]){
+    assert.equal(board.guiding,true)
+    assert.deepEqual(board.cover,cover)
+    assert.equal(board.guideTarget,cover[0])
+    assert.equal(board.arrows.filter(Boolean).length,1)
+  }
+})
+
+test('skipping the duck guide keeps opened cells and allows normal input on later visits',()=>{
+  const data=new Map()
+  const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+  const g=guidedBoard(storage)
+  tapGuide(g,g.guideTarget,100)
+  g.update(500)
+  g.dismissTutorial(510)
+  assert.equal(g.openedCover,2)
+  assert.equal(g.moves,1)
+  assert.equal(g.guideTarget,null)
+  const cell=g.cells[0]
+  g.down(600,cell.x,cell.y,1)
+  g.up(1000,1)
+  assert.ok(g.isFlat(0))
+  const next=guidedBoard(storage)
+  assert.equal(next.guiding,false)
+  assert.deepEqual(next.cover,g.cover)
+  assert.equal(next.arrows.filter(Boolean).length,1)
+  assert.deepEqual(next.arrows[next.cover[0]],[1,0,0,0])
+})
+
 function arrowBoard(){
   const g=new Cascade(tuning)
   g.sheet(0,true)
@@ -2456,13 +2520,218 @@ function arrowBoard(){
   return g
 }
 
-test('each story sheet opens with two distinct playable colors, side modes use air',()=>{
+test('gold rims follow each discovered toy across story and side modes',()=>{
   const g=new Cascade(tuning)
-  for(let level=0;level<7;level++){
+  g.awake=true
+  const starts=[...parcels.map((_,level)=>()=>g.playMode('',0,level)),
+    ()=>g.playMode('relax',0),()=>g.playMode('mystery',0),
+    ()=>g.startChallenge(0,0),()=>g.startChallenge(0,0,'2026-12-29')]
+  for(const start of starts){
+    start()
+    assert.deepEqual(g.goldRims,[])
+    for(const prize of g.prizes.slice().reverse()){
+      const i=prize.cover.find(j=>!g.isFlat(j))
+      g.pop(i,100)
+      const expected=g.prizes.filter(p=>p.cover.some(j=>g.popAt[j]===100))
+        .flatMap(p=>p.cover.filter(j=>!g.isFlat(j)))
+      assert.deepEqual(g.goldRims,expected)
+      assert.ok(g.goldRims.length>0)
+    }
+    g.sheet(500,true)
+    assert.deepEqual(g.goldRims,[])
+  }
+})
+
+test('level two teaches 3, 2, 1 and a diagonal hit, then allows free taps without colors',()=>{
+  const g=guidedBoard()
+  g.playMode('',0,1)
+  assert.equal(g.limit,tuning.distanceTutorial.limit)
+  assert.equal(g.hasColors,false)
+  assert.equal(g.preFlat.size,0)
+  tapGuide(g,0,50)
+  assert.equal(g.moves,0)
+  let t=200
+  const path=[]
+  for(const distance of [3,2,1]){
+    const i=g.guideTarget
+    path.push(i)
+    tapGuide(g,i,t)
+    assert.ok(g.isFlat(i))
+    assert.equal(g.distanceToPrize(i),distance)
+    t+=400
+  }
+  assert.deepEqual(g.goldRims,[])
+  const hit=g.guideTarget
+  tapGuide(g,hit,t)
+  assert.equal(g.distanceToPrize(path[2]),2)
+  assert.equal(g.goldRims.length,3)
+  assert.equal(g.cover.filter(i=>!g.isFlat(i)).length,3)
+  assert.deepEqual(path.map(i=>g.clues[i]),[3,2,1])
+  assert.equal(g.openedCover,1)
+  assert.equal(g.guiding,true)
+  for(const i of g.cover){
+    if(i!==hit)tapGuide(g,i,t+=400)
+    assert.deepEqual(path.map(j=>g.clues[j]),[3,2,1])
+    assert.equal(g.goldRims.length,4-g.openedCover)
+    assert.equal(g.arrows.some(Boolean),false)
+    assert.equal(g.charge.some(Boolean),false)
+  }
+  assert.equal(Number.isFinite(g.claimAt),false)
+  assert.equal(g.guiding,true)
+  assert.deepEqual(g.goldRims,[])
+  const clue=g.guideTarget
+  assert.equal(g.distanceToPrize(clue,g.second),1)
+  tapGuide(g,g.second.center,t+=400)
+  assert.equal(g.moves,7)
+  tapGuide(g,clue,t+=400)
+  assert.equal(g.clues[clue],1)
+  assert.equal(g.guiding,false)
+  assert.equal(g.guideTarget,null)
+  assert.equal(g.secondHint,true)
+  assert.deepEqual(g.goldRims,[])
+  for(const i of g.second.cover)tapGuide(g,i,t+=400)
+  assert.equal(g.secondHint,false)
+  assert.ok(Number.isFinite(g.claimAt))
+  assert.equal(g.moves,12)
+  g.sheet(g.arrival+1200)
+  assert.equal(g.level,2)
+  assert.equal(g.clues.some(Boolean),false)
+  assert.equal(g.arrows.filter(Boolean).length,0)
+  assert.equal(g.guiding,true)
+  assert.ok(g.upgradeLevel)
+})
+
+test('level three creates a nearby arrow, adds an axis and leaves two gold corners',()=>{
+  const g=guidedBoard()
+  g.playMode('',0,2)
+  assert.equal(g.total,9)
+  assert.equal(g.count,0)
+  tapGuide(g,g.center,50)
+  assert.equal(g.moves,0)
+  let last
+  for(let n=0;n<3;n++){
+    assert.equal(g.arrows.some(Boolean),false)
+    assert.equal(g.untilColor,3-n)
+    last=g.guideTarget
+    tapGuide(g,last,100+n*500)
+  }
+  assert.ok(g.neighbors(last).includes(g.center))
+  assert.deepEqual(g.arrows[g.center],[1,0,0,0])
+  tapGuide(g,g.guideTarget,1700)
+  assert.deepEqual(g.arrows[g.center],[1,1,0,0])
+  assert.equal(g.guideTarget,g.center)
+  tapGuide(g,g.guideTarget,2200)
+  g.update(2550)
+  assert.equal(g.guiding,false)
+  assert.equal(g.goldRims.length,2)
+  for(const i of g.goldRims)tapGuide(g,i,3000+g.moves*400)
+  assert.ok(Number.isFinite(g.claimAt))
+  g.sheet(g.arrival+1200)
+  assert.equal(g.level,3)
+  assert.equal(g.guiding,false)
+})
+
+test('skipping the merged lesson preserves the color and allows unrestricted taps',()=>{
+  const g=guidedBoard()
+  g.playMode('',0,2)
+  for(let i=0;i<3;i++)tapGuide(g,g.guideTarget,100+i*400)
+  g.dismissTutorial(1300)
+  assert.deepEqual(g.arrows[g.center],[1,0,0,0])
+  assert.equal(g.guideTarget,null)
+  tapGuide(g,0,1600)
+  assert.ok(g.isFlat(0))
+  g.sheet(2300)
+  assert.equal(g.guiding,false)
+  assert.equal(g.arrows.some(Boolean),false)
+})
+
+test('level two stays colorless after Skip, retries and replay',()=>{
+  const g=guidedBoard()
+  g.playMode('',0,1)
+  tapGuide(g,g.guideTarget,100)
+  g.dismissTutorial(200)
+  const before=g.cover
+  for(const i of [0,1,2,3,4,5,7,8,9,10])tapGuide(g,i,300+i*200)
+  assert.equal(g.moves,11)
+  tapGuide(g,g.center,2400)
+  assert.equal(g.openedCover,1)
+  assert.equal(g.goldRims.length,3)
+  assert.equal(g.arrows.some(Boolean),false)
+  g.sheet(3000)
+  assert.equal(g.guiding,false)
+  assert.deepEqual(g.cover,before)
+  assert.equal(g.arrows.some(Boolean),false)
+  g.awake=true
+  g.playMode('relax',4000)
+  g.sheet(4100)
+  assert.equal(g.arrows,null)
+  assert.equal(g.distanceLevel,null)
+})
+
+test('story boxes 6–12 have fixed masks, playable waves and a final choice of modes',t=>{
+  t.mock.method(Math,'random',()=>0)
+  const store=new Map()
+  const storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}
+  const g=new Cascade(tuning,undefined,storage)
+  g.playMode('',0,5)
+  for(const [level,difficulty,limit,sizes] of [
+    [6,0,18,[4,9]],[7,0,17,[9,4]],[8,1,16,[7,5]],[9,1,15,[6,6]],
+    [10,1,15,[7,8]],[11,2,14,[7,8]],[12,2,13,[9,7]]
+  ]){
+    assert.equal(g.level,level-1)
+    assert.equal(g.difficulty,difficulty)
+    assert.equal(g.limit,limit)
+    assert.equal(g.moreLayers,false)
+    assert.equal(g.guiding,false)
+    assert.equal(g.awake,false)
+    assert.equal(g.lastStorySheet,level===12)
+    assert.deepEqual(g.prizes.map(p=>p.cover.length),sizes)
+    const targets=g.prizes.flatMap(p=>p.cover)
+    assert.equal(new Set(targets).size,g.total)
+    assert.ok(targets.every(i=>g.cells[i] && !g.isFlat(i)))
+    const colors=g.cells.filter(c=>g.arrows[c.i]).map(c=>c.i)
+    let time=g.startAt+1000
+    for(const i of [...colors,...targets]){
+      if(g.isFlat(i))continue
+      const c=g.cells[i]
+      g.down(time,c.x,c.y,1)
+      g.up(time+50,1)
+      for(let j=0;j<10;j++)g.update(time+=200)
+    }
+    assert.equal(g.progressCount,g.total)
+    assert.ok(Number.isFinite(g.claimAt) && g.moves<=limit)
+    assert.equal(g.awake,level===12)
+    if(level<12)g.sheet(g.arrival+1500)
+  }
+  const restored=new Cascade(tuning,undefined,storage)
+  assert.equal(restored.level,11)
+  assert.equal(restored.awake,true)
+  const restarted=new Cascade(tuning,undefined,{...storage,removeItem:k=>store.delete(k)},true)
+  assert.equal(restarted.level,0)
+  assert.equal(restarted.awake,true)
+  for(const mode of ['relax','mystery']){
+    restored.playMode(mode,0)
+    assert.equal(restored.extraMode,mode)
+    assert.equal(restored.lastStorySheet,false)
+  }
+})
+
+test('a seven-box save keeps toys but starts the new route at box six',()=>{
+  const g=new Cascade(tuning,undefined,{getItem:()=>JSON.stringify({rules:4,awake:true,level:6,best:{4:9,6:19},found:[2,5]})})
+  assert.equal(g.level,5)
+  assert.equal(g.awake,false)
+  assert.deepEqual([...g.found],[2,5])
+  assert.equal(g.best[4],9)
+  assert.equal(g.best[6],undefined)
+})
+
+test('story lessons control the starting colors and side modes use air',()=>{
+  const g=new Cascade(tuning)
+  for(let level=0;level<12;level++){
     g.playMode('',0,level)
     const colors=g.cells.filter(c=>g.arrows[c.i])
-    assert.equal(colors.length,2)
-    assert.notDeepEqual(...colors.map(c=>g.arrows[c.i]))
+    assert.equal(colors.length,[1,0,0,1,1,1,2,1,2,2,1,2][level])
+    if(colors.length===2)assert.notDeepEqual(...colors.map(c=>g.arrows[c.i]))
     for(const {i} of colors)assert.ok(g.available(i))
   }
   g.awake=true
@@ -2500,6 +2769,78 @@ test('second rank reaches two spaces and full rank crosses gaps without wrapping
   assert.deepEqual([...g.pending.keys()],[13,14])
 })
 
+test('ten runs of each tutorial have identical layouts, targets and colors without random draws',t=>{
+  t.mock.method(Math,'random',()=>{throw Error('unexpected random draw')})
+  for(let level=0;level<3;level++){
+    let reference
+    for(let run=0;run<10;run++){
+      const g=guidedBoard()
+      g.playMode('',0,level)
+      const trace=[]
+      let time=0
+      while(!Number.isFinite(g.claimAt)){
+        const i=g.guideTarget ?? g.goldRims[0] ?? g.second?.center
+        assert.ok(Number.isInteger(i) && g.moves<g.limit)
+        trace.push(JSON.stringify([g.prizes.map(p=>[p.cover,p.spot]),[...g.preFlat],i,g.arrows,g.goldRims,g.clues]))
+        tapGuide(g,i,time+=600)
+        while(g.pending.size)g.update(Math.min(...g.pending.values()))
+      }
+      reference??=trace
+      assert.deepEqual(trace,reference)
+    }
+  }
+})
+
+test('boxes four and five are easy free practice even with tutorials enabled',()=>{
+  const g=guidedBoard()
+  for(const [level,sizes] of [[3,[6]],[4,[4,4]]]){
+    g.playMode('',0,level)
+    assert.equal(g.guiding,false)
+    assert.equal(g.tutorialBoard,false)
+    assert.equal(g.difficulty,0)
+    assert.deepEqual(g.prizes.map(p=>p.cover.length),sizes)
+    assert.equal(g.arrows.filter(Boolean).length,1)
+    tapGuide(g,0,500)
+    assert.ok(g.isFlat(0))
+  }
+})
+
+
+test('story levels four through seven award nearby colors on the third and sixth paid pops',()=>{
+  for(const level of [3,4,5,6]){
+    const g=new Cascade(tuning)
+    g.playMode('',0,level)
+    for(let n=1;n<=6;n++){
+      const i=g.cells.find(c=>g.available(c.i)&&!g.arrows[c.i]).i
+      const before=g.arrows.map(Boolean)
+      g.pop(i,n*500,{silver:true})
+      const added=g.cells.filter(c=>!before[c.i] && g.arrows[c.i])
+      assert.equal(added.length,n%3===0?1:0)
+      assert.equal(g.untilColor,3-n%3)
+      if(added.length){
+        const dist=c=>(c.row-g.cells[i].row)**2+(c.col-g.cells[i].col)**2
+        assert.equal(dist(added[0]),Math.min(...g.cells.filter(c=>g.available(c.i)&&!before[c.i]).map(dist)))
+      }
+    }
+  }
+})
+
+test('every fourth manual pop places a color at the nearest available pocket',()=>{
+  const g=arrowBoard()
+  for(const [n,i] of [0,1,2,3,20,21,22,23].entries())g.pop(i,500*n,{silver:true})
+  assert.equal(g.arrows.filter(Boolean).length,2)
+  for(const i of [3,23])assert.ok(g.neighbors(i).some(j=>g.arrows[j]))
+  const h=arrowBoard()
+  h.moves=3
+  for(const i of h.neighbors(4))h.popAt[i]=100
+  h.presses.set(2,{id:42})
+  h.setArrow(14,[0,1,0,0],100)
+  h.pop(4,500,{silver:true})
+  const added=h.arrows.findIndex((r,i)=>r && i!==14)
+  assert.ok([7,13].includes(added))
+  assert.equal(h.arrows[2],null)
+})
+
 test('a fourth squeeze resolves a crossing chain once before adding one new color',()=>{
   const g=arrowBoard()
   g.moves=3
@@ -2520,6 +2861,7 @@ test('a fourth squeeze resolves a crossing chain once before adding one new colo
   assert.equal(g.moves,4)
   assert.equal(g.arrows.filter(Boolean).length,2)
   assert.deepEqual(g.arrows[19],[0,1,0,0])
+  assert.ok(g.arrows[6] || g.arrows[8])
   assert.equal(g.streams.length,0)
 })
 
@@ -2539,9 +2881,9 @@ test('the last manual turn can win through a free directional relay',()=>{
   assert.equal(g.arrows.filter(Boolean).length,0)
 })
 
-test('story ducks occupy four intact tiles and other toys retain nine',()=>{
+test('story ducks and the level four rectangle start intact',()=>{
   const g=new Cascade(tuning)
-  for(const level of [0,3,6]){
+  for(const level of [0,6]){
     const layout=g.makeLayout(level,level===6)
     const prizes=[layout.primary,layout.second].filter(Boolean)
     const duck=prizes.find(p=>p.toy===0)
@@ -2551,7 +2893,10 @@ test('story ducks occupy four intact tiles and other toys retain nine',()=>{
     for(const p of prizes)if(p!==duck)assert.equal(p.cover.length,9)
   }
   g.playMode('',0,3)
-  assert.equal(g.total,13)
+  assert.equal(g.total,6)
+  assert.equal(g.prizes.length,1)
+  assert.equal(g.count,0)
+  assert.ok(g.prizes.every(p=>p.cover.every(i=>!g.isFlat(i))))
   g.awake=true
   g.playMode('relax',0)
   assert.equal(g.total,9)

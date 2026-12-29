@@ -2,6 +2,39 @@ import { drawPocket, drawMenuPocket } from './pockets.js'
 
 let locale = 'vi'
 const translations = {
+  'Đã mở 2 chế độ!':['Two modes unlocked!','已解锁两种模式！'],
+  ' ô của hai món':[' squares across two toys',' 格，包含两件玩具'],
+  'Tìm 2 món đồ':['Find both toys','找出两件玩具'],
+  'Trong hộp có 2 món. Chạm ô này để xem số gợi ý.':['Two toys are hidden here. Tap for a clue!','盒里有两件玩具。点这里查看数字！'],
+  'Tìm thấy rồi! Bóp 3 ô viền vàng để mở món đầu.':['Found it! Pop the 3 gold outlines to uncover the first toy.','找到了！捏破 3 个金边泡泡，打开第一件玩具。'],
+  'Còn 2 ô nữa để mở món đầu.':['Two more squares to uncover the first toy.','再开 2 格就能找到第一件玩具。'],
+  'Bóp ô cuối để mở món đầu!':['One more pop to uncover the first toy!','再捏一个就能找到第一件玩具！'],
+  'Còn một món nữa! Chạm ô này để xem số gợi ý.':['One toy left! Tap here for a clue.','还剩一件玩具！点这里查看数字。'],
+  'Số 1! Món thứ hai ở ngay bên cạnh. Tìm thử nhé!':['A 1! The second toy is right next to it. Can you find it?','数字 1！第二件玩具就在旁边。找找看吧！'],
+  'Mở đủ 4 ô của mỗi món để nhận cả hai.':['Uncover all 4 squares of each toy to collect both.','打开每件玩具的 4 格，就能同时获得两件玩具。'],
+  'Cứ 3 lần bóp, bóng màu mới xuất hiện gần ô thứ 3.':['Every third manual pop creates a color nearby.','每手动捏破3个泡泡，就会在第3个泡泡附近出现彩泡。'],
+  'Cứ 4 lần bóp, bóng màu mới xuất hiện gần ô thứ 4.':['Every fourth manual pop creates a color nearby.','每手动捏破4个泡泡，就会在第4个泡泡附近出现彩泡。'],
+  'Bóp 3 bóng để tạo 1 bóng màu.':['Pop 3 bubbles to get a colored one.','每捏破 3 个泡泡，就会出现一个彩色泡泡。'],
+  'Còn 2 lần bóp. Bóng nổ lan không tính.':['2 pops left. Chain reactions don’t count.','还要捏 2 次。连锁爆破不计数。'],
+  'Bóp ô thứ 3 này để tạo bóng màu bên cạnh!':['Pop this third bubble to create a colored one nearby!','捏破第 3 个泡泡，旁边就会出现彩色泡泡！'],
+  'Tạo bóng màu':['New color','生成彩泡'],
+  'Bóng màu mới':['New color','新彩泡'],
+  'Nâng cấp bóng':['Power up','升级泡泡'],
+  'Bóng màu vừa xuất hiện! Bóp ô dưới nó để thêm hướng dọc.':['A colored bubble! Pop just below it to add vertical arrows.','彩泡出现啦！捏破它下方的泡泡，增加竖向箭头。'],
+  'Giờ bóng màu nổ cả ngang và dọc. Bóp thử nhé!':['Now it pops across and down. Try it!','现在能横竖一起炸了。试试看！'],
+  'Chạm ô này để xem số gợi ý.':['Tap this bubble to reveal a number.', '点这个泡泡，看看数字提示。'],
+  'Số 3 nghĩa là đồ vật cách đây 3 ô.':['A 3 means the object is 3 steps away.', '数字 3 表示物品离这里有 3 格。'],
+  'Còn 2 ô! Số càng nhỏ, bạn càng gần.':['Only 2 steps away! Smaller means closer.', '只差 2 格！数字越小，离物品越近。'],
+  'Số 1 là ngay bên cạnh. Thử ô chéo này!':['A 1 means next door. Try this diagonal!', '数字 1 表示就在旁边。试试这个斜角！'],
+  'Tìm theo số':['Follow the numbers','跟着数字找'],
+  'Bóp ô viền vàng':['Pop the gold-rimmed bubbles','捏破金边泡泡'],
+  'Mở quanh bóng mờ':['Tap around the shadow','点开影子周围的泡泡'],
+  'Số cho biết khoảng cách đến ô đồ vật chưa mở gần nhất.':['Each number shows the distance to the nearest hidden part of the object.', '数字表示离物品未揭开部分最近的距离。'],
+  'Đi ngang, dọc hoặc chéo đều tính là một ô.':['One step can be sideways, up, down or diagonal.', '横、竖、斜走一步都算一格。'],
+  'Chạm ô này để tìm đồ vật ẩn giấu trong thùng.':['Tap here to find the hidden object in the box.', '点击这里，找出箱子里藏着的物品。'],
+  'Chạm ô này để mở thêm!':['Tap here to reveal more!', '点这里，继续揭开！'],
+  'Chạm ô cuối để mở quà!':['Tap the last bubble to open the gift!', '点最后一个泡泡，打开礼物！'],
+  'Tìm đồ vật':['Find the object','寻找物品'],
   'Thú cao su':['Squeaky pets','橡胶动物'],
   'Gà cao su':['Rubber hen','尖叫鸡'],
   'Heo hồng':['Piglet','小猪'],
@@ -134,7 +167,7 @@ const translations = {
  "Bóp quanh bóng lớn":["Pop around it","捏破大泡周围的气泡"],
  "Nổ chuỗi! +1 lượt":["Chain! +1 move","连爆！+1步"],
  "Trúng đồ chơi!":["Toy hit!","碰到玩具啦！"],
- "Bóp bóng thường kề bóng màu để thêm hướng. Lặp cùng hướng để vươn 2 ô rồi xuyên cả hàng, cột hoặc đường chéo. Bóng màu kích nổ nhau theo mũi tên. Cứ 4 lượt thêm 1 bóng màu.":["Pop a plain neighbor to add an axis. Repeat to reach two spaces, then the whole line. Arrows trigger other colors. A new color appears every 4 moves.","捏破相邻普通泡泡可增加方向。重复同一方向可延伸至两格，再贯穿整条直线。箭头会引爆其他彩泡。每4步增加一个彩泡。"],
+ "Bóp bóng thường kề bóng màu để thêm hướng. Lặp cùng hướng để vươn 2 ô rồi xuyên cả hàng, cột hoặc đường chéo. Bóng màu kích nổ nhau theo mũi tên.":["Pop a plain neighbor to add an axis. Repeat to reach two spaces, then the whole line. Arrows trigger other colors.","捏破相邻普通泡泡可增加方向。重复同一方向可延伸至两格，再贯穿整条直线。箭头会引爆其他彩泡。"],
  "Số dưới ô xẹp cho biết còn cách phần đồ chơi chưa mở gần nhất bao nhiêu ô, tính cả đường chéo. Số cạnh bóng màu trên nắp là số lượt còn lại để có bóng màu mới.":["Numbers under popped bubbles show the distance to the nearest covered part of a toy, including diagonals. The lid counts down moves to the next colored bubble.","瘪泡下的数字表示到最近未揭开玩具部分的格数，含对角线。盒盖上的数字表示距离出现新彩泡还有几步。"],
  "Bóp bóng thường cạnh bóng màu để thêm hướng. Giữ bóng màu để nổ theo mũi tên.":["Pop a plain neighbor to add a direction. Hold a color to fire its arrows.","捏破相邻普通泡泡来增加方向。按住彩泡可沿箭头引爆。"],
  "Bóp cạnh bóng màu để nâng cấp":["Pop next to a color to upgrade","捏旁边的泡泡升级彩泡"],
@@ -251,7 +284,6 @@ const translations = {
  " • Kéo dao sang phải để mở hộp": [" • Slide right to open", " • 向右拖动开箱"],
  "18 ô của hai món": ["18 bubbles across both toys", "两件玩具的 18 个气泡"],
  "4 ô": ["4 bubbles","4 个气泡"],
- "13 ô của hai món": ["13 bubbles across both toys","两件玩具的 13 个气泡"],
  "9 ô": ["9 bubbles", "9 个气泡"],
  "Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.": ["Gold, orange and red bubbles hold 3, 4 and 5 air units. They pop up to 5, 7 and 8 more. Flat bubbles block air and count once you hit the toy area.", "金、橙、红泡可储存 3、4、5 格气，最多连爆 5、7、8 个泡。扁泡会阻断气流，命中玩具区域后才计入其中的扁泡。"],
  "Bạn đã mở ": ["You opened ", "已打开 "],
@@ -351,6 +383,14 @@ export function practiceCluster(grid,width,height){
   return best
 }
 
+export function pointingHand(){
+  const hand=document.createElement('b')
+  hand.className='airHand'
+  hand.innerHTML='<svg viewBox="0 0 64 74"><g stroke="#713719" stroke-width="3.5" stroke-linejoin="round"><path fill="#ffcf93" d="M23 60 Q13 56 5 42 Q1 34 9 34 L18 39 V10 C18 1 30 1 30 10 V28 Q36 21 42 29 Q50 26 53 34 Q63 33 60 46 L55 61Z"/><path fill="#2fb9ad" d="M21 58 H56 V71 H21Z"/></g><path fill="#fff2d7" d="M21 11 Q24 3 27 11 V16 H21Z"/></svg>'
+  hand.setAttribute('aria-hidden','true')
+  return hand
+}
+
 export function airLesson(cells,burst,refill,win,reduced,previous=[],sound=()=>{},complete=()=>{}){
   if(cells.length<4) return
   const [hub,...ring]=cells
@@ -385,9 +425,7 @@ export function airLesson(cells,burst,refill,win,reduced,previous=[],sound=()=>{
       drawPocket(ctx,spot,0,charge<0,null,Math.max(0,charge))
     }
   })
-  const hand=document.createElement('b')
-  hand.className='airHand'
-  hand.innerHTML='<svg viewBox="0 0 64 74"><g stroke="#713719" stroke-width="3.5" stroke-linejoin="round"><path fill="#ffcf93" d="M23 60 Q13 56 5 42 Q1 34 9 34 L18 39 V10 C18 1 30 1 30 10 V28 Q36 21 42 29 Q50 26 53 34 Q63 33 60 46 L55 61Z"/><path fill="#2fb9ad" d="M21 58 H56 V71 H21Z"/></g><path fill="#fff2d7" d="M21 11 Q24 3 27 11 V16 H21Z"/></svg>'
+  const hand=pointingHand()
   const dots=document.createElement('b')
   dots.className='airDots'
   hub.append(dots)

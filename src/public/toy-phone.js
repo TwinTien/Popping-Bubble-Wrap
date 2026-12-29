@@ -11,7 +11,7 @@ export function lidTurns(game,t){
 }
 
 function paintColorTimer(g,game,t,reduced){
-  const left=game.untilColor, every=game.cfg.directional.spawnEvery
+  const left=game.untilColor, every=game.spawnEvery
   g.save()
   g.translate(475,0)
   g.beginPath()
@@ -240,7 +240,7 @@ export function createParcelLabel(g,art){
     g.translate(765+9*wobble,lidY)
     g.rotate(.052*wobble)
     const turns=lidTurns(game,t)
-    if(game.arrows){g.translate(-90,0);g.scale(.77,.82)}
+    if(game.hasColors){g.translate(-90,0);g.scale(.77,.82)}
     if(turns!==lastCount){
       changedAt=Number.isFinite(lastCount) && Number.isFinite(turns) ? t : -Infinity
       lastCount=turns
@@ -254,7 +254,7 @@ export function createParcelLabel(g,art){
     }
     badge(g,game.extraMode+String(turns),[-128,-120,256,252],ctx=>paintTurns(ctx,turns,sea,night),523,lidY)
     g.restore()
-    if(game.arrows && turns!==null)paintColorTimer(g,game,t,reduced)
+    if(game.hasColors && turns!==null)paintColorTimer(g,game,t,reduced)
     g.translate(cardOffset,0)
     const count=game.prizeSlots.length
     const slotX=k=>-89+(k-(count-1)/2)*100, size=count===1?142:92
@@ -337,7 +337,7 @@ export function createParcelLabel(g,art){
       const x=765+(sx-540)*zoom,y=1360+(sy-960)*zoom
       const source=game.prizeSlots.findIndex(q=>q.toy===id)
       const origin=cardOffset+slotX(source)
-      const start=765+(game.arrows?origin*.77-90:origin)
+      const start=765+(game.hasColors?origin*.77-90:origin)
       const size=(sy>900?144:167)*(1+.24*Math.sin(Math.PI*u)+.12*Math.sin(3*Math.PI*u))
       g.save()
       if(sy>900) hinge(1338,pose.bottom*p)

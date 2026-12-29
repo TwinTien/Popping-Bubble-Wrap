@@ -693,24 +693,27 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   function splitFor(cell) {
     const key = game.presses.get(cell) ?? cells[cell]
     if (tears.has(key)) return tears.get(key)
-    const half = 19 + Math.random() * 35
-    const angle = (Math.random() - 0.5) * Math.PI
-    const bend = (Math.random() - 0.5) * 16
-    const width = 3 + Math.random() * 3.5
+    // A fixed crease pattern per tutorial pocket keeps replays visually consistent.
+    let sample=cell
+    const variation=game.tutorialBoard ? ()=>((sample++*37+17)%101)/101 : Math.random
+    const half = 19 + variation() * 35
+    const angle = (variation() - 0.5) * Math.PI
+    const bend = (variation() - 0.5) * 16
+    const width = 3 + variation() * 3.5
     const segments = Math.round(half / 6) + 1
     const fold = new Path2D(), lower = new Path2D()
     const points = []
     fold.moveTo(-half, 0)
     lower.moveTo(-half, 0)
     for (let i = 1; i < segments; i++) {
-      const u = (i + Math.random() * 0.6 - 0.3) / segments
+      const u = (i + variation() * 0.6 - 0.3) / segments
       const x = (2 * u - 1) * half
       const taper = sin(Math.PI * u)
-      const y = bend * taper + (Math.random() - 0.5) * 6
-      const gap = width * taper * (0.65 + 0.7 * Math.random())
+      const y = bend * taper + (variation() - 0.5) * 6
+      const gap = width * taper * (0.65 + 0.7 * variation())
       fold.lineTo(x, y - gap)
       lower.lineTo(x, y + gap)
-      points.push({ x, y: y + gap, curl: taper * (2 + 5 * Math.random()) })
+      points.push({ x, y: y + gap, curl: taper * (2 + 5 * variation()) })
     }
     fold.lineTo(half, 0)
     lower.lineTo(half, 0)
@@ -1588,6 +1591,12 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         const c = cells[cell]
         releaseAir(cell, c.x, c.y, 73, t - game.popAt[cell], false)
       }
+    }
+    if(scene)for(const i of game.goldRims){
+      const {x,y}=cells[i]
+      circle(x,y,70,null,'#a25d0d',13)
+      circle(x,y,70,null,'#ffca24',9)
+      circle(x,y,67,null,'#fff6a6',3)
     }
     if(scene && t<game.rollAt) drawToyNotes(g,game,t,reduced)
     if (mode === 'wrong') {

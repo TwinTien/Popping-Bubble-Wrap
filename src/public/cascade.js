@@ -19,13 +19,33 @@ const neighborLists = new WeakMap()
 export const parcels=[
   [0],[1],[2],[3,0],[4,1],[5,6],[2,0,1]
 ]
-export const parcelLimits=[12,11,10,16,15,9,24]
-// Total paid presses, including both layers, before any chain refunds.
-export const goldLimits=[5,5,5,10,9,9,16]
-export const silverLimits=[8,8,7,13,12,12,21]
-export function stampRank(level,moves){
+// Coordinates are zero-based. Each mask is read left to right from its top left.
+const square=['##','##'], large=['###','###','###'], tall=['##','##','##']
+const cross=['.#.','###','.#.'], bell=['.#.','###','###'], round=['##.','###','.##']
+const wide=['###','###'], consoleShape=['###','###','#.#']
+const boards=[
+  // Practice one rectangular cover, then two small covers without a pointer.
+  {difficulty:0,limit:16,gold:8,silver:12,items:[[3,2,2,tall]],colors:[[3,2,1]]},
+  {difficulty:0,limit:15,gold:9,silver:12,items:[[4,2,1,square],[1,5,4,square]],colors:[[2,1,0]]},
+  // An opening wave on the smaller toy, then a large target across the box.
+  {difficulty:0,limit:18,gold:11,silver:15,items:[[5,1,1,square],[6,4,3,large]],colors:[[1,1,0]]},
+  {difficulty:0,limit:17,gold:10,silver:14,items:[[2,1,3,large],[0,5,1,square]],colors:[[2,4,1],[5,2,0]]},
+  // Shaped covers introduce gaps. The numbers always point to real tiles.
+  {difficulty:1,limit:16,gold:10,silver:13,items:[[3,4,1,bell],[1,1,4,cross]],colors:[[3,2,1]]},
+  {difficulty:1,limit:15,gold:10,silver:13,items:[[4,1,0,tall],[5,5,4,wide]],colors:[[2,2,0],[4,5,1]]},
+  {difficulty:1,limit:15,gold:10,silver:13,items:[[2,4,3,round],[6,0,1,consoleShape]],colors:[[3,3,2],[1,2,0]]},
+  // The last two boxes require waves to finish under budget.
+  {difficulty:2,limit:14,gold:9,silver:12,items:[[3,0,4,bell],[4,5,0,consoleShape]],colors:[[2,5,0]]},
+  {difficulty:2,limit:13,gold:9,silver:11,items:[[6,4,4,large],[2,1,0,round]],colors:[[2,2,0],[5,4,1]]}
+]
+export const storyParcels=[[0],[1,4],[2],...boards.map(b=>b.items.map(item=>item[0]))]
+export const storyDifficulty=[0,1,1,...boards.map(b=>b.difficulty)]
+export const parcelLimits=[12,11,10,...boards.map(b=>b.limit)]
+export const goldLimits=[5,5,7,...boards.map(b=>b.gold)]
+export const silverLimits=[8,8,9,...boards.map(b=>b.silver)]
+export function stampRank(level,moves,lesson=null){
   if(!Number.isInteger(level) || !goldLimits[level] || !Number.isInteger(moves) || moves<=0) return 0
-  return moves<=goldLimits[level]?3:moves<=silverLimits[level]?2:1
+  return moves<=(lesson?.gold??goldLimits[level])?3:moves<=(lesson?.silver??silverLimits[level])?2:1
 }
 const choose = arr => arr[Math.floor(Math.random()*arr.length)]
 // Optional chapters reuse the same grid, hit detection and toy art as the story.
@@ -51,6 +71,7 @@ function parcelRandom(key){
   for(const ch of key) state=(Math.imul(state,31)+ch.charCodeAt(0))>>>0
   return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
 }
+const levelGuideKey='pop.tutorial.duck.v1'
 const bonusKey='pop.extra.v1'
 const progressKey = 'boc-boc.collection.v1'
 
@@ -90,22 +111,26 @@ export class Cascade extends Game {
     }
     this.album.sets=this.collections.slice(1).map(ids=>[...ids])
     try {
-      if (reload) {
-        storage?.removeItem(progressKey)
+      const raw=storage?.getItem(progressKey)
+      if(reload)storage?.removeItem(progressKey)
+      const data=JSON.parse(raw || 'null')
+      // Reload restarts the run but keeps the modes earned in the twelve-box story.
+      if(reload){
+        this.awake=data?.rules===5 && data.awake===true
         return
       }
-      const data = JSON.parse(storage.getItem(progressKey))
       if(data?.rules===3){
         // The old eight-level route shares collectibles, but only the first score is comparable.
         data.level=0
         data.best={0:data.best?.[0]}
-      }else if(data?.rules!==4) return
-      this.awake=data.awake===true
-      for(let i=0;i<parcels.length;i++){
+      }else if(data?.rules!==4 && data?.rules!==5) return
+      const legacy=this.story && data.rules!==5
+      this.awake=!legacy && data.awake===true
+      for(let i=0;i<(legacy?5:this.route.length);i++){
         const score=data.best?.[i]
-        if(Number.isInteger(score) && score>0 && score<=(i===6?27:16)) this.best[i]=score
+        if(Number.isInteger(score) && score>0 && score<=(this.story?Math.max(16,parcelLimits[i]):i===6?27:16)) this.best[i]=score
       }
-      if(Number.isInteger(data.level) && parcels[data.level]) this.level=data.level
+      if(Number.isInteger(data.level) && this.route[data.level]) this.level=legacy?Math.min(5,data.level):data.level
       if(Array.isArray(data.found)) this.found=new Set(data.found.filter(i=>Number.isInteger(i)&&toyNames[i]))
     } catch { /* Storage is optional in private browsing. */ }
   }
@@ -114,7 +139,7 @@ export class Cascade extends Game {
   set found(ids){this.collections[this.book]=ids}
   get names(){return toySets[this.book].slice(1)}
   save() {
-    try { this.storage.setItem(progressKey, JSON.stringify({rules:4,awake:this.awake,level:this.extraMode?this.storyLevel:this.level,found:[...this.collections[0]],best:this.best})) }
+    try { this.storage.setItem(progressKey, JSON.stringify({rules:this.cfg.directional?.enabled?5:4,awake:this.awake,level:this.extraMode?this.storyLevel:this.level,found:[...this.collections[0]],best:this.best})) }
     catch { /* Keep the collection in memory. */ }
   }
   saveAlbum(){
@@ -144,10 +169,12 @@ export class Cascade extends Game {
     this.sheet(t,true)
   }
   get endless(){ return this.extraMode==='relax' }
-  get nextLevel(){ return this.moreLayers ? this.level : (this.level+1)%parcels.length }
+  get story(){return !this.extraMode && !!this.cfg.directional?.enabled}
+  get route(){return this.story ? storyParcels : parcels}
+  get nextLevel(){ return this.moreLayers ? this.level : (this.level+1)%this.route.length }
   get lowerLimit(){return 7}
-  get moreLayers(){ return this.level>=5 && this.layer===1 }
-  get lastStorySheet(){ return !this.extraMode && this.level===parcels.length-1 && !this.moreLayers }
+  get moreLayers(){ return !this.story && this.level>=5 && this.layer===1 }
+  get lastStorySheet(){ return !this.extraMode && this.level===this.route.length-1 && !this.moreLayers }
   advanceIfReady(t,reduced=false) {
     if(this.challenge && !this.moreLayers)return false
     if(!Number.isFinite(this.arrival) || t<this.arrival+(this.endless?220:1100) || this.pending.size) return false
@@ -172,6 +199,40 @@ export class Cascade extends Game {
     const u=Math.max(0,Math.min(1,(t-this.startAt)/this.spreadMs))
     return u*u*(3-2*u)
   }
+  isDuckLevel(level){
+    return level===0 && !this.extraMode && !!this.cfg.directional?.enabled && !!this.cfg.duckTutorial
+  }
+  distanceLesson(level){
+    return level===1 && !this.extraMode && this.cfg.directional?.enabled ? this.cfg.distanceTutorial : null
+  }
+  upgradeLesson(level){
+    return level===2 && !this.extraMode && this.cfg.directional?.enabled ? this.cfg.upgradeTutorial : null
+  }
+  get hasColors(){return !!this.arrows && !this.distanceLevel}
+  enableTutorial(){
+    this.guideEnabled=true
+    try { if(this.storage?.getItem(levelGuideKey)==='skipped') this.guideEnabled=false } catch {}
+  }
+  dismissTutorial(t){
+    if(!this.guiding && !this.secondHint)return
+    this.cancelHolds(t)
+    this.guiding=this.guideEnabled=false
+    try { this.storage?.setItem(levelGuideKey,'skipped') } catch { /* Session only. */ }
+  }
+  get secondHint(){
+    return this.distanceLevel && this.guideEnabled && this.moves===8 && this.openedCover===this.cover.length
+  }
+  get guideTarget(){
+    if(!this.guiding || this.pending.size) return null
+    if(this.upgradeLevel){
+      const i=this.center, w=this.cols
+      // Leave the center for the new horizontal arrow, then add a vertical axis.
+      return [i-w-1,i-w+1,i-1,i+w,i][this.moves] ?? null
+    }
+    if(this.distanceLevel && this.moves<3)return this.center-this.cols-3+this.moves
+    if(this.distanceLevel && this.openedCover===this.cover.length)return this.second.cover[1]+1
+    return this.cover.find(i=>!this.isFlat(i)) ?? null
+  }
   sheet(t, first = false, fresh = false) {
     this.readyAt=-Infinity
     this.spreadMs=0
@@ -179,6 +240,10 @@ export class Cascade extends Game {
     const uncover=advancing && this.moreLayers
     const level=!advancing ? this.level : this.extraMode==='mystery'
       ? choose([1,2,3,4].filter(n=>n!==this.level)) : this.nextLevel
+    this.distanceLevel=this.distanceLesson(level)
+    this.upgradeLevel=this.upgradeLesson(level)
+    this.tutorialBoard=this.isDuckLevel(level) || !!this.distanceLevel || !!this.upgradeLevel
+    this.guiding=!!this.guideEnabled && this.tutorialBoard
     // Activate the exact sheet seen underneath the roll, including its prize locations.
     const layout=(advancing && this.underlay) || this.makeLayout(level,uncover)
     this.underlay=null
@@ -205,7 +270,7 @@ export class Cascade extends Game {
     this.maxAir=5
     this.mega=this.highlights=null
     this.lastPocket=0
-    this.limit=uncover && this.level===5 ? this.lowerLimit : parcelLimits[this.level]
+    this.limit=uncover && this.level===5 ? this.lowerLimit : this.distanceLevel?.limit ?? (!this.story && this.level>=5 ? (this.level===5?9:24) : parcelLimits[this.level])
     if(this.challenge)this.limit=this.challenge.day?18:chapters[this.challenge.chapter][3][this.challenge.stage]
     this.specialAt=-Infinity
     this.specialText=''
@@ -243,8 +308,14 @@ export class Cascade extends Game {
     this.preFlat=layout.flat
     for(const i of this.preFlat) this.popAt[i]=-1000000
     this.arrows=!this.extraMode && this.cfg.directional?.enabled ? Array(n).fill(null) : null
-    this.arrowDue=0
-    if(this.arrows){
+    this.clues=this.arrows ? new Array(n) : null
+    this.arrowOrigins=[]
+    if(this.isDuckLevel(level)){
+      // One horizontal wave opens the top half of the duck.
+      this.setArrow(this.cover[0],[1,0,0,0],-Infinity)
+    }else if(layout.colors){
+      for(const [row,col,axis] of layout.colors)this.setArrow(row*this.cols+col,[0,1,2,3].map(i=>Number(i===axis)),-Infinity)
+    }else if(this.hasColors && !this.tutorialBoard){
       const firstMask=this.spawnArrow(-Infinity)
       this.spawnArrow(-Infinity,firstMask)
     }
@@ -265,6 +336,31 @@ export class Cascade extends Game {
     const material=task?.day?0:task?chapters[task.chapter][4]:this.endless ? 7 : this.extraMode==='mystery' ? 6 : [0,1,3][difficulty]
     const grid={level,difficulty,cols,rows,cells,material,giant:null}
     const hard=difficulty===2
+    // Story tutorials use authored layouts even on replay or after Skip.
+    const distance=this.distanceLesson(level)
+    const lesson=this.isDuckLevel(level) ? this.cfg.duckTutorial : distance || this.upgradeLesson(level)
+    if(lesson){
+      const prize=({row,col},toy)=>{
+        const center=row*cols+col
+        const cover=!this.upgradeLesson(level) ? [center,center+1,center+cols,center+cols+1]
+          : [center,...this.neighbors(center,cells)]
+        return {toy,center,cover,spot:center,reactAt:-Infinity,noteAt:-Infinity}
+      }
+      const primary=prize(lesson,storyParcels[level][0])
+      const second=distance ? prize(distance.second,storyParcels[level][1]) : null
+      return {grid,primary,second,left:true,flat:new Set(lesson.flat)}
+    }
+    const board=this.story && boards[level-3]
+    if(board){
+      const [primary,second]=board.items.map(([toy,row,col,mask])=>{
+        const cover=mask.flatMap((line,y)=>Array.from(line,(ch,x)=>ch==='#'?(row+y)*cols+col+x:null).filter(i=>i!==null))
+        const center=cover.length===4?cover[0]:cover[Math.floor(cover.length/2)]
+        return {toy,cover,center,spot:center,reactAt:-Infinity,noteAt:-Infinity}
+      })
+      grid.difficulty=board.difficulty
+      grid.material=[1,3,4][board.difficulty]
+      return {grid,primary,second,left:!second || primary.center%cols<second.center%cols,flat:new Set(),colors:board.colors}
+    }
     const left=random()<.5
     const place=(toy,side)=>{
       const row=level===6 ? choose(side?[2,5]:[1,6]) : 1+Math.floor(random()*(rows-2))
@@ -380,8 +476,12 @@ export class Cascade extends Game {
     for(const p of prizes) p.spot=choose(p.cover.filter(i=>!flat.has(i)))
     return {grid,primary,second,left,flat}
   }
+  get spawnEvery(){
+    const {earlySpawnEvery,spawnEvery}=this.cfg.directional
+    return this.level<2 ? earlySpawnEvery : spawnEvery
+  }
   get untilColor(){
-    const every=this.cfg.directional.spawnEvery
+    const every=this.spawnEvery
     return every-this.moves%every
   }
   distanceToPrize(i,prize=null){
@@ -404,6 +504,16 @@ export class Cascade extends Game {
   opened(p){
     if(!p.cover.some(i=>this.isFlat(i) && !this.preFlat.has(i))) return 0
     return p.cover.filter(i=>this.isFlat(i)).length
+  }
+  get goldRims(){
+    const cells=[]
+    if(Number.isFinite(this.claimAt))return cells
+    for(const prize of this.prizes){
+      // Each toy needs a real discovery, even if some pockets started flat.
+      if(!this.opened(prize))continue
+      for(const i of prize.cover)if(!this.isFlat(i))cells.push(i)
+    }
+    return cells
   }
   get mailCount(){
     return this.cells.filter(c=>c.mark==='stamp' && this.isFlat(c.i)).length
@@ -448,7 +558,18 @@ export class Cascade extends Game {
     }
     super.move(t,x,y,id)
   }
+  up(t,id,cancelled=false){
+    // Keep taps working when the player starts exploring without the hand.
+    if(this.story && !cancelled){
+      for(const hold of this.presses.values())if(hold.id===id)hold.duration=t-hold.start
+    }
+    super.up(t,id,cancelled)
+  }
   down(t,x,y,id) {
+    if(this.guiding){
+      const target=this.cells[this.guideTarget]
+      if(!target || Math.hypot(x-target.x,y-target.y)>78)return
+    }
     if(this.spreadProgress(t)<1 || this.exhausted || Number.isFinite(this.claimAt)) return
     const a=this.giant
     if(a){
@@ -504,16 +625,28 @@ export class Cascade extends Game {
     const a=this.cells[i], b=this.cells[j]
     return a.row===b.row?0:a.col===b.col?1:(b.col-a.col)*(b.row-a.row)>0?2:3
   }
-  spawnArrow(t,exclude=0){
-    const options=this.cells.filter(c=>this.available(c.i) && !this.arrows[c.i])
+  spawnArrow(t,exclude=0,origin=null){
+    let options=this.cells.filter(c=>this.available(c.i) && !this.arrows[c.i])
     if(!options.length)return
+    if(origin!==null){
+      // Use the paid pop, even if a relay finishes elsewhere. Never wrap across rows.
+      const from=this.cells[origin]
+      const distance=c=>(c.row-from.row)**2+(c.col-from.col)**2
+      const nearest=Math.min(...options.map(distance))
+      options=options.filter(c=>distance(c)===nearest)
+    }
     const axes=i=>this.neighbors(i).filter(j=>this.available(j)).map(j=>1<<this.axisBetween(i,j))
     const useful=options.filter(c=>axes(c.i).length)
-    const {i}=choose(useful.length?useful:options)
+    const candidates=useful.length?useful:options
+    // Break a nearest-cell tie in favor of the lesson's central pocket.
+    const focus=this.upgradeLevel && this.moves===3 ? this.center : null
+    const preferred=focus===null ? null : options.find(c=>c.i===focus)
+    const {i}=preferred || (this.tutorialBoard ? candidates[0] : choose(candidates))
     const pool=[1,2,4,8,3].filter(m=>m!==exclude)
     const adjacent=axes(i)
     const viable=pool.filter(m=>adjacent.some(a=>a&m))
-    const mask=choose(viable.length?viable:pool)
+    const masks=viable.length?viable:pool
+    const mask=this.tutorialBoard ? masks[0] : choose(masks)
     this.setArrow(i,[1,2,4,8].map(bit=>Number(!!(mask&bit))),t)
     return mask
   }
@@ -546,16 +679,13 @@ export class Cascade extends Game {
     }
     if(fired)this.sound('cascade')
   }
-  countSqueeze(){
+  countSqueeze(i){
     this.moves++
-    if(this.arrows && this.moves%this.cfg.directional.spawnEvery===0)this.arrowDue++
+    if(this.hasColors && this.moves%this.spawnEvery===0)this.arrowOrigins.push(i)
   }
   settleArrows(t){
     if(this.pending.size || this.exhausted || this.finishing || Number.isFinite(this.claimAt))return
-    while(this.arrowDue>0){
-      this.arrowDue--
-      this.spawnArrow(t)
-    }
+    while(this.arrowOrigins.length)this.spawnArrow(t,0,this.arrowOrigins.shift())
   }
   available(i) {
     return !this.giant?.tiles.includes(i) && !this.isFlat(i) && !this.pending.has(i) && this.presses.get(i)?.id == null
@@ -568,7 +698,7 @@ export class Cascade extends Game {
         Number.isFinite(this.claimAt) || !(big?this.giant.air>=3:this.isGold(i))) return 0
     if(this.forecasts[i])return this.forecasts[i]
     const sim=Object.assign(Object.create(this),{
-      arrows:this.arrows?.slice(),spawnArrow(){},forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
+      arrowOrigins:[],clues:null,arrows:this.arrows?.slice(),spawnArrow(){},forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
       second:this.second && {...this.second}, giant:this.giant && {...this.giant},
       pending:new Map(),waves:new Map(),presses:new Map(),rings:[],streams:[],
       note(){},sound(){},cancelHolds(){},claim(t){this.claimAt=t}
@@ -643,6 +773,8 @@ export class Cascade extends Game {
     const a=this.cells[i]
     const target=this.prizes.find(p=>p.cover.includes(i))
     const hit=!!target
+    // Keep each printed clue at its distance when the pocket burst.
+    if(this.clues && !hit)this.clues[i]=this.distanceToPrize(i)
     const nearToy=press && this.prizes.find(p=>{
       if(this.arrows)return this.distanceToPrize(i,p)===1
       const b=this.cells[p.center]
@@ -656,7 +788,7 @@ export class Cascade extends Game {
     this.charge[i]=0
     this.lastPocket=i
     this.pending.delete(i)
-    if (press && !this.endless && !Number.isFinite(this.claimAt)) this.countSqueeze()
+    if (press && !this.endless && !Number.isFinite(this.claimAt)) this.countSqueeze(i)
     super.pop(i,t,press,Math.min(9,wave.hits))
     if(press || wave.hits>1) this.sound('filmSnap',i,power,2*a.col/(this.cols-1)-1,press?1:0)
     if(gold || t-this.lastFold>190){
@@ -665,12 +797,14 @@ export class Cascade extends Game {
     }
     const left=this.cells.length-this.count
     this.rings.push({i,t,power,ranks,manual:!!press,chain:press?.chain || wave.hits})
+    if(this.guiding && this.distanceLevel && !hit && this.openedCover===this.cover.length)this.guiding=false
     if(hit && this.claimAt===-Infinity){
       target.reactAt=t
       // A cascade is one discovery, not a new message for every bubble.
       if(t-this.hitNoticeAt>=3000) this.hitNoticeAt=t
     }
     if(ranks){
+      if(this.upgradeLevel && i===this.center)this.guiding=false
       if(!press)this.relayAt=t
       this.fireArrows(i,ranks,t,wave)
     } else if (gold && (press || this.difficulty)) {
@@ -762,7 +896,7 @@ export class Cascade extends Game {
       this.cancelHolds(t)
       if(!this.pending.size) this.retryAt=t+430
     }
-    if(this.arrowDue)this.settleArrows(t)
+    if(this.arrowOrigins.length)this.settleArrows(t)
     if (!left) {
       this.complete=true
       this.finishAt=t
@@ -770,6 +904,7 @@ export class Cascade extends Game {
     }
   }
   claim(t){
+    this.guiding=false
     if(this.endless || (this.level===5 && this.moreLayers)) this.underlay=this.makeLayout(this.nextLevel,this.moreLayers)
     this.claimAt=t
     this.clutch=this.remaining===0
@@ -783,7 +918,7 @@ export class Cascade extends Game {
     const size=this.scoreKey
     if (!this.extraMode && !this.moreLayers && this.totalMoves>0){
       this.best[size]=Math.min(this.best[size]??Infinity,this.totalMoves)
-      this.stamp=stampRank(size,this.totalMoves)
+      this.stamp=stampRank(size,this.totalMoves,this.distanceLevel)
       this.stampPending=true
     }
     if(this.challenge && !this.moreLayers){
@@ -796,6 +931,7 @@ export class Cascade extends Game {
     const fresh=!this.found.has(this.toy)
     this.newStickers=this.prizes.filter(p=>!this.found.has(p.toy)).map(p=>p.toy)
     for(const p of this.prizes) this.found.add(p.toy)
+    if(this.lastStorySheet)this.awake=true
     if(this.challenge)this.saveAlbum()
     this.save()
     this.prizePending=true
@@ -804,7 +940,7 @@ export class Cascade extends Game {
   burstGiant(t,press){
     const a=this.giant
     if(!press || a.air<3) return
-    if(!this.endless && !this.finishing) this.countSqueeze()
+    if(!this.endless && !this.finishing) this.countSqueeze(a.i)
     if(this.exhausted) this.cancelHolds(t)
     for(const i of a.tiles) this.popAt[i]=t
     this.lastSnap=t
@@ -824,7 +960,7 @@ export class Cascade extends Game {
     })
     if(targets.length) this.sound('cascade')
     else if(this.exhausted) this.retryAt=t+430
-    if(this.arrowDue)this.settleArrows(t)
+    if(this.arrowOrigins.length)this.settleArrows(t)
   }
   rollProgress(t) {
     if(t<=this.rollAt) return 0

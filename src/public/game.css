@@ -336,7 +336,7 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 #intro .blade:hover, .blade:active { box-shadow: none; background: transparent; transform: none; }
 .blade:active { cursor: grabbing; }
 .scenery.night ~ .boc:has(#intro:not([hidden])) { background:#071f30; }
-.boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#action,#back,#resume,#reset,#retrySheet) {
+.boc #action, .boc #nextParcel, .boc :is(#pause,#sound,#help,#parcelMode,#skipGuide,#action,#back,#resume,#reset,#retrySheet) {
   --face:linear-gradient(#ffe976,#ffca37 43%,#f49719 92%,#e47b10);
   background:var(--thread) center/100% 100% no-repeat,
     radial-gradient(ellipse 1.25cqw .54cqw at 18% 16%,#fffac8,transparent),var(--face);
@@ -383,6 +383,34 @@ body:has(:is(#overlay, #settings, #shelf, #outOfMoves, #packages):not([hidden]))
 }
 #playDock:has(#parcelMode[hidden]),.between #playDock{visibility:hidden}
 #playDock button{flex:none}
+#playDock:has(#skipGuide:not([hidden])) #parcelMode{display:none}
+#playDock #skipGuide{
+  height:max(11.7cqw,40px);padding:0 4.5cqw;border-radius:5cqw;
+  font:900 4.5cqw/1 system-ui;color:#502b0c;text-shadow:0 .25cqw #fff4af;-webkit-text-stroke:0
+}
+#levelGuide{
+  position:absolute;left:0;top:var(--axis,50%);translate:0 -50%;
+  width:100%;height:177.778cqw;pointer-events:none;z-index:2
+}
+#guideText{
+  position:absolute;top:29%;left:50%;translate:-50% -50%;width:max-content;max-width:87%;
+  padding:2.4cqw 4cqw;background:linear-gradient(#16596d,#093849);color:#fff9dd;
+  border:.65cqw solid #ffe49c;border-radius:4.5cqw;box-shadow:0 .85cqw 0 #824c24,0 1.7cqw 3cqw #04273966;
+  font:850 4.7cqw/1.2 system-ui;text-align:center;text-wrap:balance
+}
+#levelGuide.upgrade #guideText{top:25%;font-size:4.25cqw;max-width:92%}
+#guideTarget{
+  position:absolute;aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+  box-shadow:0 0 0 .7cqw #fffce2,0 0 0 1.45cqw #ffad20,0 0 5cqw 2cqw #ffec678a
+}
+#guideTarget .airHand{width:103%;left:16%;top:42%;transform-origin:37% 9%}
+@media(prefers-reduced-motion:no-preference){
+  #guideTarget .airHand{animation:duckTap 1.15s ease-in-out infinite}
+  @keyframes duckTap{
+    0%,80%,100%{transform:translate(17%,21%) rotate(-27deg)}
+    35%,47%{transform:rotate(-27deg) scale(.88)}
+  }
+}
 #playDock #parcelMode{max-width:47%;padding-inline:3.85cqw}
 #playDock #parcelMode.long{font-size:3.95cqw}
 #playDock button{position:relative;inset:auto;pointer-events:auto}
@@ -511,24 +539,18 @@ html[lang=vi] .boc #parcelMode.long{font-size:4.1cqw}
   margin-top:2.8cqw;padding-top:3.2cqw;border-top:.45cqw dashed #dbab69;
 }
 #packGrid>div{display:grid;justify-items:center;align-items:center;align-content:start;gap:1.35cqw}
-#packGrid>div:first-child strong{color:#14745e}
-#packGrid>div:nth-child(2) strong,#packGrid>div:nth-child(3) strong{color:#216b91}
-#packGrid>div:nth-child(n+4) strong{color:#ad421b}
+#packGrid [data-difficulty="0"] strong{color:#14745e}
+#packGrid [data-difficulty="1"] strong{color:#216b91}
+#packGrid [data-difficulty="2"] strong{color:#ad421b}
 #packGrid .packRecord{display:flex;align-items:center;justify-content:center;gap:.65cqw;font-size:3.05cqw;font-weight:800;color:#663412;line-height:1}
 #packGrid .packRecord:empty{display:none}
 #packGrid .packRecord canvas{width:5.5cqw;height:5.5cqw;pointer-events:none}
-#packGrid>div:last-child .packRecord{grid-area:3/2;justify-self:start}
 #packages #closePacks{background:linear-gradient(#ce6a34,#a33f1e);border-color:#773317}
 #packGrid strong{font-size:3.65cqw}
 #packGrid span{font-size:3.45cqw;color:#855022;margin-top:.45cqw}
-#packGrid>div:last-child{
-  grid-column:1/-1;grid-template-columns:24cqw 1fr;gap:0 3cqw;
-  padding:2.3cqw 0;border-block:.45cqw dashed #dbab69;background:#ffdf953d;
-}
-#packGrid>div:last-child button{grid-column:1;grid-row:1/3}
-#packGrid>div:last-child b{grid-area:1/2;justify-self:start;font-size:4cqw}
-#packGrid>div:last-child strong,#packGrid>div:last-child span{grid-area:2/2;justify-self:start;font-size:3.45cqw;margin:0;color:#855022}
-#packGrid>div:last-child span{justify-self:end}
+#packages.modeChoice :is(#routes,#todayPack,#packGrid,#closePacks){display:none}
+#packages.modeChoice .extras{margin-block:4cqw}
+#packages.modeChoice .extras button{min-height:14cqw}
 #packages .extras{display:flex;justify-content:center;gap:2cqw}
 #packages .packActions{display:grid;justify-items:center;gap:3cqw;padding-bottom:1cqw}
 #packages button[aria-current=true]{box-shadow:inset 0 0 0 .55cqw #ffe9a0,0 .8cqw #5a2608}

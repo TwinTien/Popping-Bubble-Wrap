@@ -1,6 +1,9 @@
 {
   "freePlay": true,
-  "directional": {"enabled": true, "spawnEvery": 4, "waveMs": 105},
+  "directional": {"enabled": true, "spawnEvery": 3, "earlySpawnEvery": 4, "waveMs": 105},
+  "upgradeTutorial": {"row": 3, "col": 2},
+  "distanceTutorial": {"row": 2, "col": 3, "second": {"row": 5, "col": 1}, "limit": 18, "gold": 13, "silver": 16},
+  "duckTutorial": {"row": 2, "col": 1},
   "gameplayOnly": false,
   "ending": {
     "duration": 17.2,

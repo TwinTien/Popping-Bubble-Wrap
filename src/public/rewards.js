@@ -7,9 +7,9 @@ import { filmArea, toyNames, parcels } from './cascade.js'
 const spacing = 156.55
 
 function prizeOrigin(board,prize){
-  const c=board.cells[prize.center]
-  if(prize.cover.length!==4)return c
-  return {x:c.x+spacing/2,y:c.y+spacing/2,col:c.col+.5,row:c.row+.5}
+  const cells=prize.cover.map(i=>board.cells[i])
+  const mid=k=>(Math.min(...cells.map(c=>c[k]))+Math.max(...cells.map(c=>c[k])))/2
+  return {x:mid('x'),y:mid('y'),col:mid('col'),row:mid('row')}
 }
 
 // Only the alpha silhouette passes through the wrapper.
@@ -26,7 +26,7 @@ function underFilm(game,image) {
   g.save()
   g.clearRect(0,0,240,240)
   g.scale(.5,.5)
-  const extent=spacing*(game.cover.length===4?1.86:2.68), inset=(480-extent)/2
+  const extent=spacing*(game.cover.length<=6?1.86:2.68), inset=(480-extent)/2
   g.filter='blur('+((11-opened*.75)/2)+'px)'
   g.drawImage(image,inset,inset,extent,extent)
   g.filter='none'
@@ -74,10 +74,20 @@ export function drawRewards(ctx,game,art,t,reduced) {
       const i=c.i
       if(!game.isFlat(i) || game.preFlat.has(i) || game.giant?.tiles.includes(i) ||
          game.prizes.some(p=>p.cover.includes(i)))continue
-      const distance=game.distanceToPrize(i)
+      const distance=game.clues[i]
       if(!Number.isFinite(distance))continue
       ctx.globalAlpha=reduced?1:clamp((t-game.popAt[i]-70)/145)
-      ctx.drawImage(clueShadow(distance),c.x-72,c.y-72)
+      if(game.distanceLevel){
+        ctx.font='1000 92px system-ui,sans-serif'
+        ctx.textAlign='center'
+        ctx.textBaseline='middle'
+        ctx.lineJoin='round'
+        ctx.strokeStyle='#edfff5'
+        ctx.lineWidth=10
+        ctx.strokeText(String(distance),c.x,c.y+4)
+        ctx.fillStyle='#094456'
+        ctx.fillText(String(distance),c.x,c.y+4)
+      }else ctx.drawImage(clueShadow(distance),c.x-72,c.y-72)
     }
     ctx.restore()
   }
@@ -452,7 +462,11 @@ function playHint(game,t){
   }
   if(t-game.relayAt<850) return tr('Nổ cộng hưởng!')
   if(!game.progressCount && t-game.nearAt<1100) return tr('Có tiếng gì gần đây…')
-  if(game.level>=5 && t-game.startAt<1700 && !game.moves) return tr('Lớp ')+game.layer+'/2 • '+tr('Tìm đồ chơi')
+  if(game.story && game.level>=3){
+    const hint=game.goldRims.length?'Bóp ô viền vàng':game.moves?'Tìm theo số':game.second?'Tìm 2 món đồ':'Tìm đồ vật'
+    return tr(hint)+' · '+game.progressCount+'/'+game.total
+  }
+  if(!game.story && game.level>=5 && t-game.startAt<1700 && !game.moves) return tr('Lớp ')+game.layer+'/2 • '+tr('Tìm đồ chơi')
   if(game.giant && !game.isFlat(24)) return tr(game.giant.air>=3?'Giữ bóng lớn!':'Bóp quanh bóng lớn')
   if(!game.count || (!game.level && !game.moves && !game.endless)) return tr('Nhấn giữ một bóng đến khi nổ')
   if(game.arrows){
@@ -477,7 +491,7 @@ export function sheetCaption(game,t){
   if(game.clutch && t>=game.revealAt && t<game.arrival) return tr('Vừa kịp lượt cuối!')
   if(game.challenge && !game.moreLayers && Number.isFinite(game.claimAt))return tr('Mở đủ rồi!')+' · '+game.totalMoves+tr(' lượt')
   if(game.extraMode==='mystery' && Number.isFinite(game.claimAt)) return tr('Kiện bí ẩn')+' • '+game.totalMoves+tr(' lượt')
-  if(!game.challenge && game.level===6 && !game.moreLayers && t>=game.arrival) return tr('Chào buổi sáng!')
+  if(game.lastStorySheet && t>=game.arrival)return tr('Đã mở 2 chế độ!')
   if(game.giant && !game.exhausted){
     if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để kết thúc!')
     if(game.moreLayers && Number.isFinite(game.claimAt)) return tr('Đã mở lớp 1!')+tr(' • Còn một lớp!')
@@ -490,5 +504,7 @@ export function sheetCaption(game,t){
     if(t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
     return score+' • '+(t<game.arrival?tr((game.names||toyNames)[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
   }
+  if((game.distanceLevel || game.upgradeLevel) && game.guideEnabled && game.goldRims.length && !game.pending.size)return tr('Bóp ô viền vàng')+' · '+game.progressCount+'/'+game.total
+  if(game.distanceLevel)return tr(game.goldRims.length?'Mở quanh bóng mờ':'Tìm theo số')+' · '+game.progressCount+'/'+game.total
   return playHint(game,t)
 }
