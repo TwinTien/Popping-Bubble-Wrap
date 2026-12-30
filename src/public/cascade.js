@@ -313,6 +313,7 @@ export class Cascade extends Game {
     this.pending = new Map()
     this.complete = false
     this.forecasts = new Uint8Array(n)
+    this.blastTraces = []
     this.charge = new Uint8Array(n)
     this.chargedAt = new Float64Array(n).fill(-Infinity)
     this.startAt = t
@@ -651,6 +652,7 @@ export class Cascade extends Game {
     this.charge[i]=2+Math.max(...ranks)
     this.chargedAt[i]=t
     this.forecasts.fill(0)
+    if(this.blastTraces)this.blastTraces.length=0
   }
   axisBetween(i,j){
     const a=this.cells[i], b=this.cells[j]
@@ -806,7 +808,7 @@ export class Cascade extends Game {
   // reveal a prize, advance the random layout, play audio, or mutate live holds.
   forecastSnapshot(){
     const sim=Object.assign(Object.create(this),{
-      arrowOrigins:[],pendingPumps:[],clues:null,arrows:this.arrows?.slice(),spawnArrow(){},forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
+      arrowOrigins:[],pendingPumps:[],clues:null,arrows:this.arrows?.slice(),spawnArrow(){},blastTraces:null,forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
       second:this.second && {...this.second}, giant:this.giant && {...this.giant},
       pending:new Map(),waves:new Map(),presses:new Map(),rings:[],streams:[],
       note(){},sound(){},cancelHolds(){},claim(t){this.claimAt=t}
@@ -835,26 +837,41 @@ export class Cascade extends Game {
     const plan=sim.pumpPlan(i,neighbors)
     for(const [j,ranks] of plan)sim.setArrow(j,ranks,t)
     for(const {j,before} of neighbors){
-      const hits=sim.forecast(j)
-      targets.set(j,{ranks:sim.arrows[j],hits,maxed:hits<=before})
+      const trace=[]
+      const hits=sim.forecast(j,trace)
+      targets.set(j,{ranks:sim.arrows[j],hits,maxed:hits<=before,trace})
     }
     return press.airPlan=targets
   }
-  forecast(i) {
+  blastTrace(i){
+    if(clearMode || !this.story || !this.arrows?.[i] || !this.forecast(i))return null
+    return this.blastTraces[i]
+  }
+  blastPreview(press){
+    if(press?.id==null)return null
+    return press.blast=this.blastTrace(press.cell)
+  }
+  forecast(i,trace=null) {
     const big=this.giant && i===24
     if(this.pending.size || this.isFlat(i) || this.finishing || this.exhausted ||
         Number.isFinite(this.claimAt) || !(big?this.giant.air>=3:this.isGold(i))) return 0
-    if(this.forecasts[i])return this.forecasts[i]
+    if(!trace && this.forecasts[i])return this.forecasts[i]
+    // Retain the actual hit list alongside the count only on the live campaign
+    // board. Pump simulations compare many alternatives and only need counts.
+    if(this.blastTraces && this.arrows?.[i] && !clearMode)trace??=[]
     const sim=this.forecastSnapshot()
     sim.pop(i,0,{silver:true})
+    trace?.push({i,at:0})
     let hits=1
     while(sim.pending.size){
       const due=Math.min(...sim.pending.values())
       for(const [j,at] of sim.pending) if(at===due){
         sim.pop(j,due)
+        trace?.push({i:j,at:due})
         hits++
       }
     }
+    if(trace && this.blastTraces)this.blastTraces[i]=trace
     return this.forecasts[i]=hits
   }
   isGold(i) {
@@ -908,6 +925,7 @@ export class Cascade extends Game {
       if(targets.length)this.pendingPumps.push({i,targets})
     }
     this.forecasts.fill(0)
+    if(this.blastTraces)this.blastTraces.length=0
     if(this.giant?.tiles.includes(i)) return this.burstGiant(t,press)
     const wave=this.waves.get(i) || {hits:0}
     wave.hits++

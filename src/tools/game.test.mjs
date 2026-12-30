@@ -1712,7 +1712,7 @@ test('carton impulses favour nearby flaps, settle and respect reduced motion',()
 })
 
 import { giftPose } from '../public/playroom.js'
-import { giftRoute, toyResponse, sheetCaption } from '../public/rewards.js'
+import { giftRoute, toyResponse, sheetCaption, regionOutlines } from '../public/rewards.js'
 test('only a hit moves its own toy, even with both shadows visible',()=>{
   const g=trial(3)
   const rest={x:0,y:0,turn:0,squash:0}
@@ -2696,7 +2696,62 @@ function arrowBoard(){
   return g
 }
 
-test('gold rims follow each discovered toy across story and side modes',()=>{
+function assertRegion(board,cover,context){
+  const loops=regionOutlines(board,cover)
+  for(const {i,x,y} of board.cells){
+    let inside=false
+    for(const points of loops)points.forEach((a,k)=>{
+      const b=points[(k+1)%points.length]
+      if((a.y>y)!==(b.y>y) && a.x>x)inside=!inside
+    })
+    assert.equal(inside,cover.includes(i),`${context}, cell ${i}`)
+  }
+  return loops.length
+}
+
+test('gift outlines contain exactly the prize cells on both layers of all campaign boards',()=>{
+  const g=new Cascade(tuning)
+  for(let level=0;level<50;level++){
+    g.playMode('',0,level)
+    for(const lower of boards50[level-3]?.lower?[false,true]:[false]){
+      const {grid,primary,second}=g.makeLayout(level,lower)
+      for(const prize of [primary,second].filter(Boolean)){
+        assert.equal(assertRegion(grid,prize.cover,`level ${level+1}`),1)
+      }
+    }
+  }
+})
+
+test('idle blast frames match the held footprint and refresh after a pump on level seven',()=>{
+  const g=new Cascade(tuning)
+  g.playMode('',0,6)
+  for(const [i,cover] of [[18,[18,10,26]],[36,[36,35,37]]]){
+    const trace=g.blastTrace(i)
+    assert.deepEqual(trace.map(hit=>hit.i),cover)
+    assert.equal(trace,g.blastPreview({cell:i,id:1}))
+    assert.equal(assertRegion(g,cover,'level 7'),1)
+  }
+  const original=g.blastTrace(18)
+  const plan=g.airPreview({cell:19,id:1},1200)
+  assert.equal(g.blastTrace(18),original)
+  g.pop(19,1500,{silver:true})
+  const upgraded=g.blastTrace(18)
+  assert.deepEqual(upgraded,plan.get(18).trace)
+  assert.equal(upgraded.length,5)
+  assert.equal(assertRegion(g,upgraded.map(hit=>hit.i),'upgraded'),1)
+  g.pop(18,2200,{silver:true})
+  assert.equal(g.blastTrace(36),null)
+  while(g.pending.size)g.update(Math.min(...g.pending.values()))
+  assert.equal(g.blastTrace(36).length,3)
+})
+
+test('blast outlines separate gaps and preserve holes in a chain',()=>{
+  const g=arrowBoard()
+  assert.equal(assertRegion(g,[0,1,2,5,7,10,11,12,24],'ring and island'),3)
+  assert.equal(assertRegion(g,[0,6,12,16,18,8,4],'two diagonals'),1)
+})
+
+test('gift targets follow each discovered toy across story and side modes',()=>{
   const g=new Cascade(tuning)
   g.awake=true
   const starts=[...parcels.map((_,level)=>()=>g.playMode('',0,level)),
@@ -2931,9 +2986,31 @@ test('a diagonal relay beats the donor axis and the forecast matches the entire 
   assert.deepEqual(g.arrows[12],[1,0,1,0])
   const expected=g.forecast(12), count=g.count
   assert.equal(expected,9)
+  const press={id:1,cell:12}
+  const trace=g.blastPreview(press)
+  assert.equal(g.blastPreview(press),trace)
+  assert.equal(trace.length,expected)
+  assert.equal(g.count,count)
+  assert.equal(g.pending.size,0)
   g.pop(12,1200,{silver:true})
   while(g.pending.size)g.update(Math.min(...g.pending.values()))
   assert.equal(g.count-count,expected)
+  for(const {i,at} of trace)assert.equal(g.popAt[i],1200+at)
+})
+
+test('a held green ×5 previews only the vertical and diagonal, independently of the gift frame',()=>{
+  const g=arrowBoard()
+  g.setArrow(12,[0,1,1,0],0)
+  g.popAt[13]=100
+  const c=g.cells[12]
+  g.down(500,c.x,c.y,1)
+  const press=g.preview(650)
+  assert.equal(g.forecast(12),5)
+  assert.deepEqual(g.blastPreview(press).map(h=>h.i),[12,6,7,17,18])
+  assert.equal(magnifierPose(g,press,650,false),null)
+  g.up(660,1,true)
+  assert.equal(g.blastPreview(press),null)
+  assert.equal(g.isFlat(12),false)
 })
 
 test('equal blast counts favor the donor axis',()=>{
@@ -2968,6 +3045,8 @@ test('opening pumps on campaign boards increase the count and match or beat ever
       for(const j of targets){
         const hits=g.forecast(j), context=`level ${level+1} from ${i} to ${j}`
         assert.equal(plan.get(j).hits,hits,context)
+        assert.deepEqual(g.blastTrace(j),plan.get(j).trace,context)
+        assertRegion(g,g.blastTrace(j).map(hit=>hit.i),context)
         assert.ok(hits>board.forecast(j),context)
         const sim=g.forecastSnapshot()
         for(let axis=0;axis<4;axis++){

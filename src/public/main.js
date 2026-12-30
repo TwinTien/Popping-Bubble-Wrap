@@ -233,8 +233,8 @@ async function boot() {
     if(game.secondHint){
       positionGuideText(.5)
       const left=game.total-game.progressCount
-      const text=left===1?tr('Bóp ô viền vàng cuối để mở quà!'):
-        tr(game.distanceLevel?'Trúng đồ chơi rồi! Mở {n} ô viền vàng.':'Nổ lan xong, tự mở {n} ô viền vàng còn lại.').replace('{n}',left)
+      const text=left===1?tr('Bóp ô cuối trong khung để mở quà!'):
+        tr(game.distanceLevel?'Trúng đồ chơi rồi! Mở {n} ô trong khung quà.':'Nổ lan xong! Bóp {n} ô trong khung quà.').replace('{n}',left)
       if(el('guideText').textContent!==text)el('guideText').textContent=text
       return
     }
@@ -459,7 +459,7 @@ async function boot() {
     el('airHelp').textContent=!game.story && game.level===5?tr('Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.'):game.giant?tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.'):game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
     if(game.arrows){
       const extra=game.giant || (!game.story && game.level===5)?' '+el('airHelp').textContent:''
-      el('airHelp').textContent=tr('Bóp bóng thường để bơm các bóng màu kề bên. Mỗi bóng tự chọn hướng nổ được nhiều ô nhất, tính cả nổ lan. Giữ để xem trước.')+' '+tr(game.spawnEvery===3?'Cứ 3 lần bóp, bóng màu mới xuất hiện gần ô thứ 3.':'Cứ 4 lần bóp, bóng màu mới xuất hiện gần ô thứ 4.')+extra
+      el('airHelp').textContent=tr('Bóp bóng thường để bơm các bóng màu kề bên. Mỗi bóng tự chọn hướng nổ được nhiều ô nhất, tính cả nổ lan. Giữ bóng màu để xem vùng nổ.')+' '+tr(game.spawnEvery===3?'Cứ 3 lần bóp, bóng màu mới xuất hiện gần ô thứ 3.':'Cứ 4 lần bóp, bóng màu mới xuất hiện gần ô thứ 4.')+extra
     }
     if(!clearMode && game.story && game.level>=3){
       const entry=boards50[game.level-3]

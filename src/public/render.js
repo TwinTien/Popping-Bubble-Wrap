@@ -2,7 +2,7 @@ import {clearMode} from './clear-five.js'
 import { chapterArt } from './miniatures.js'
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
-import { drawToyNotes, drawRewards, drawFlight, prizeConfetti, drawStamp } from './rewards.js'
+import { drawToyNotes, drawRewards, drawFlight, prizeConfetti, drawStamp, drawPrizeFrames, regionOutlines, regionPath } from './rewards.js'
 import { filmRaster, fillSheet, drawPocket, warmPocket, filmPose, sheetRim, drawRoll, drawReadyShine, emptyBox } from './pockets.js'
 import { cells, clamp } from './game.js'
 import { createMembrane, surfacePose } from './membrane.js'
@@ -99,6 +99,90 @@ function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
  }
  film.restore()
 }
+
+const blastPaths=new WeakMap()
+function addBlastFrame(groups,game,trace,ranks){
+  if(!trace?.length)return
+  let frame=blastPaths.get(trace)
+  if(!frame){
+    const cover=trace.map(hit=>hit.i).sort((a,b)=>a-b)
+    const overGift=game.prizes.some(p=>game.opened(p) && p.cover.some(i=>cover.includes(i)))
+    frame={key:cover.join(','),path:regionPath(game,regionOutlines(game,cover),overGift?11:5,60)}
+    blastPaths.set(trace,frame)
+  }
+  // Two bubbles in the same relay can have exactly the same footprint.
+  // Alternate their dash colors on a single path.
+  if(!groups.has(frame.key))groups.set(frame.key,{path:frame.path,colors:new Set()})
+  groups.get(frame.key).colors.add(arrowPalette(ranks))
+}
+
+function drawBlastFrames(ctx,groups){
+  ctx.save()
+  ctx.lineCap='round'
+  for(const {path,colors} of groups.values()){
+    const step=colors.size===1?34:30
+    ctx.setLineDash([15,step*colors.size-15])
+    let offset=0
+    for(const [light,mid,dark] of colors){
+      ctx.lineDashOffset=offset
+      for(const [w,color] of [[12,dark],[9,mid],[4,light]]){
+        ctx.lineWidth=w
+        ctx.strokeStyle=color
+        ctx.stroke(path)
+      }
+      offset+=step
+    }
+  }
+  ctx.restore()
+}
+
+function drawBlastPreview(ctx,game,press,t,reduced){
+  const trace=game.blastPreview(press)
+  if(!trace?.length)return
+  const [light,mid,dark]=arrowPalette(game.arrows[press.cell])
+  const elapsed=t-press.start, duration=Math.max(1,trace.at(-1).at)
+  ctx.save()
+  for(const {i,at} of trace){
+    const {x,y,mark,firm}=game.cells[i]
+    // Fit even a long chain into the first part of the existing hold.
+    const progress=reduced?1:clamp((elapsed-85*at/duration)/65)
+    if(!progress)continue
+    ctx.globalAlpha=progress
+    if(!game.arrows[i]){
+      const tint=ctx.createLinearGradient(x,y-67,x,y+67)
+      tint.addColorStop(0,light)
+      tint.addColorStop(.63,mid)
+      tint.addColorStop(1,dark)
+      ctx.fillStyle=tint
+      ctx.globalAlpha=progress*((mark || firm) ? .46 : .8)
+      ctx.beginPath()
+      ctx.arc(x,y,68,0,2*Math.PI)
+      ctx.fill()
+      ctx.globalAlpha=progress
+      ctx.fillStyle='#ffffffbf'
+      ctx.beginPath()
+      ctx.ellipse(x-25,y-39,23,9,-.52,0,2*Math.PI)
+      ctx.fill()
+      if(!mark && !firm){
+        ctx.save()
+        ctx.translate(x+19,y+11)
+        ctx.fillStyle='#ffffed'
+        ctx.fill(blastSpark??=new Path2D('M0 -21 Q3 -2 16 0 Q3 2 0 21 Q-3 2 -16 0 Q-3 -2 0 -21'))
+        ctx.restore()
+      }
+    }
+    ctx.beginPath()
+    ctx.arc(x,y,69,0,2*Math.PI)
+    ctx.lineWidth=15
+    ctx.strokeStyle=mid
+    ctx.stroke()
+    ctx.lineWidth=8
+    ctx.strokeStyle='#fffff4'
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+let blastSpark
 
 function drawBlastCount(ctx,hits,dark){
   ctx.save()
@@ -410,6 +494,8 @@ export function sheetMotion(game, t, reduced = false) {
 export function magnifierPose(game, press, t, reduced) {
   const cfg = game.cfg.magnifier
   if (!cfg || !press || game.presses.get(press.cell) !== press) return null
+  // The floating lens would hide cells in the blast preview.
+  if(!clearMode && game.story && (game.arrows?.[press.cell] || press.blast))return null
   const age = t - game.popAt[press.cell]
   const charged = age>=0 && age<cfg.holdMs+cfg.closeMs && game.rings.some(r=>r.i===press.cell && r.power>=3)
   const closing = press.released != null ? t - press.released : age - (charged ? 0 : cfg.holdMs)
@@ -1558,6 +1644,8 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     const plan=!clearMode && scene && game.arrows ? game.airPreview(preview,t) : null
     const fill=plan?clamp((game.pressure(preview,t)-.08)/.78):0
     const filling=fill*fill*(3-2*fill)
+    const framesByArea=!clearMode && scene && game.hasColors ? new Map() : null
+    const focusBlast=preview?.id!=null && game.arrows?.[preview.cell]
     if(scene && game.arrows)for(const c of cells){
       if(!game.arrows[c.i] || game.isFlat(c.i) || game.crushedAt.has(c.i))continue
       if(!reduced && t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs)continue
@@ -1571,6 +1659,10 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const nextAir=plan?.get(c.i)
       const predicted=nextAir && filling>.42
       const hits=predicted ? nextAir.hits : game.forecast(c.i)
+      if(framesByArea && hits && (!focusBlast || c.i===preview.cell)){
+        if(predicted)addBlastFrame(framesByArea,game,nextAir.trace,nextAir.ranks)
+        else if(!plan || filling<=.42)addBlastFrame(framesByArea,game,game.blastTrace(c.i),ranks)
+      }
       const pumped=game.guiding && game.isAirLesson(game.level) && c.i===game.center
       const size=clearMode ? (full?1:.94) : pumped ? .88+.18*clamp((hits-3)/3) : 1
       const expansion=nextAir && !nextAir.maxed && !reduced ? .075*filling : 0
@@ -1632,11 +1724,10 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         releaseAir(cell, c.x, c.y, 73, t - game.popAt[cell], false)
       }
     }
-    if(scene)for(const i of game.goldRims){
-      const {x,y}=cells[i]
-      circle(x,y,70,null,'#a25d0d',13)
-      circle(x,y,70,null,'#ffca24',9)
-      circle(x,y,67,null,'#fff6a6',3)
+    if(scene){
+      if(game.arrows && !clearMode)drawBlastPreview(g,game,preview,t,reduced)
+      if(framesByArea?.size)drawBlastFrames(g,framesByArea)
+      drawPrizeFrames(g,game)
     }
     if(scene && t<game.rollAt) drawToyNotes(g,game,t,reduced)
     if (mode === 'wrong') {

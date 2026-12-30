@@ -150,7 +150,7 @@ export function createParcelLabel(g,art){
     const ctx=tile.getContext('2d',filmRaster)
     ctx.drawImage(img,0,0,222,222)
     ctx.globalCompositeOperation='source-in'
-    ctx.fillStyle='#35263a'
+    ctx.fillStyle='#161416'
     ctx.fillRect(0,0,222,222)
     return tile
   })

@@ -12,6 +12,118 @@ function prizeOrigin(board,prize){
   return {x:mid('x'),y:mid('y'),col:mid('col'),row:mid('row')}
 }
 
+// Trace the exposed grid edges with occupied cells on the right. At a
+// diagonal contact turn left to bridge the two cells. Gaps and holes each
+// produce another closed contour rather than spanning unaffected bubbles.
+export function regionOutlines(board,cover){
+  const stride=board.cols+1, steps=[1,stride,-1,-stride]
+  const inside=new Set(cover), edges=new Set()
+  for(const i of cover){
+    const {row,col}=board.cells[i], a=row*stride+col
+    if(!inside.has(i-board.cols))edges.add(a*4)
+    if(col===board.cols-1 || !inside.has(i+1))edges.add((a+1)*4+1)
+    if(!inside.has(i+board.cols))edges.add((a+1+stride)*4+2)
+    if(!col || !inside.has(i-1))edges.add((a+stride)*4+3)
+  }
+  const loops=[], first=board.cells[0]
+  while(edges.size){
+    const loop=[], start=edges.values().next().value
+    let edge=start
+    do {
+      edges.delete(edge)
+      const v=Math.floor(edge/4), dir=edge%4
+      loop.push({x:first.x+(v%stride-.5)*spacing,y:first.y+(Math.floor(v/stride)-.5)*spacing})
+      const next=v+steps[dir]
+      for(const turn of [3,0,1]){
+        edge=next*4+(dir+turn)%4
+        if(edge===start || edges.has(edge))break
+      }
+    }while(edge!==start && edges.has(edge))
+    loops.push(loop)
+  }
+  return loops
+}
+
+export function regionPath(board,loops,inset=0,radius=40){
+  const path=new Path2D(), start=board.cells[0],end=board.cells.at(-1)
+  for(const loop of loops){
+    const points=loop.map(({x,y},k)=>{
+      const prev=loop[(k+loop.length-1)%loop.length],next=loop[(k+1)%loop.length]
+      // Offset into the covered cells so blast and gift borders stay distinct.
+      x-=inset*Math.sign(next.y-prev.y)
+      y+=inset*Math.sign(next.x-prev.x)
+      return {x:Math.max(start.x-71,Math.min(end.x+71,x)),y:Math.max(start.y-71,Math.min(end.y+71,y))}
+    })
+    const first=points[0],last=points.at(-1)
+    path.moveTo((last.x+first.x)/2,(last.y+first.y)/2)
+    points.forEach(({x,y},k)=>{
+      const next=points[(k+1)%points.length]
+      path.arcTo(x,y,next.x,next.y,radius)
+    })
+    path.closePath()
+  }
+  return path
+}
+
+const prizeFrames=new WeakMap()
+function prizeFrame(board,cover){
+  const cached=prizeFrames.get(cover)
+  if(cached)return cached
+  const loops=regionOutlines(board,cover), path=regionPath(board,loops)
+  const badge=loops[0].reduce((a,b)=>b.y<a.y || (b.y===a.y && b.x>a.x)?b:a)
+  const frame={path,x:Math.min(badge.x-14,board.cells.at(-1).x+36),y:Math.max(badge.y+10,board.cells[0].y-36)}
+  prizeFrames.set(cover,frame)
+  return frame
+}
+
+function giftBadge(ctx,x,y){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.lineJoin=ctx.lineCap='round'
+  const box=(x,y,w,h,fill)=>{
+    ctx.beginPath()
+    ctx.roundRect(x,y,w,h,5)
+    ctx.fillStyle=fill
+    ctx.fill()
+    ctx.lineWidth=4
+    ctx.strokeStyle='#863815'
+    ctx.stroke()
+  }
+  ctx.beginPath()
+  ctx.moveTo(0,-15)
+  ctx.bezierCurveTo(-37,-13,-20,-53,0,-15)
+  ctx.bezierCurveTo(37,-13,20,-53,0,-15)
+  for(const [w,color] of [[12,'#883d10'],[6,'#ffda42']]){
+    ctx.lineWidth=w
+    ctx.strokeStyle=color
+    ctx.stroke()
+  }
+  box(-26,-9,52,40,'#eb402a')
+  box(-31,-18,62,17,'#ff6441')
+  box(-7,-18,14,49,'#ffcd23')
+  ctx.fillStyle='#fff4ab'
+  ctx.fillRect(-4,-15,5,41)
+  ctx.restore()
+}
+
+export function drawPrizeFrames(ctx,game){
+  for(const prize of game.prizes){
+    // Once discovered, the frame stays on the film until it rolls away.
+    if(!game.opened(prize))continue
+    const {path,x,y}=prizeFrame(game,prize.cover)
+    ctx.save()
+    ctx.lineCap='round'
+    ctx.setLineDash([17,17])
+    for(const [w,color] of [[12,'#995313cc'],[9,'#ffca51'],[5,'#fff7cc']]){
+      ctx.lineWidth=w
+      ctx.strokeStyle=color
+      ctx.stroke(path)
+    }
+    ctx.restore()
+    giftBadge(ctx,x,y)
+  }
+}
+
 // Only the alpha silhouette passes through the wrapper.
 const revealLayers = new WeakMap()
 function underFilm(game,image) {
@@ -27,11 +139,11 @@ function underFilm(game,image) {
   g.clearRect(0,0,240,240)
   g.scale(.5,.5)
   const extent=spacing*(game.cover.length<=6?1.86:2.68), inset=(480-extent)/2
-  g.filter='blur('+((11-opened*.75)/2)+'px)'
+  g.filter='blur('+Math.max(1,3.5-opened*.28)+'px)'
   g.drawImage(image,inset,inset,extent,extent)
   g.filter='none'
   g.globalCompositeOperation='source-in'
-  g.fillStyle='rgba(8,6,5,'+(.29+.034*opened)+')'
+  g.fillStyle='rgba(0,0,0,'+(.32+.034*opened)+')'
   g.fillRect(0,0,480,480)
   // Keep the reflections on intact domes in front of the shadow.
   g.globalCompositeOperation='destination-out'
@@ -83,16 +195,7 @@ function drawShadow(ctx,board,prize,art,t,reduced){
   const at=prizeOrigin(game,game)
   ctx.save()
   if(game.openedCover>0 && t<game.revealAt){
-    if(board.story && game.openedCover<game.cover.length){
-      ctx.beginPath()
-      for(const index of game.cover){
-        if(!game.isFlat(index) || game.preFlat.has(index))continue
-        const c=game.cells[index]
-        ctx.moveTo(c.x+87,c.y)
-        ctx.arc(c.x,c.y,87,0,Math.PI*2)
-      }
-      ctx.clip()
-    }
+    if(board.story)ctx.clip(prizeFrame(board,prize.cover).path)
     const toy = underFilm(game,art[game.toy])
     const motion=toyResponse(board,prize,t,reduced)
     const elapsed=t-game.reactAt
@@ -437,7 +540,7 @@ function playHint(game,t){
   if(!game.progressCount && t-game.nearAt<1100) return tr('Có tiếng gì gần đây…')
   if(game.story && game.level>=3){
     if(!game.moves && game.campaignHint)return tr(game.campaignHint)
-    const hint=game.goldRims.length?'Bóp ô viền vàng':game.moves?'Lắng nghe đồ chơi':game.second?'Tìm 2 món đồ':'Tìm đồ vật'
+    const hint=game.goldRims.length?'Bóp ô trong khung quà':game.moves?'Lắng nghe đồ chơi':game.second?'Tìm 2 món đồ':'Tìm đồ vật'
     return tr(hint)+' · '+game.progressCount+'/'+game.total
   }
   if(!game.story && game.level>=5 && t-game.startAt<1700 && !game.moves) return tr('Lớp ')+game.layer+'/2 • '+tr('Tìm đồ chơi')
@@ -479,7 +582,7 @@ export function sheetCaption(game,t){
     if(t<game.revealAt) return score+tr('  •  Đã mở đủ ')+game.total+tr(' ô!')
     return score+' • '+(t<game.arrival?tr((game.names||toyNames)[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
   }
-  if((game.distanceLevel || game.upgradeLevel) && game.guideEnabled && game.goldRims.length && !game.pending.size)return tr('Bóp ô viền vàng')+' · '+game.progressCount+'/'+game.total
+  if((game.distanceLevel || game.upgradeLevel) && game.guideEnabled && game.goldRims.length && !game.pending.size)return tr('Bóp ô trong khung quà')+' · '+game.progressCount+'/'+game.total
   if(game.distanceLevel)return tr(game.goldRims.length?'Mở quanh bóng mờ':t-game.nearAt<1100?'Có tiếng gì gần đây…':'Lắng nghe đồ chơi')+' · '+game.progressCount+'/'+game.total
   return playHint(game,t)
 }
