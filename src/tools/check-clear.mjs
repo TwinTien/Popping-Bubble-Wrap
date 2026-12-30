@@ -1,3 +1,5 @@
+import {boards50} from '../public/clear-five.js'
+import {readFileSync} from 'node:fs'
 import {sourceClear} from './clear-engine.mjs'
 import {registerHooks} from 'node:module'
 import assert from 'node:assert/strict'
@@ -16,6 +18,15 @@ function tap(g,i){
  if(expected)assert.equal(g.count-before,expected)
  assert.equal(Number.isFinite(g.claimAt),g.bubblesLeft===0)
  assert.equal(g.extraTurns,g.prizes.filter(p=>g.opened(p)===p.cover.length).length*2)
+}
+// Keep the published move budgets and both star thresholds aligned with gameplay.
+const rows=readFileSync(new URL('../../Docs/POPPOP-CLEAR-5.md',import.meta.url),'utf8')
+  .split(/\r?\n/).filter(row=>/^\| \d/.test(row)).map(row=>row.split('|').slice(1,-1).map(cell=>cell.trim()))
+assert.equal(rows.length,10)
+for(let i=0;i<5;i++){
+  const g=play(i)
+  assert.deepEqual(rows[i],[i+1,g.bubblesLeft,g.limit,g.prizes.length,g.preFlat.size].map(String))
+  assert.deepEqual(rows[i+5],[String(i+1),String(boards50[i].gold),'×'+g.chainTarget])
 }
 const trial=play(0)
 for(const i of trial.cover)if(!trial.isFlat(i))tap(trial,i)
@@ -79,6 +90,42 @@ for(const [l,path] of solutions.entries()){
  g.sheet(100000,true)
  assert.equal(g.bestChain,0)
 }
+// Three stars via two independent relays, without the single-burst target.
+for(const [k,path] of [
+ [1,7,4,10,34,31,20,24,27,22,41,36,38,29],
+ [27,12,7,26,34,9,4,17,38,37,24,11,30,23,18],
+ [7,8,18,33,40,12,26,44,29,35,50,54,53,38,3,49,55]
+].entries()){
+ const g=play(k+2)
+ for(const i of path){
+   const before=g.splitCount
+   g.forecast(i)
+   assert.equal(g.splitCount,before)
+   tap(g,i)
+   assert(g.splitCount-before<=1)
+ }
+ assert.equal(g.result.stars,3)
+ assert(g.bestChain<g.chainTarget)
+ assert.equal(g.splitCount,2)
+ g.sheet(100000,true)
+ assert.equal(g.splitCount,0)
+}
+const winding=play(0)
+assert(!winding.twist(300))
+for(const i of solutions[0]){
+ if(winding.bubblesLeft<=3)break
+ tap(winding,i)
+}
+assert(winding.bubblesLeft>0 && winding.bubblesLeft<=3)
+winding.limit=winding.moves+1-winding.extraTurns
+const before=winding.moves
+assert(winding.twist(50000))
+assert(!winding.twist(50001))
+assert(!winding.canRetry(50002))
+for(let t=50000;t<50500;t+=40)winding.update(t)
+assert.equal(winding.bubblesLeft,0)
+assert.equal(winding.moves,before+1)
+assert(winding.result)
 const single=play(2)
 for(const i of [7,20,34,10,31,27,22,17,0,2,36,15,12,41,38,29,39,5,24])tap(single,i)
 assert.equal(single.result.stars,1)

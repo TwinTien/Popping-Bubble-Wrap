@@ -27,13 +27,14 @@ const out=path.resolve(__dirname,'../../baodevtoolbox/output')
   await p.tap('#parcelMode')
   await p.tap('[data-pack="'+j+'"]')
   await p.waitForTimeout(800)
-  for(let k=0;k<(j===1?3:5);k++){
+  for(let k=0;k<2;k++){
    await step()
    if(j===1)await shot('pump-'+(k+4))
    if(j===2&&k===3)await shot('guide3')
   }
   if(j===1){
-   assert((await p.innerText('#guideText')).includes('6'))
+   assert(!await p.isVisible('#guideTarget'))
+   assert((await p.innerText('#guideText')).includes('5'))
    await p.tap('#skipGuide')
   }
  }

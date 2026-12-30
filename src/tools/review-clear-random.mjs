@@ -19,7 +19,7 @@ function tap(g,i){
  assert.equal(g.extraTurns,g.prizes.filter(p=>g.opened(p)===p.cover.length).length*2)
 }
 const tuned=boards50.map(b=>b.limit)
-for(const [version,limits] of [['before',[21,18,23,20,24]],['after',tuned]]){
+for(const [version,limits] of [['before',[16,12,17,16,19]],['after',tuned],['twist',tuned]]){
  parcelLimits.splice(0,limits.length,...limits)
  for(const guided of [true,false])for(let l=0;l<5;l++){
  let wins=0
@@ -29,6 +29,11 @@ for(const [version,limits] of [['before',[21,18,23,20,24]],['after',tuned]]){
   assert.equal(g.limit,limits[l])
   if(guided){g.enableTutorial();g.playMode('',0,l)}
   while(!g.exhausted && g.bubblesLeft){
+   if(version==='twist' && g.twist(120000)){
+    for(let t=120000;t<=120500;t+=40)g.update(t)
+    assert.equal(g.bubblesLeft,0)
+    break
+   }
    const a=g.cells.map(c=>c.i).filter(i=>!g.isFlat(i))
    tap(g,g.guideTarget??a[Math.floor(Math.random()*a.length)])
   }

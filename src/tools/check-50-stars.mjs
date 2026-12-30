@@ -107,6 +107,12 @@ const saved=new Map()
 const storage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)}
 const run=new Cascade(cfg,()=>{},storage)
 run.album.days={'2026-12-27':12,'2026-12-28':15,'2026-12-30':16,'2027-01-03':11}
+assert.deepEqual(run.dailyRun('2026-12-29'),{best:2,current:2,total:2})
+assert.deepEqual(run.dailyRun('2027-01-02'),{best:2,current:0,total:3})
+const week=new Cascade(cfg,()=>{})
+for(let i=25;i<=31;i++)week.album.days['2026-12-'+i]=10
+assert.deepEqual(week.dailyRun('2027-01-01'),{best:7,current:7,total:7})
+assert.deepEqual(week.dailyRun('2027-01-02'),{best:7,current:0,total:7})
 assert.equal(run.weekCount('2026-12-28'),1)
 assert.equal(run.weekCount('2026-12-30'),2)
 assert.equal(run.weekCount('2027-01-03'),3)
@@ -132,4 +138,23 @@ const reset=new Cascade(cfg,()=>{},storage,true)
 assert.equal(reset.level,0)
 assert.equal(reset.album.longest,6)
 assert.equal(reset.starRecords.length,0)
-console.log('Weekly progress, record and restart OK')
+const {nextMail,dailyIndex}=await import('../public/cascade.js')
+for(let i=0;i<31;i++){
+ const day=new Date(Date.UTC(2026,11,1+i)).toISOString().slice(0,10)
+ const next=nextMail(day)
+ run.startChallenge(dailyIndex(next.date),0,next.date)
+ assert.equal(run.toy,next.toy)
+}
+run.playMode('',0,4)
+run.untilCrisp=1
+const color=run.cells.find(c=>run.arrows[c.i])
+const preview=run.forecast(color.i)
+assert.equal(run.untilCrisp,1)
+const prevCount=run.count
+run.down(2000,color.x,color.y,9)
+run.up(2600,9)
+for(let t=2600;t<5000;t+=50)run.update(t)
+assert.equal(run.count-prevCount,preview)
+assert.equal(run.moves,1)
+assert.equal(run.crisp.i,color.i)
+console.log('Weekly progress, record, preview, crisp pop and restart OK')

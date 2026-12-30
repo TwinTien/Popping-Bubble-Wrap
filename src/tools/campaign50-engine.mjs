@@ -1,6 +1,8 @@
 import {readFileSync} from 'node:fs'
 const root=new URL('../public/',import.meta.url)
 import {replay50} from './replay50.mjs'
+import {playthings50} from './playthings50.mjs'
+import {discovery50} from './discovery50.mjs'
 import {access50} from './access50.mjs'
 import {finish50} from './finish50.mjs'
 import {memories50,roomCSS} from './memories50.mjs'
@@ -352,10 +354,30 @@ ${snapshot}    return sim
     'Giữ đến khi nổ để dồn hơi':['Hold until it pops','按住直到爆开'],`)
   }
   if(!clear){
-    for(const apply of [finish50,access50,replay50]){
+    for(const apply of [finish50,access50,replay50,discovery50,playthings50]){
       const extra=apply(name,edit)
       if(extra)s+=extra
     }
+  }
+  // Both rule sets use the same squeeze and recoil. Only the first relay
+  // pauses, and only when the live preview already shows a large burst.
+  if(name==='cascade.js'){
+    edit('const wave=this.waves.get(i) || {hits:0}', 'const wave=this.waves.get(i) || {hits:0,windup:!!press && bigPop}')
+    edit('    this.forecasts.fill(0)\n    if(this.giant?.tiles.includes(i))','    const bigPop=this.forecasts[i]>=6\n    this.forecasts.fill(0)\n    if(this.giant?.tiles.includes(i))')
+    if(!clear)edit('this.pending.set(c.i,t+Math.max(58','this.pending.set(c.i,t+(wave.windup && wave.hits===1?64:0)+Math.max(58')
+  }
+  if(name==='render.js'){
+    edit('size+pulse+swell','size+pulse+swell+compression')
+    edit(clear?'drawArrowBubble(g,c,ranks,pose.depth,size':'const expansion=nextAir',`const held=game.presses.get(c.i)
+        const compression=!reduced && hits>=6 && held?.id!=null
+          ? .115*clamp(game.pressure(held,t)*1.45):0
+        ${clear?'drawArrowBubble(g,c,ranks,pose.depth,size':'const expansion=nextAir'}`)
+    edit('    const flex=sin(age*Math.PI*3)',`    if(game.aftershock.hits>=6){
+      const bounce=Math.sin(age*Math.PI*4)*(1-age)**2
+      m.y-=bounce*17
+      m.tilt+=bounce*.009
+    }
+    const flex=sin(age*Math.PI*3)`)
   }
   return s
 }
