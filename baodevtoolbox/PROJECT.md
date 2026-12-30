@@ -1,4 +1,4 @@
 # Project: gamejam11
 
-Source reference: pending
+Source reference: ..
 Authoritative status: pending
