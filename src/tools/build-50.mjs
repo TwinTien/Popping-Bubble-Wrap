@@ -6,9 +6,11 @@ import { huskImages } from '../public/language.js'
 import { backgroundMusic, duckSound, toySounds, popSound } from '../public/audio.js'
 const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
-import {source50 as read} from './campaign50-engine.mjs'
+import {source50} from './campaign50-engine.mjs'
+const clearMode=process.argv.includes('--clear')
+const read=clearMode?(await import('./clear-engine.mjs')).sourceClear:source50
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
-const preview = process.argv.includes('--sunlit')
+packed.config.tutorialParcels = true
 const modeAssets = packed.config.freePlay
   ? ['board.webp', 'memory-toys.png', duckSound, ...toySounds, popSound, ...(packed.config.gameplayOnly ? [] : [...introImages, ...huskImages]), backgroundMusic]
   : ['parcel.png', 'duck.png', 'blue.wav', 'red.wav', 'red2.wav']
@@ -42,7 +44,7 @@ const bundle = names => names
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
 const first = bundle(['game','campaign50', 'cascade', 'pockets', 'language', 'toy-audio', 'audio', 'opening'])
-const js = bundle(['miniatures', 'toys', 'rewards', 'membrane', 'toy-phone', 'render', 'intro-art', 'intro', 'playroom', 'main'])
+const js = bundle(['miniatures', 'toys', 'rewards', 'membrane', 'toy-phone', 'camera', 'render', 'intro-art', 'intro', 'playroom', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
     .replace(/assets\/[\w-]+\.svg/g, name => 'data:image/svg+xml,' + encodeURIComponent(read(name).trim().replace(/>\s+</g,'><')))
@@ -62,6 +64,6 @@ return template
   )
 }
 mkdirSync(output,{recursive:true})
-writeFileSync(new URL('PopPop-50.html',output),offlinePage(packed.config,early,late))
-writeFileSync(new URL('PopPop-50-Quick.html',output),offlinePage({...packed.config,quickStart:true,gameplayOnly:true},early,late))
+if(!clearMode)writeFileSync(new URL('PopPop-50.html',output),offlinePage(packed.config,early,late))
+writeFileSync(new URL(clearMode?'PopPop-Clear-5.html':'PopPop-50-Quick.html',output),offlinePage({...packed.config,quickStart:true,gameplayOnly:true},early,late))
 console.log(packed.version)

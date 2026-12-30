@@ -92,7 +92,7 @@ async function boot() {
     const dock = document.createElement('div')
     dock.id = 'playDock'
     el('parcelMode').before(dock)
-    dock.append(el('sound'), el('caption'), el('parcelMode'))
+    dock.append(el('boardZoom'),el('sound'), el('caption'), el('parcelMode'))
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
   } else {
@@ -122,7 +122,7 @@ async function boot() {
       cfg.freePlay ? null : loadImage('wrap.png'),
       cfg.freePlay ? loadImage('board.webp') : null,
       cfg.freePlay ? loadImage('memory-toys.png').then(toyArt) : [],
-      selection ? prepareParcels(canvas, cfg.dream, loadImage).catch(err => {
+      (selection || cfg.tutorialParcels) ? prepareParcels(canvas, cfg.dream, loadImage).catch(err => {
         console.warn('Parcel artwork unavailable, continuing to the board', err)
         return null
       }) : null,
@@ -186,6 +186,7 @@ async function boot() {
     if(delay) ambientTimer=setTimeout(()=>queueFrame(),delay)
     else raf=requestAnimationFrame(frame)
   }
+  let tutorialReady=false
   const guide = el('levelGuide'), skipGuide = el('skipGuide')
   if(scene){
     el('playDock').append(skipGuide)
@@ -233,7 +234,7 @@ async function boot() {
     text.style.setProperty('--guide-y',(below?lower:upper)*100+'%')
   }
   function updateTutorial(){
-    const active=(game.guiding || game.secondHint) && !sequence && !paused
+    const active=tutorialReady && (game.guiding || game.secondHint) && !sequence && !paused
     skipGuide.hidden=!active
     const i=game.guideTarget
     guide.hidden=!active || (i==null && !game.secondHint)
@@ -311,11 +312,17 @@ async function boot() {
     resume()
     game.playMode(key,clock(),level)
     refreshSheet()
-    if(won && prepared)incomingParcel(clock())
+    if(prepared && (won || (cfg.tutorialParcels && game.story)))incomingParcel(clock(),true)
     else enterBoard()
   }
-  function incomingParcel(now){
+  function incomingParcel(now,compact=false){
     sequence = new ParcelSequence(cfg.dream, now, 'incoming')
+    sequence.automatic=!!cfg.tutorialParcels && game.story && game.tutorialBoard
+    sequence.compact=!!cfg.tutorialParcels && (compact || cfg.quickStart || motionPref.matches)
+    if(sequence.compact)sequence.start-=Math.max(0,cfg.dream.nextParcelMs-850)
+    blade.hidden=next.hidden=true
+    guide.hidden=skipGuide.hidden=true
+    tutorialReady=false
     controls.forEach(id => { el(id).inert = true })
     stage.classList.remove('entering')
     stage.classList.add('between')
@@ -324,7 +331,7 @@ async function boot() {
     prepared.prepareParcel()
     const label = game.endless ? tr('Vô tận') : tr('Màn ') + (game.level + 1)
     canvas.setAttribute('aria-label', label)
-    el('status').textContent = label + tr(' • Kéo dao sang phải để mở hộp')
+    el('status').textContent = label + (sequence.automatic ? tr(' • Hộp đang tự mở') : tr(' • Kéo dao sang phải để mở hộp'))
   }
   function enterBoard() {
     if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -367,6 +374,14 @@ async function boot() {
       enterBoard()
       return false
     }
+    if(sequence.automatic && sequence.canCut(now)){
+      if(!sequence.landed){sound.play('parcelLand');sequence.landed=true}
+      const before=sequence.cut
+      sequence.autoSlice(now)
+      if(sequence.cut===1)sound.play('inflate',900)
+      else if(sound.ctx && !sound.muted && Math.floor(sequence.cut*16)>Math.floor(before*16))
+        sound.sample(sound.buffers[5],.21,1.3+.4*sequence.cut,.08)
+    }
     // Bring the scenery and title in during the still frame, ahead of the controls.
     stage.classList.toggle('unboxed',prepared.interlude(now,sequence,game.thumb))
     if (sequence.ready(now) && next.hidden) {
@@ -374,10 +389,10 @@ async function boot() {
       next.focus({preventScroll:true})
       sound.play('turn')
     }
-    if (sequence.canCut(now) && blade.hidden) {
+    if (!sequence.automatic && sequence.canCut(now) && blade.hidden) {
       sound.play('parcelLand')
       blade.hidden = false
-      blade.focus({preventScroll:true})
+      if(!matchMedia('(pointer: coarse)').matches)blade.focus({preventScroll:true})
     }
     return true
   }
@@ -392,9 +407,10 @@ async function boot() {
     picker.setAttribute('aria-label',tr('Vị trí tấm bóng'))
     const tip=document.createElement('p')
     tip.id='handTip'
-    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo để di chuyển cả thùng. Chạm kính lúp hoặc kéo lên/xuống trên nút để đổi độ phóng.')
+    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo thùng để đưa bóng về gần ngón cái. Chạm kính lúp để phóng to hoặc về giữa.')
     el('resume').before(tip,picker)
     const select=side=>{
+      if(stage.dataset.hand!==side)camera.reset()
       stage.dataset.hand=side
       game.thumb=side==='center'?null:{scale:.88,x:side==='right'?.12:0}
       game.lastTouch=clock()
@@ -429,6 +445,8 @@ async function boot() {
   function refreshSheet() {
     camera.reset()
     lastGuideCell=null
+    tutorialReady=false
+    guide.hidden=skipGuide.hidden=true
     stage.dataset.theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
     el('lookout').hidden=true
     el('chest').classList.remove('earned')
@@ -796,7 +814,7 @@ async function boot() {
     controls.forEach(id=>{el(id).inert=true})
     if(scene){
       updateTutorial()
-      let instructions=storyHelp
+      let instructions=cfg.tutorialParcels && game.story && prepared ? tr('Ba màn đầu tự mở hộp. Từ màn 4, kéo dao sang phải để cắt băng keo.') : storyHelp
       if(game.endless){
         instructions=tr('Không giới hạn lượt. Qua màn 7 sẽ về màn 1.')
       }else if(game.challenge){
@@ -1032,7 +1050,12 @@ async function boot() {
           openPackages(true)
           return
         } else if (prepared && !game.extraMode && !game.moreLayers && !game.lastStorySheet &&
-          t >= game.arrival + (game.newStickers.length ? 960 : 180)) beginMemory(t)
+          t >= game.arrival + (game.newStickers.length ? 960 : 180)){
+          if(cfg.tutorialParcels && (game.tutorialBoard || cfg.quickStart)){
+            newSheet(false)
+            incomingParcel(t,true)
+          }else beginMemory(t)
+        }
       }
       if (sequence && betweenFrames(t)) {
         fps?.(tr('Chuyển cảnh'))
@@ -1080,6 +1103,11 @@ async function boot() {
         (scene && (camera.animation || game.spreadProgress(t)<1 || game.hasSheetMotion(t))) ||
         (game.mode === 'ready' && game.preview(t))
       render(t, !active)
+      // Show the guide from the next frame, once the entire sheet has been painted.
+      if(scene && !tutorialReady && !sequence && game.spreadProgress(t)===1 &&
+          (motionPref.matches || t>=game.waveAt+game.refillDelay(0)+cfg.motion.inflateMs)){
+        tutorialReady=true
+      }
       fps?.(active ? tr('Chơi') : tr('Nghỉ'))
       const status = game.mode + '-' + game.next + '-' + game.guide + '-' + game.count
       if (status !== lastStatus) {

@@ -2,7 +2,7 @@
   "freePlay": true,
   "camera": {
     "dragPx": 16, "zoomDragPx": 10, "driftPx": 5, "settleMs": 90,
-    "topRowReach": 0.55, "sideRoom": 0.34, "bottomRoom": 0.18,
+    "topRowReach": 0.8, "sideRoom": 0.59, "bottomRoom": 0.25, "thumbPanGain": 1.45,
     "detailScale": 1.55, "detailPitchPx": 60, "maxScale": 2.5,
     "doubleScalePx": 160, "zoomMs": 200
   },

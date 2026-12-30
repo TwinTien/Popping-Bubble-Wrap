@@ -1064,16 +1064,18 @@ body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 
 
 /* Keep the camera clear of the stationary title and dock. */
 .boc #board.camera-active{mask-image:linear-gradient(transparent 10%,black 12%,black 85%,transparent 87%)}
-.boc #boardZoom{
-  top:calc(var(--axis) + var(--board-height,177.778cqw) * .306);
-  left:calc(var(--board-size,100%) * .132);
-  width:max(11.6cqw,42px);aspect-ratio:1;translate:-50% -50%;
+.boc #playDock #boardZoom{
+  position:relative;inset:auto;translate:none;touch-action:none;
+  width:max(11.6cqw,42px);aspect-ratio:1;
   border-radius:50%;z-index:2;cursor:ns-resize;
   border:.5cqw solid #633315;color:#fff8d4;
   background:var(--thread) center/100% 100% no-repeat,linear-gradient(#47d4cf,#168c98 52%,#0a5365);
   box-shadow:inset 0 0 0 .45cqw #ffe7a3,0 .7cqw #793f22,0 1.2cqw 1cqw #52200855
 }
-.boc[data-hand=right] #boardZoom{left:calc(100% - var(--board-size,100%) * .132)}
+.boc[data-hand=right] #playDock #boardZoom{order:2}
+.boc #playDock #parcelMode{padding-inline:2.8cqw}
+.boc #playDock #hint{font-size:3.6cqw}
+.boc #playDock #hint.long{font-size:3.25cqw}
 #boardZoom svg{width:64%;filter:drop-shadow(0 .4cqw #00495d);pointer-events:none}
 #boardZoom[data-active] .more{display:none}
 #boardZoom span{

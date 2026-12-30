@@ -1150,7 +1150,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
       '#ff940000','#ffc12e66','#ffffbcfa','#ffba2266','#ff940000'))
     line(start,y,tip,y,'#fff9c8',3+3*progress)
   }
-  function cutScene(progress) {
+  function cutScene(progress,automatic) {
     const enter = go(overheadAt, cutAt), exit = go(openAt, openAt + 0.48)
     const start = 90 * 720 / 566, end = 720 - start, y = 574 * 1280 / 1006
     const tip = mix(start, end, progress)
@@ -1161,7 +1161,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     if (exit >= 1) return
     if (family) alpha(enter*(1-exit), () => seamLight(start,tip,end,y,progress))
     alpha(enter * (1 - exit), () => {
-      if (progress < 1) {
+      if (!automatic && progress < 1) {
         save(() => {
           line(tip, y, end, y, '#84441b', 6)
           g.setLineDash([13, 13])
@@ -1679,7 +1679,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     })
   }
   let parcelShadow
-  function dream(cut, view, returning = false, reel = null) {
+  function dream(cut, view, returning = false, reel = null, automatic = false) {
     const approaching = reel && t < overheadAt
     const approach = approaching ? go(reel.parcelStart,overheadAt) : 1
     const d = parcelDistance(t), turn = approaching ?
@@ -1742,7 +1742,8 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     }))
     if (!returning) alpha(1 - focus, () => driftFog(true))
     if (t < overheadAt) return
-    cutScene(cut)
+    cutScene(cut,automatic)
+    if(automatic)return
     alpha(go(overheadAt, cutAt) * (1 - go(openAt, openAt + 0.19)), () =>
       hint(tr('Kéo dao sang phải để mở hộp')))
   }
@@ -2222,7 +2223,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
           if (away === 1) print = null
           // Reuse the original bends, lid, blade and flaps without replaying the desk scene.
           if(landed)picSheet(0,0,720,1280)
-          else dream(sequence.cut, overhead, true)
+          else dream(sequence.cut, overhead, true, null, sequence.automatic)
         })
         return landed
       },

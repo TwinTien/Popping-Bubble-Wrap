@@ -133,6 +133,7 @@ export class CartonCamera {
     this.primary = id
     this.origin = p
     this.startView = this.view
+    this.afterPinch = false
     this.dragged = false
     this.mode = handle ? 'handle' : 'press'
     if (handle) return true
@@ -187,6 +188,18 @@ export class CartonCamera {
     }
     if (this.game.finishing) return
     const { x,y,scale } = this.view
+    // In hand mode, extend longer one-finger drags without magnifying small corrections.
+    // Use distance from the gesture origin so coalesced events give the same travel.
+    if (this.game.thumb && this.contacts.size===1 && !this.afterPinch) {
+      const extra = q => {
+        const length = Math.hypot(q.x-this.origin.x,q.y-this.origin.y)
+        const r = length > dragPx+24 ? (this.cfg.thumbPanGain-1)*(1-(dragPx+24)/length) : 0
+        return [(q.x-this.origin.x)*r,(q.y-this.origin.y)*r]
+      }
+      const [px,py]=extra(prev), [nx,ny]=extra(p)
+      mx+=nx-px
+      my+=ny-py
+    }
     this.view = this.bounds(x + mx / w, y + my / h, scale)
   }
   up(t, id, p, reduced) {
@@ -196,6 +209,7 @@ export class CartonCamera {
     if (this.mode === 'pinch') {
       // Rebase the remaining contact as camera-only even if it never moved.
       this.mode = 'pan'
+      this.afterPinch = true
       this.origin = this.contacts.values().next().value
       return
     }
