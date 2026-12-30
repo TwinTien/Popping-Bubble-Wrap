@@ -120,6 +120,7 @@ export const silverLimits=boards.map(b=>b.silver)
     edit('}else if(game.opened(p) && age>=0){','}else if(game.opened(p) && age>=0 && t>=game.arrival){')
   }
   if(name==='main.js'){
+    edit("tr('Kéo thùng để đưa bóng về gần ngón cái. Chạm kính lúp để phóng to hoặc về giữa.')","'Chạm kính lúp để phóng to rồi kéo bàn. Chạm lần nữa để về giữa.'")
     section('    const steps=game.upgradeLevel?', "    if(el('guideText').textContent!==label)",`    const burst=game.arrows[i]?game.forecast(i):0
     marker.classList.toggle('showCount',burst>1)
     const label=game.level===0

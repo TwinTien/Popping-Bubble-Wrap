@@ -19,7 +19,11 @@ export class CartonCamera {
     return x !== 0 || y !== 0 || scale !== 1
   }
   bounds(x, y, scale) {
-    const { sideRoom, topRowReach, bottomRoom } = this.cfg
+    if(scale<=1)return {x:0,y:0,scale:1}
+    // Fade in overscroll only while zooming. Keep the film inside thumb reach.
+    const travel=Math.min(1,(scale-1)/.55)
+    const sideRoom=.12*travel, bottomRoom=.16*travel
+    const topRowReach=Math.min(this.cfg.topRowReach,.38*travel+scale/(2*this.game.rows))
     return {
       x: Math.max(1 - scale - sideRoom, Math.min(sideRoom, x)),
       y: Math.max(1 - scale - bottomRoom, Math.min(topRowReach - scale / (2 * this.game.rows), y)),

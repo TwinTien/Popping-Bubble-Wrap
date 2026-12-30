@@ -65,5 +65,7 @@ return template
 }
 mkdirSync(output,{recursive:true})
 if(!clearMode)writeFileSync(new URL('PopPop-50.html',output),offlinePage(packed.config,early,late))
-writeFileSync(new URL(clearMode?'PopPop-Clear-5.html':'PopPop-50-Quick.html',output),offlinePage({...packed.config,quickStart:true,gameplayOnly:true},early,late))
+// Quick skips the language sheet. Keep the pop sample and the parcel art for gameplay.
+const quickEarly=clearMode?early:Object.fromEntries(Object.entries(early).filter(([name])=>!huskImages.includes(name)))
+writeFileSync(new URL(clearMode?'PopPop-Clear-5.html':'PopPop-50-Quick.html',output),offlinePage({...packed.config,quickStart:true,gameplayOnly:true},quickEarly,late))
 console.log(packed.version)

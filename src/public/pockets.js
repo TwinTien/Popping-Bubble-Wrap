@@ -878,7 +878,10 @@ export function drawRoll(ctx,game,edge,progress,fresh=false){
   if(r<1) return
   ctx.save()
   ctx.translate(765,edge)
-  ctx.scale(parcelScale,1)
+  // The two ends wind in opposite directions as the last rows leave the box.
+  const twist=fresh?0:Math.sin(Math.PI*Math.max(0,(progress-.52)/.48))**2
+  ctx.rotate(-.038*twist)
+  ctx.scale(parcelScale*(1-.095*twist),1-.13*twist)
   const shell=new Path2D()
   shell.roundRect(-455,-r,910,2*r,Math.min(21,r))
   ctx.fillStyle=base
@@ -898,7 +901,22 @@ export function drawRoll(ctx,game,edge,progress,fresh=false){
     const y=r*Math.sin(angle)
     const next=r*Math.sin(angle+step)
     const v=(234+angle*102-progress*game.rows*156+1872)%468
-    ctx.drawImage(strip,0,v,strip.width,step*102,-426,y,852,next-y+.7)
+    const pinch=twist*Math.cos(angle)*34
+    ctx.drawImage(strip,0,v,strip.width,step*102,-426+pinch,y,852-2*pinch,next-y+.7)
+  }
+  if(twist>.001){
+    ctx.save()
+    ctx.globalAlpha=.5*twist
+    ctx.lineWidth=9
+    for(let x=-470;x<480;x+=106){
+      const wind=twist*(x/470)*r
+      ctx.strokeStyle=light
+      ctx.beginPath()
+      ctx.moveTo(x-wind,-r)
+      ctx.quadraticCurveTo(x+wind*.45,0,x+wind,r)
+      ctx.stroke()
+    }
+    ctx.restore()
   }
   const shade=ctx.createLinearGradient(0,-r,0,r)
   shade.addColorStop(0,ink+'c0')
@@ -918,7 +936,7 @@ export function drawRoll(ctx,game,edge,progress,fresh=false){
     ctx.scale(.32,1)
     dot(ctx,0,0,r,r,light)
     ctx.stroke()
-    ctx.rotate(progress*13)
+    ctx.rotate(progress*13+sign*twist*1.8)
     ctx.lineWidth=8
     ctx.beginPath()
     for(let i=0;i<84;i++){

@@ -1,5 +1,9 @@
 import {readFileSync} from 'node:fs'
 const root=new URL('../public/',import.meta.url)
+import {replay50} from './replay50.mjs'
+import {access50} from './access50.mjs'
+import {finish50} from './finish50.mjs'
+import {memories50,roomCSS} from './memories50.mjs'
 import {polish50} from './polish50.mjs'
 import {parcelArt,campaignStars} from './parcel-stars.mjs'
 export function source50(name,clear=false){
@@ -286,14 +290,20 @@ ${snapshot}    return sim
     edit('      const hits=game.forecast(c.i)',`      const nextAir=plan?.get(c.i)
       const predicted=nextAir && filling>.42
       const hits=predicted ? nextAir.hits : game.forecast(c.i)`)
-    edit('      drawArrowBubble(g,c,ranks,pose.depth,size+pulse+swell,glint,hits)',`      const expansion=nextAir&&!reduced ? .075*filling : 0
+    edit('      drawArrowBubble(g,c,ranks,pose.depth,size+pulse+swell,glint,hits)',`      const expansion=nextAir&&!reduced ? .105*filling+.023*Math.sin(Math.PI*filling) : 0
       drawArrowBubble(g,c,predicted?nextAir.ranks:ranks,pose.depth,size+pulse+swell+expansion,
         nextAir&&!reduced?Math.max(glint,filling):glint,hits)`)
   }
   parcelArt(name,edit)
   if(!clear){const css=campaignStars(name,edit,section); if(css)s+=css}
   if(!clear)polish50(name,edit)
+  if(!clear)memories50(name,edit)
+  if(!clear && name==='game.css')s+=roomCSS
   if(!clear && name==='cascade.js'){
+    edit('if(!this.opened(prize))continue',`const revealed=this.opened(prize)
+      const needed=this.story ? Math.min(prize.cover.length-1,boards[this.level-3]?.lower?3:Math.min(this.level===37?3:4,1+Math.floor(this.level/10))) : 1
+      if(revealed<Math.max(1,needed))continue`)
+    edit('this.moves++','this.moves++\n    if(this.upgradeLevel && this.moves>=3)this.guiding=false')
     // Free practice follows the guided moves. Keep the goal visible, allow every bubble.
     edit('get secondHint(){return false}',`get secondHint(){
     return !!(this.story && this.guideEnabled && !this.guiding && !this.skippedLessons?.has(this.level)
@@ -307,7 +317,9 @@ ${snapshot}    return sim
   const upgradeSteps=['Bóp 3 bóng thường để tạo bóng màu.','Số trên nắp đếm ngược. Bóp thêm 2 lần.','Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!','Bóp dưới bóng màu để nổ thêm chiều dọc.','Bóp bóng màu để nổ {n} bóng trong 1 lượt.']
 `)
     edit("el('guideText').textContent=tr('Nghe thấy rồi! Tự tìm quanh đây nhé.')",`const left=game.total-game.progressCount
-      const text=left===1?tr('Bóp ô viền vàng cuối để mở quà!'):
+      const text=game.upgradeLevel && game.arrows[game.center] && !game.isFlat(game.center)
+        ?tr(game.moves===3?'Bóp dưới bóng màu để thêm chiều dọc.':'Bóp bóng màu để nổ {n} bóng trong 1 lượt.').replace('{n}',game.forecast(game.center))
+        :!game.goldRims.length?tr('Mở quanh bóng mờ'):left===1?tr('Bóp ô viền vàng cuối để mở quà!'):
         tr(game.distanceLevel?'Trúng đồ chơi rồi! Mở {n} ô viền vàng.':'Nổ lan xong, tự mở {n} ô viền vàng còn lại.').replace('{n}',left)
       if(el('guideText').textContent!==text)el('guideText').textContent=text`)
     edit('const label=tr(steps[game.moves]??steps.at(-1)).replaceAll(\'{n}\',count)',`const hold=game.presses.get(i)
@@ -338,6 +350,12 @@ ${snapshot}    return sim
     'Bóp dưới bóng màu để nổ thêm chiều dọc.':['Color ready! Pop below to add a vertical burst.','彩泡出现了！捏下方增加竖向爆破。'],
     'Bóp bóng màu để nổ {n} bóng trong 1 lượt.':['Pop the color for {n} bubbles in one move.','捏彩泡，一步爆开{n}个。'],
     'Giữ đến khi nổ để dồn hơi':['Hold until it pops','按住直到爆开'],`)
+  }
+  if(!clear){
+    for(const apply of [finish50,access50,replay50]){
+      const extra=apply(name,edit)
+      if(extra)s+=extra
+    }
   }
   return s
 }
