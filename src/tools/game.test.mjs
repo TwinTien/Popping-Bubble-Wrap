@@ -2528,7 +2528,7 @@ test('the top row stays in thumb reach after release and projecting back hits th
     cam.down(100,1,p)
     cam.up(160,1,{...p,y:p.y+500})
     cam.tick(700)
-    assert.ok(Math.abs((at(0).y-cam.rect.top)/cam.rect.h-.55)<1e-6)
+    assert.ok(Math.abs((at(0).y-cam.rect.top)/cam.rect.h-.8)<1e-6)
     cam.down(800,2,at())
     cam.up(840,2,at())
     assert.equal(g.moves,1)

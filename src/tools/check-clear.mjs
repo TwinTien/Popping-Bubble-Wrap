@@ -57,3 +57,29 @@ for(let l=0;l<5;l++){
  assert(won>0)
  console.log('greedy',won,min,max)
 }
+const solutions=[
+ [2,7,27,21,23,5,10,9,4,0,14],
+ [7,6,27,21,28,4,14,3,9],
+ [14,7,32,31,39,34,17,10,22,18],
+ [20,14,35,34,5,36,37,30,11,17,10,38,12,18,2],
+ [18,25,37,46,44,14,7,12,40,29,53,54,42,49,3,27]
+]
+for(const [l,path] of solutions.entries()){
+ const g=play(l)
+ g.enableTutorial()
+ g.playMode('',0,l)
+ for(const i of path){
+  const before=g.bestChain
+  g.forecast(i)
+  assert.equal(g.bestChain,before)
+  tap(g,i)
+ }
+ assert.equal(g.result.stars,3)
+ assert.equal(g.result.chain,[8,13,12,17,12][l])
+ g.sheet(100000,true)
+ assert.equal(g.bestChain,0)
+}
+const single=play(2)
+for(const i of [7,20,34,10,31,27,22,17,0,2,36,15,12,41,38,29,39,5,24])tap(single,i)
+assert.equal(single.result.stars,1)
+console.log('Star scoring and reset OK')

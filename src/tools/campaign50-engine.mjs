@@ -1,6 +1,8 @@
 import {readFileSync} from 'node:fs'
 const root=new URL('../public/',import.meta.url)
-export function source50(name){
+import {polish50} from './polish50.mjs'
+import {parcelArt,campaignStars} from './parcel-stars.mjs'
+export function source50(name,clear=false){
   let s=readFileSync(new URL(name,root),'utf8').replaceAll('\r','')
   function edit(a,b){
     if(!s.includes(a))throw Error('Missing '+a)
@@ -217,7 +219,7 @@ export function source50(name){
   }
   if(name==='main.js'){
     edit('d===1?cfg.distanceTutorial:null','d===0?cfg.distanceTutorial:null')
-    section('  const distanceSteps=', '  function updateTutorial()',`  const airSteps=["Bóp ô này để dồn hơi vào bóng màu.","Lên ×{n} rồi! Bóp thêm ô bên trái.","×{n} rồi! Dồn thêm một lần nữa.","Bóp bóng màu để nổ {n} bóng!"]
+    section('  const distanceSteps=', '  let lastGuideCell',`  const airSteps=["Bóp ô này để dồn hơi vào bóng màu.","Lên ×{n} rồi! Bóp thêm ô bên trái.","×{n} rồi! Dồn thêm một lần nữa.","Bóp bóng màu để nổ {n} bóng!"]
   const distanceSteps=["Bóp thử để nghe tiếng bóng nổ.","Giờ bóp ô này, nghe kỹ nhé!","Có nốt nhạc! Thử ô sát bên."]
   const upgradeSteps=["Bóp 3 bóng để tạo bóng màu.","Bóp thêm 2 bóng thường.","Bóp thêm một quả để tạo bóng màu.","Bóp phía dưới để dồn hơi theo chiều dọc.","Bóp bóng màu để nổ theo mũi tên!"]
 `)
@@ -244,5 +246,98 @@ export function source50(name){
   }
   // The color spawn countdown belongs to lesson 3, separate from blast size.
   if(name==='toy-phone.js')s=s.replaceAll('game.hasColors','(game.hasColors && !(game.guiding && game.isAirLesson(game.level)))')
+  if(!clear && name==='cascade.js'){
+    // Project the same transfer as a paid pop. Never draw randomness or touch live scores.
+    const start=s.indexOf('    const sim=Object.assign(Object.create(this)')
+    const end=s.indexOf('    sim.pop(i,0,{silver:true})',start)
+    if(start<0 || end<start)throw Error('Missing forecast snapshot')
+    const snapshot=s.slice(start,end)
+    edit(snapshot,'    const sim=this.forecastSnapshot()\n')
+    edit('  forecast(i) {',`  forecastSnapshot(){
+${snapshot}    return sim
+  }
+  airPreview(press,t){
+    if(!this.story || !this.hasColors || press?.id==null || press.flat || this.pending.size ||
+       this.isFlat(press.cell) || this.arrows[press.cell] || this.exhausted || Number.isFinite(this.claimAt))return null
+    const i=press.cell
+    if(press.airCount===this.count)return press.airPlan
+    press.airCount=this.count
+    press.airPlan=null
+    if(!this.neighbors(i).some(j=>this.arrows[j]))return null
+    const sim=this.forecastSnapshot()
+    sim.popAt[i]=t
+    sim.transfer(i,t)
+    if(!sim.streams.length)return null
+    const targets=new Map()
+    // A random new color or a delayed twin can still change the eventual count.
+    const uncertain=(this.moves+1)%this.spawnEvery===0 || this.cells[i].mark==='heart'
+    for(const {to} of sim.streams)if(!targets.has(to)){
+      targets.set(to,{ranks:sim.arrows[to],hits:uncertain?0:sim.forecast(to)})
+    }
+    return press.airPlan=targets
+  }
+  forecast(i) {`)
+  }
+  if(!clear && name==='render.js'){
+    edit('    if(scene && game.arrows)for(const c of cells){',`    const plan=scene && game.arrows && game.airPreview(preview,t)
+    const fill=plan?clamp((game.pressure(preview,t)-.08)/.78):0
+    const filling=fill*fill*(3-2*fill)
+    if(scene && game.arrows)for(const c of cells){`)
+    edit('      const hits=game.forecast(c.i)',`      const nextAir=plan?.get(c.i)
+      const predicted=nextAir && filling>.42
+      const hits=predicted ? nextAir.hits : game.forecast(c.i)`)
+    edit('      drawArrowBubble(g,c,ranks,pose.depth,size+pulse+swell,glint,hits)',`      const expansion=nextAir&&!reduced ? .075*filling : 0
+      drawArrowBubble(g,c,predicted?nextAir.ranks:ranks,pose.depth,size+pulse+swell+expansion,
+        nextAir&&!reduced?Math.max(glint,filling):glint,hits)`)
+  }
+  parcelArt(name,edit)
+  if(!clear){const css=campaignStars(name,edit,section); if(css)s+=css}
+  if(!clear)polish50(name,edit)
+  if(!clear && name==='cascade.js'){
+    // Free practice follows the guided moves. Keep the goal visible, allow every bubble.
+    edit('get secondHint(){return false}',`get secondHint(){
+    return !!(this.story && this.guideEnabled && !this.guiding && !this.skippedLessons?.has(this.level)
+      && (this.distanceLevel || this.upgradeLevel) && this.progressCount>0 && this.progressCount<this.total
+      && !this.pending.size && !this.exhausted && !Number.isFinite(this.claimAt))
+  }`)
+  }
+  if(!clear && name==='main.js'){
+    section('  const airSteps=', '  let lastGuideCell',`  const distanceSteps=['Tìm đồ chơi dưới lớp bóng. Bóp thử nhé!','Chỉ nghe tiếng bụp? Thử ô bên cạnh.','♪ Có đồ chơi ở gần! Bóp ô sát bên.']
+  const airSteps=['Giữ bóng thường cạnh bóng màu để dồn hơi.','Đã lên ×{n}! Bóp thêm một bóng bên cạnh.','×{n} rồi! Dồn thêm một lần nữa.','Bóp bóng màu để nổ {n} bóng chỉ với 1 lượt!']
+  const upgradeSteps=['Bóp 3 bóng thường để tạo bóng màu.','Số trên nắp đếm ngược. Bóp thêm 2 lần.','Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!','Bóp dưới bóng màu để nổ thêm chiều dọc.','Bóp bóng màu để nổ {n} bóng trong 1 lượt.']
+`)
+    edit("el('guideText').textContent=tr('Nghe thấy rồi! Tự tìm quanh đây nhé.')",`const left=game.total-game.progressCount
+      const text=left===1?tr('Bóp ô viền vàng cuối để mở quà!'):
+        tr(game.distanceLevel?'Trúng đồ chơi rồi! Mở {n} ô viền vàng.':'Nổ lan xong, tự mở {n} ô viền vàng còn lại.').replace('{n}',left)
+      if(el('guideText').textContent!==text)el('guideText').textContent=text`)
+    edit('const label=tr(steps[game.moves]??steps.at(-1)).replaceAll(\'{n}\',count)',`const hold=game.presses.get(i)
+    const plan=hold?.id!=null && game.pressure(hold,clock())>.45 ? game.airPreview(hold,clock()) : null
+    const projected=plan?.get(game.center)?.hits
+    const label=projected?tr('Giữ đến khi nổ để dồn hơi').concat('  ×',game.forecast(game.center),' → ×',projected):
+      tr(steps[game.moves]??steps.at(-1)).replaceAll('{n}',count)`)
+    edit('const caption = game.result ?',`const caption = game.secondHint ? tr('Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
+          : game.result ?`)
+    edit("tr('Tạo bóng màu')+' · '+game.moves+'/3'", "tr('Tạo bóng màu')+' · '+game.untilColor")
+    edit("tr('Bóp để nổ lan')","tr('Một cú')+' · ×'+game.forecast(game.guideTarget)")
+    edit("tr('Lắng nghe đồ chơi')+' · '+game.progressCount+'/'+game.total","tr('Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')")
+  }
+  if(!clear && name==='language.js'){
+    edit('const translations = {',`const translations = {
+    'Tìm đồ chơi dưới lớp bóng. Bóp thử nhé!':['Find the toy underneath. Pop here!','找到泡泡下的玩具。捏这里！'],
+    'Chỉ nghe tiếng bụp? Thử ô bên cạnh.':['Just a pop? Try the next bubble.','只听到爆泡声？试试旁边。'],
+    '♪ Có đồ chơi ở gần! Bóp ô sát bên.':['♪ A toy is close! Try the next one.','♪ 玩具就在附近！捏旁边的泡泡。'],
+    'Trúng đồ chơi rồi! Mở {n} ô viền vàng.':['Toy found! Pop the {n} gold rims.','找到玩具了！捏破{n}个金边泡泡。'],
+    'Nổ lan xong, tự mở {n} ô viền vàng còn lại.':['Finish the toy! Pop the last {n} gold rims.','连爆后还剩{n}个金边泡泡，捏破它们。'],
+    'Bóp ô viền vàng cuối để mở quà!':['Pop the last gold rim for your toy!','捏破最后一个金边泡泡，拿到玩具！'],
+    'Giữ bóng thường cạnh bóng màu để dồn hơi.':['Hold a plain neighbor to pump the color.','长按旁边的普通泡泡，给彩泡充气。'],
+    'Đã lên ×{n}! Bóp thêm một bóng bên cạnh.':['Now ×{n}! Pop another neighbor.','升到×{n}！再捏旁边的泡泡。'],
+    'Bóp bóng màu để nổ {n} bóng chỉ với 1 lượt!':['Pop the color for {n} bubbles in one move!','捏彩泡，一步爆开{n}个！'],
+    'Bóp 3 bóng thường để tạo bóng màu.':['Pop 3 plain bubbles to make a color.','捏破3个普通泡泡，生成彩泡。'],
+    'Số trên nắp đếm ngược. Bóp thêm 2 lần.':['The lid counts down. Two more pops.','看盒盖上的倒计时。再捏2个。'],
+    'Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!':['One more pop. Watch the next bubble!','再捏1个。注意旁边的泡泡！'],
+    'Bóp dưới bóng màu để nổ thêm chiều dọc.':['Color ready! Pop below to add a vertical burst.','彩泡出现了！捏下方增加竖向爆破。'],
+    'Bóp bóng màu để nổ {n} bóng trong 1 lượt.':['Pop the color for {n} bubbles in one move.','捏彩泡，一步爆开{n}个。'],
+    'Giữ đến khi nổ để dồn hơi':['Hold until it pops','按住直到爆开'],`)
+  }
   return s
 }

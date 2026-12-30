@@ -1,6 +1,6 @@
 # Bóp sạch · Bản thử 5 màn
 
-Mở `baodevtoolbox/output/PopPop-Clear-5.html`. Bản thử cho chọn cả năm màn, các hộp tự mở. Kỷ lục và đồ chơi thu được chỉ giữ trong phiên chơi. Bản 50 màn vẫn dùng luật cũ.
+Mở `baodevtoolbox/output/PopPop-Clear-5.html`. Bản thử cho chọn cả năm màn, hộp đầu và hộp chọn từ menu tự mở. Sau màn 1–4, kiện tiếp theo trượt lên và khẽ rung chờ người chơi kéo dao sang phải. Màn 5 kết thúc bằng bảng tổng kết. Kỷ lục và đồ chơi thu được chỉ giữ trong phiên chơi. Bản 50 màn vẫn dùng luật cũ.
 
 ## Luật
 
@@ -18,6 +18,18 @@ Mở `baodevtoolbox/output/PopPop-Clear-5.html`. Bản thử cho chọn cả nă
 | 3 | 40 | 23 | 1 | 2 |
 | 4 | 38 | 20 | 2 | 4 |
 | 5 | 50 | 24 | 2 | 6 |
+
+## Sao mỗi màn
+
+Bóp sạch được 1 sao. Hai sao còn lại độc lập, một sao cho số lượt đã dùng và một sao cho số bóng thực sự nổ trong một lần bóp, kể cả quả đầu tiên. Dự báo không được tính. Bơm lại xóa chuỗi của ván hiện tại. Bảng chọn giữ ván nhiều sao nhất mỗi màn trong phiên, nếu bằng sao thì ưu tiên ít lượt hơn.
+
+| Màn | Tối đa bao nhiêu lượt để nhận sao | Chuỗi tối thiểu để nhận sao |
+|---|---:|---:|
+| 1 | 15 | ×8 |
+| 2 | 13 | ×12 |
+| 3 | 17 | ×10 |
+| 4 | 15 | ×12 |
+| 5 | 19 | ×12 |
 
 ## Chơi thử
 

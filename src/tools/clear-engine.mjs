@@ -1,6 +1,6 @@
 import {source50} from './campaign50-engine.mjs'
 export function sourceClear(name){
-  let s=source50(name==='campaign50.js'?'clear-five.js':name)
+  let s=source50(name==='campaign50.js'?'clear-five.js':name,true)
   function edit(a,b){
     if(!s.includes(a))throw Error('Missing '+a)
     s=s.replace(a,()=>b)
@@ -70,6 +70,27 @@ export const silverLimits=boards.map(b=>b.silver)
     edit('this.progressCount===this.total','left===0')
     edit('}else this.claim(t)','}else {this.sound("waveEnd",Math.max(6,wave.hits));this.claim(t)}')
     edit('if(this.exhausted) {\n      this.cancelHolds(t)', 'if(left>0 && left<=3 && !this.pending.size)this.sound("airTransfer",6-left)\n    if(this.exhausted) {\n      this.cancelHolds(t)')
+    edit('this.stamp=0',`this.stamp=0
+    this.bestChain=0
+    this.chainStarAt=-Infinity
+    this.chainTarget=[8,12,10,12,12][level]
+    this.starRecords??=[]
+    this.result=null`)
+    edit('wave.hits++',`wave.hits++
+    if(wave.hits>this.bestChain){
+      this.bestChain=wave.hits
+      if(wave.hits===this.chainTarget){
+        this.chainStarAt=t
+        this.sound('stamp')
+      }
+    }`)
+    edit('this.stamp=stampRank(size,this.totalMoves,this.distanceLevel)',`const efficient=this.totalMoves<=goldLimits[size], chain=this.bestChain>=this.chainTarget
+      const stars=1+Number(efficient)+Number(chain)
+      this.stamp=stars
+      this.result={level:size+1,stars,moves:this.totalMoves,chain:this.bestChain,efficient,chainStar:chain}
+      const prev=this.starRecords[size]
+      if(!prev || stars>prev.stars || (stars===prev.stars && this.totalMoves<prev.moves))
+        this.starRecords[size]=this.result`)
     edit('if(this.lastStorySheet)this.awake=true','this.awake=false')
   }
   if(name==='render.js'){
@@ -105,7 +126,21 @@ export const silverLimits=boards.map(b=>b.silver)
       ? (burst?'Bóp bóng vàng để nổ '+burst+' bóng!':'Bóp ô này để dồn hơi vào bóng xanh.')
       : (burst?'Bóp một lần, nổ '+burst+' bóng!':'Bóp ở giữa để làm căng cả hai bóng.')
 `)
-    edit('sequence.automatic=!!cfg.tutorialParcels && game.story && game.tutorialBoard','sequence.automatic=true')
+    edit('function incomingParcel(now,compact=false)', 'function incomingParcel(now,compact=false,reward=null)')
+    edit('sequence.automatic=!!cfg.tutorialParcels && game.story && game.tutorialBoard',`sequence.automatic=!reward
+    sequence.reward=reward`)
+    edit('game.arrival + (game.newStickers.length ? 960 : 180)', 'game.arrival + 560')
+    edit('newSheet(false)\n            incomingParcel(t,true)',`const reward=game.result
+            newSheet(false)
+            incomingParcel(t,true,reward)`)
+    edit('const score=game.best[d],rank=stampRank(d,score,d===0?cfg.distanceTutorial:null)', 'const result=game.starRecords[d], rank=result?.stars')
+    section('          const seal=document.createElement', '        }\n        button.setAttribute',`          const stars=document.createElement('strong')
+          stars.textContent='★'.repeat(rank)+'☆'.repeat(3-rank)
+          record.append(stars,document.createTextNode(result.moves+' lượt'))
+          label+=', '+rank+' sao, '+result.moves+' lượt'
+`)
+    section('      stampHelp.textContent=', '\n    }',`      stampHelp.textContent='★ Bóp sạch · ★ Tối đa '+goldLimits[game.level]+' lượt · ★ Nổ ít nhất '+game.chainTarget+' bóng trong một cú. Chuỗi tốt nhất ván này: '+game.bestChain+'.'`)
+    edit("if (game.lastStorySheet && t>=game.arrival+1100", "if (game.lastStorySheet && t>=game.arrival+1800")
     edit("i<3?tr('Học'):tr(['Dễ','Trung bình','Khó']", "tr(['Dễ','Vừa','Khó']")
     edit('game.level-3','game.level')
 
@@ -116,7 +151,8 @@ export const silverLimits=boards.map(b=>b.silver)
 `)
     edit("el('parcelHelp').textContent=instructions","el('parcelHelp').textContent='Bóp hết tấm mới qua màn. Bơm lại để chơi lại từ đầu màn.'")
     section("        const caption = !game.guiding", "        const count=lidTurns",`        const left=game.bubblesLeft
-        const caption=left===0?'Bóp sạch rồi!':game.exhausted?'Còn '+left+' bóng':
+        const caption=left===0 && game.result?'★'.repeat(game.result.stars)+'☆'.repeat(3-game.result.stars)+' · ×'+game.bestChain:
+          t-game.chainStarAt<1250?'★ Chuỗi '+game.bestChain+' bóng!':game.exhausted?'Còn '+left+' bóng':
           game.guiding?'Bóp hết '+left+' bóng':t-game.bonusAt<1500?'Thêm 2 lượt!':
           left<=3?'Còn '+left+' bóng cuối!':
           !game.moves?'Bóp hết '+left+' bóng':
@@ -130,6 +166,7 @@ export const silverLimits=boards.map(b=>b.silver)
     edit('d===game.level) return resume()', 'd===game.level && !won) return resume()')
     edit("el('closePacks').onclick=()=>{","el('closePacks').onclick=()=>{\n      if(game.lastStorySheet && Number.isFinite(game.claimAt))return chooseMode('',0)")
   }
+  if(name==='game.css')s+='\n#packGrid .packRecord{flex-direction:column;gap:0.6cqw}#packGrid .packRecord strong{font-size:4cqw;color:#ac5008;line-height:1.2}'
   if(name==='game.css')s+='\n#packages #chapterPicker,#packages #routes,#packages #todayPack,#packages .extras{display:none!important}'
   if(name==='index.html')s=s.replace('Dễ 1/50','Dễ 1/5').replace('Mở đủ <span id="goalText">','Bóp hết <span id="goalText">').replace('Đổi kiện sẽ bắt đầu ván mới và giữ đồ chơi đã nhận.','Bóp hết bóng để qua màn. Mỗi món đồ chơi tặng 2 lượt.')
   return s

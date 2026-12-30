@@ -92,7 +92,7 @@ async function boot() {
     const dock = document.createElement('div')
     dock.id = 'playDock'
     el('parcelMode').before(dock)
-    dock.append(el('sound'), el('caption'), el('parcelMode'))
+    dock.append(el('boardZoom'),el('sound'), el('caption'), el('parcelMode'))
     el('freeHelp').hidden = false
     el('memoryHelp').hidden = true
   } else {
@@ -407,9 +407,10 @@ async function boot() {
     picker.setAttribute('aria-label',tr('Vị trí tấm bóng'))
     const tip=document.createElement('p')
     tip.id='handTip'
-    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo để di chuyển cả thùng. Chạm kính lúp hoặc kéo lên/xuống trên nút để đổi độ phóng.')
+    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo thùng để đưa bóng về gần ngón cái. Chạm kính lúp để phóng to hoặc về giữa.')
     el('resume').before(tip,picker)
     const select=side=>{
+      if(stage.dataset.hand!==side)camera.reset()
       stage.dataset.hand=side
       game.thumb=side==='center'?null:{scale:.88,x:side==='right'?.12:0}
       game.lastTouch=clock()
