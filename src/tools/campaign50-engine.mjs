@@ -6,7 +6,17 @@ export function source50(name){
     if(!s.includes(a))throw Error('Missing '+a)
     s=s.replace(a,()=>b)
   }
+  if(name==='tuning.json'){
+    const cfg=JSON.parse(s)
+    cfg.distanceTutorial={row:2,col:2,limit:12,gold:7,silver:9}
+    cfg.duckTutorial={row:3,col:2}
+    return JSON.stringify(cfg)
+  }
   if(name==='cascade.js'){
+    edit('return level===0 && !this.extraMode && !!this.cfg.directional','return level===1 && !this.extraMode && !!this.cfg.directional')
+    edit('return level===1 && !this.extraMode && this.cfg.directional','return level===0 && !this.extraMode && this.cfg.directional')
+    edit('storyParcels=[[0],[1,4],[2]', 'storyParcels=[[0],[1],[2]')
+    edit('const second=distance ? prize(distance.second,storyParcels[level][1]) : null','const second=null')
     s=s.slice(0,s.indexOf('const boards=['))+"const boards=boards50\n"+s.slice(s.indexOf('export const storyParcels'))
     s="import {boards50,chapter50} from './campaign50.js'\n"+s
     for(const k of ['pop.extra.v1','boc-boc.collection.v1','pop.tutorial.duck.v1'])edit(k,k+'.campaign50')
@@ -95,6 +105,144 @@ export function source50(name){
 #packGrid strong,#packGrid span{font-size:2.95cqw;white-space:nowrap}
 #chapterPicker{font:inherit;font-size:4.1cqw;font-weight:800;color:#683610;background:#ffe1a1;border:.5cqw solid #c98035;border-radius:4cqw;padding:1.5cqw 3cqw;width:94%;margin-top:2cqw}
 `
-  return s
+  if(name==='intro-art.js')edit('const S = 1.5','const S = Math.min(1.5,Math.max(1,Math.min(innerWidth,innerHeight*9/16)*devicePixelRatio/650))')
+  if(name==='cascade.js')edit('const cols=5+difficulty, rows=cols+1','const cols=(this.story && boards[level-3]?.cols) || 5+difficulty, rows=cols+1')
+  if(name==='game.css')s+=`
+#guideTarget.showCount .airHand{left:42%;top:26%}
+.boc:has(#levelGuide:not([hidden])) #playTitle{visibility:hidden}
+#levelGuide #guideText,#levelGuide.upgrade #guideText{
+ top:calc(88.889cqw + var(--header-axis) - var(--axis,50%));
+ width:61%;max-width:61%;font-size:3.85cqw;line-height:1.1;
+ padding:1.1cqw 1.5cqw;border-width:.45cqw;text-wrap:balance
+}
+#playDock #hint.long,#playDock:has(#parcelMode.long) #hint.long{font-size:3.8cqw;line-height:1.06}
+`
+  if(name==='render.js'){
+    edit('g.translate(c.x,c.y+23)',`g.translate(c.x,c.y)
+        g.beginPath()
+        g.arc(0,0,65,0,tau)
+        g.strokeStyle='#633408';g.lineWidth=6;g.stroke()
+        g.beginPath()
+        g.arc(0,0,59,0,tau)
+        g.strokeStyle='#fff2b8';g.lineWidth=4;g.stroke()
+        g.translate(0,9)`)
+    edit('for(const offset of [-14,0,14])','for(const offset of [-21,0,21])')
+    edit('g.moveTo(offset-5,7);g.lineTo(offset+5,-7)','g.moveTo(offset-9,14);g.lineTo(offset+9,-14)')
+    edit("g.strokeStyle='#43326188';g.lineWidth=9","g.strokeStyle='#753b0d';g.lineWidth=16")
+    edit("g.strokeStyle='#fffbce';g.lineWidth=5","g.strokeStyle='#fff9df';g.lineWidth=8")
+  }
+
+  if(name==='render.js'){
+    edit("canvas.getContext('2d', { alpha: false, ...raster })","canvas.getContext('2d', { alpha: false, ...raster,willReadFrequently:!!scene })")
+    edit("board.getContext('2d',raster)","board.getContext('2d',{...raster,willReadFrequently:!!scene})")
+    edit("lensContext = layer.getContext('2d',raster)","lensContext = layer.getContext('2d',{willReadFrequently:true})")
+  }
+  if(name==='pockets.js')s=s.replaceAll("getContext('2d',filmRaster)","getContext('2d',{willReadFrequently:true})").replace("bed.getContext('2d',{willReadFrequently:true})","bed.getContext('2d',filmRaster)")
+  // Campaign tutorials use pressure, sound and silhouettes. Only live bubbles show a count.
+  function section(start,end,replacement){
+    const from=s.indexOf(start),to=s.indexOf(end,from+start.length)
+    if(from<0 || to<0)throw Error('Cannot locate '+start+' to '+end)
+    s=s.slice(0,from)+replacement+s.slice(to)
+  }
+  if(name==='cascade.js'){
+    section('  enableTutorial(){','  get secondHint()',`  enableTutorial(){
+    this.guideEnabled=true
+    this.skippedLessons=new Set()
+  }
+  dismissTutorial(t){
+    if(!this.guiding && !this.secondHint)return
+    this.cancelHolds(t)
+    this.guiding=false
+    this.skippedLessons?.add(this.level)
+  }
+`)
+    section('  get secondHint(){','  get guideTarget(){','  get secondHint(){return false}\n')
+    section('    if(this.distanceLevel && this.moves<3)', '    return this.cover.find', '    if(this.distanceLevel)return [this.center-2,this.center-1,this.center][this.moves] ?? null\n')
+    edit('this.guiding && this.distanceLevel && !hit && this.openedCover===this.cover.length','this.guiding && this.distanceLevel && hit')
+    edit("else this.sound('toyNear',prize.toy)", "else if(this.distanceLevel)this.note(t,prize,i,'toyNear')\n        else this.sound('toyNear',prize.toy)")
+    edit('!!this.guideEnabled && this.tutorialBoard','!!this.guideEnabled && this.tutorialBoard && !this.skippedLessons?.has(level)')
+    edit('if(this.upgradeLevel){',`if(this.isDuckLevel(this.level)){
+      const i=this.center, above=i-this.cols
+      return [above,above-1,above+1,i][this.moves] ?? null
+    }
+    if(this.upgradeLevel){`)
+    edit("if(highest)this.sound('airTransfer',highest)", "if(highest)this.sound('airTransfer',this.guiding && this.isDuckLevel(this.level)?Math.min(5,2+this.moves):highest)")
+    edit('if(this.upgradeLevel && i===this.center)', 'if((this.upgradeLevel || this.isDuckLevel(this.level)) && i===this.center)')
+    s=s.replaceAll('isDuckLevel','isAirLesson')
+    edit('this.extraMode=mode\n    this.level=', 'this.extraMode=mode\n    if(!mode)this.skippedLessons?.delete(level)\n    this.level=')
+    edit('this.clues=this.arrows ? new Array(n) : null','this.clues=null')
+    section('    // Keep each printed clue','    const nearToy=','')
+  }
+  if(name==='rewards.js'){
+    section('// Bake the soft ink','  for(const prize of game.prizes) drawShadow',`export function drawRewards(ctx,game,art,t,reduced) {
+`)
+    edit('    const toy = underFilm(game,art[game.toy])',`    if(board.story && game.openedCover<game.cover.length){
+      ctx.beginPath()
+      for(const index of game.cover){
+        if(!game.isFlat(index) || game.preFlat.has(index))continue
+        const c=game.cells[index]
+        ctx.moveTo(c.x+87,c.y)
+        ctx.arc(c.x,c.y,87,0,Math.PI*2)
+      }
+      ctx.clip()
+    }
+    const toy = underFilm(game,art[game.toy])`)
+    edit("game.moves?'Tìm theo số':","game.moves?'Lắng nghe đồ chơi':")
+    edit("if(game.distanceLevel)return tr(game.goldRims.length?'Mở quanh bóng mờ':'Tìm theo số')", "if(game.distanceLevel)return tr(game.goldRims.length?'Mở quanh bóng mờ':t-game.nearAt<1100?'Có tiếng gì gần đây…':'Lắng nghe đồ chơi')")
+  }
+  if(name==='render.js'){
+    edit('drawArrowBubble(g,c,ranks,pose.depth,1+pulse+swell,glint,game.forecast(c.i))',`const hits=game.forecast(c.i)
+      const pumped=game.guiding && game.isAirLesson(game.level) && c.i===game.center
+      const size=pumped ? .88+.18*clamp((hits-3)/3) : 1
+      drawArrowBubble(g,c,ranks,pose.depth,size+pulse+swell,glint,hits)`)
+    section(' const size=hits>20',' film.scale(size,size)',` const size=hits ? .65 : .76
+ film.translate(0,hits?-17:0)
+`)
+    edit('if(hits)drawBlastPearls(film,hits,dark)','if(hits>1)drawBlastCount(film,hits,dark)')
+    section('// Each pearl stands','const tokenArt=',`function drawBlastCount(ctx,hits,dark){
+  ctx.save()
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font='900 40px system-ui,sans-serif'
+  ctx.lineJoin='round'
+  ctx.lineWidth=9
+  ctx.strokeStyle=dark
+  ctx.fillStyle='#fff9da'
+  ctx.strokeText('×'+hits,0,32)
+  ctx.fillText('×'+hits,0,32)
+  ctx.restore()
 }
 
+`)
+  }
+  if(name==='main.js'){
+    edit('d===1?cfg.distanceTutorial:null','d===0?cfg.distanceTutorial:null')
+    section('  const distanceSteps=', '  function updateTutorial()',`  const airSteps=["Bóp ô này để dồn hơi vào bóng màu.","Lên ×{n} rồi! Bóp thêm ô bên trái.","×{n} rồi! Dồn thêm một lần nữa.","Bóp bóng màu để nổ {n} bóng!"]
+  const distanceSteps=["Bóp thử để nghe tiếng bóng nổ.","Giờ bóp ô này, nghe kỹ nhé!","Có nốt nhạc! Thử ô sát bên."]
+  const upgradeSteps=["Bóp 3 bóng để tạo bóng màu.","Bóp thêm 2 bóng thường.","Bóp thêm một quả để tạo bóng màu.","Bóp phía dưới để dồn hơi theo chiều dọc.","Bóp bóng màu để nổ theo mũi tên!"]
+`)
+    edit('Số 1! Món thứ hai ở ngay bên cạnh. Tìm thử nhé!','Nghe thấy rồi! Tự tìm quanh đây nhé.')
+    section('    const steps=game.upgradeLevel','    if(el(\'guideText\').textContent!==label)',`    const steps=game.upgradeLevel?upgradeSteps:game.distanceLevel?distanceSteps:airSteps
+    const burst=game.arrows?.[i]?game.forecast(i):0
+    const count=game.isAirLesson(game.level)?game.forecast(game.center):burst
+    marker.classList.toggle('showCount',burst>1)
+    const label=tr(steps[game.moves]??steps.at(-1)).replaceAll('{n}',count)
+`)
+    section("    el('toyHelp').textContent=game.arrows?", "    retryTip.textContent=game.arrows?", "    el('toyHelp').textContent=game.arrows?tr('Bóp gần đồ chơi sẽ nghe tiếng nhỏ. Bóp trúng để thấy bóng mờ. Số × trên bóng màu tính cả bóng đang bóp.'):toyTip\n")
+    section("    if(game.distanceLevel){","    if(game.extraMode){",`    if(game.distanceLevel){
+      el('airHelp').textContent=tr('Bóp gần đồ chơi sẽ nghe tiếng nhỏ. Bóp trúng để thấy bóng mờ.')
+      el('toyHelp').textContent=tr('Nghe tiếng đồ chơi rồi thử các ô xung quanh.')
+      retryTip.textContent=tr('Nghe tiếng đồ chơi rồi thử các ô xung quanh.')
+    }
+`)
+    section('        const caption = game.guiding','        const count=lidTurns',`        const caption = !game.guiding ? sheetCaption(game,t)
+          : game.distanceLevel ? tr('Lắng nghe đồ chơi')+' · '+game.progressCount+'/'+game.total
+          : game.upgradeLevel && game.moves<3 ? tr('Tạo bóng màu')+' · '+game.moves+'/3'
+          : game.arrows?.[game.guideTarget] ? tr('Bóp để nổ lan')
+          : tr('Dồn hơi')
+`)
+  }
+  // The color spawn countdown belongs to lesson 3, separate from blast size.
+  if(name==='toy-phone.js')s=s.replaceAll('game.hasColors','(game.hasColors && !(game.guiding && game.isAirLesson(game.level)))')
+  return s
+}

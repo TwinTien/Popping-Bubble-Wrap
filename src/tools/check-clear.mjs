@@ -1,0 +1,59 @@
+import {sourceClear} from './clear-engine.mjs'
+import {registerHooks} from 'node:module'
+import assert from 'node:assert/strict'
+registerHooks({load(url,ctx,next){if(url.endsWith('/public/cascade.js'))return {format:'module',source:sourceClear('cascade.js'),shortCircuit:true};return next(url,ctx)}})
+const {Cascade}=await import('../public/cascade.js')
+const cfg=JSON.parse(sourceClear('tuning.json'))
+let seed=73
+Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32)
+const play=l=>{const g=new Cascade(cfg,()=>{});g.playMode('',0,l);return g}
+function tap(g,i){
+ const c=g.cells[i],before=g.count,expected=g.forecast(i),moves=g.moves
+ let t=2000+g.moves*2500
+ g.down(t,c.x,c.y,1);g.up(t+600,1)
+ for(let z=0;z<20;z++)g.update(t+=110)
+ assert.equal(g.moves,moves+1)
+ if(expected)assert.equal(g.count-before,expected)
+ assert.equal(Number.isFinite(g.claimAt),g.bubblesLeft===0)
+ assert.equal(g.extraTurns,g.prizes.filter(p=>g.opened(p)===p.cover.length).length*2)
+}
+const trial=play(0)
+for(const i of trial.cover)if(!trial.isFlat(i))tap(trial,i)
+assert(trial.bubblesLeft>0 && trial.extraTurns===2)
+trial.sheet(22000)
+assert.equal(trial.extraTurns,0)
+assert.equal(trial.bubblesLeft,30)
+const charged=play(0)
+assert.equal(charged.forecast(7),5)
+tap(charged,2)
+assert.equal(charged.forecast(7),8)
+tap(charged,1)
+assert(!charged.isFlat(7)&&charged.arrows[7][0]===2)
+tap(charged,7)
+const guided=play(0)
+guided.enableTutorial()
+for(let l=0;l<2;l++){
+ guided.playMode('',0,l)
+ for(let j=0;j<2;j++){
+  assert(guided.guiding)
+  tap(guided,guided.guideTarget)
+ }
+ assert(!guided.guiding)
+}
+for(let l=0;l<5;l++){
+ let won=0,min=100,max=0
+ for(let k=0;k<30;k++){
+  const g=play(l),path=[];g.enableTutorial();g.playMode("",0,l)
+  while(!g.exhausted&&g.bubblesLeft){
+   const options=g.cells.map(c=>c.i).filter(i=>!g.isFlat(i))
+   const scores=options.map(i=>g.forecast(i)+Math.random())
+   const i=g.guideTarget??options[scores.indexOf(Math.max(...scores))]
+   path.push(i)
+   tap(g,i)
+  }
+  if(!g.bubblesLeft){won++;min=Math.min(g.moves,min);max=Math.max(g.moves,max)}
+  if(!k)console.log(l+1,path.join(','),g.bubblesLeft)
+ }
+ assert(won>0)
+ console.log('greedy',won,min,max)
+}

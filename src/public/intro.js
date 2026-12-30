@@ -100,7 +100,15 @@ export class ParcelSequence {
     this.start = now
     this.cut = 0
   }
-  age(now) { return now - this.start }
+  age(now) {
+    return (now-this.start)*(this.phase==='opening' && this.compact ? 1.8 : 1)
+  }
+  // Only the tutorial moves the cutter. Use the same game clock as the flaps.
+  autoSlice(now) {
+    if(!this.automatic || !this.canCut(now))return
+    const u=Math.min(1,(this.age(now)-this.cfg.nextParcelMs)/720)
+    this.slice(now,u*u*(3-2*u))
+  }
   ready(now) { return this.phase === 'memory' && this.age(now) >= this.cfg.memoryReadyMs }
   next(now) {
     if (!this.ready(now)) return false
