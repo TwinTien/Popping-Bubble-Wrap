@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Game, cells } from '../public/game.js'
+import { CartonCamera } from '../public/camera.js'
 import { sampleHeight, surfacePose, pocketPose } from '../public/membrane.js'
 import { miniatureSound, makeToyBuffers } from '../public/toy-audio.js'
 import { createHaptics, duckCue, Sound, popSound, popSlots, popSlot } from '../public/audio.js'
@@ -793,7 +794,23 @@ test('the box reaches the overhead pose one second after the last photo dissolve
     assert.ok(Math.abs(clock-atFadeEnd) <= 1/fps + 1e-6)
   }
 })
-import { deskWrapPose } from '../public/intro-art.js'
+import { deskWrapPose, parcelPose } from '../public/intro-art.js'
+
+test('the opening starts centered and ends on the live carton for both hand modes',()=>{
+  for(const thumb of [null,{scale:.88,x:0},{scale:.88,x:.12}]){
+    assert.deepEqual(parcelPose(thumb,0),{x:0,y:0,scale:1})
+    const pose=parcelPose(thumb,1)
+    const mid=parcelPose(thumb,.5)
+    for(const [u,v] of [[0,0],[.5,.5],[1,1]]){
+      const x=(thumb?.x??0)+(thumb?.scale??1)*u
+      const y=.5+(thumb?.scale??1)*(v-.5)
+      assert.ok(Math.abs(pose.x/720+pose.scale*u-x)<1e-6)
+      assert.ok(Math.abs(pose.y/1280+pose.scale*v-y)<1e-6)
+      assert.ok(Math.abs(mid.x/720+mid.scale*u-(u+x)/2)<1e-6)
+      assert.ok(Math.abs(mid.y/1280+mid.scale*v-(v+y)/2)<1e-6)
+    }
+  }
+})
 
 test('idle desk presses one new bubble each beat and lifts before moving', () => {
   const cfg = tuning.dream.deskWrap
@@ -2442,6 +2459,165 @@ function guidedBoard(storage){
   g.sheet(0,true)
   return g
 }
+function cameraFixture(thumb){
+  const g=guidedBoard()
+  g.thumb=thumb
+  const cam=new CartonCamera(g)
+  cam.measure({left:7,top:55,width:390,height:390*16/9})
+  const at=(i=g.guideTarget)=>{
+    const {left,top,w,h}=cam.rect
+    const {col,row}=g.cells[i]
+    const [u,v]=cam.project((col+.5)/g.cols,(row+.5)/g.rows)
+    return {x:left+w*u,y:top+h*v}
+  }
+  return {g,cam,at,p:at()}
+}
+test('thumb motion under 16 CSS pixels stays a tap at normal and enlarged scale',()=>{
+  for(const zoomed of [false,true]){
+    const {g,cam,at}=cameraFixture()
+    if(zoomed)cam.toggle(0,true)
+    const p=at(), initial=cam.view
+    cam.down(100,1,p)
+    for(const [dx,dy] of [[12,0],[-9,12],[0,-15],[15,0]]){
+      cam.move(140,1,{x:p.x+dx,y:p.y+dy})
+      assert.equal(cam.mode,'press')
+      assert.equal(cam.view,initial)
+    }
+    cam.up(180,1,{...p,x:p.x+15})
+    assert.equal(g.moves,1)
+  }
+})
+test('a drag never spends a turn, even on return or when only the release crosses the threshold',()=>{
+  for(const moves of [[[17,0],[0,0]],[[16,0]],[[12,12]],[[0,55]],[[0,-80],[0,5]]]){
+    const {g,cam,p}=cameraFixture()
+    cam.down(100,1,p)
+    assert.equal(g.presses.get(g.guideTarget).id,1)
+    moves.forEach(([dx,dy],i)=>{
+      const end={x:p.x+dx,y:p.y+dy}
+      if(i===moves.length-1)cam.up(160,1,end)
+      else cam.move(130,1,end)
+    })
+    g.update(1000)
+    assert.equal(g.moves,0)
+    assert.equal(g.count,0)
+  }
+})
+test('thumb jitter allows a tap, stationary hold commits once and slow outward drift delays the snap',()=>{
+  for(const action of ['tap','hold','drift','cancel']){
+    const {g,cam,p}=cameraFixture()
+    cam.down(100,1,p)
+    if(action==='tap')cam.up(160,1,{...p,x:p.x+9})
+    if(action==='hold'){
+      g.update(450)
+      assert.equal(g.moves,1)
+      cam.up(500,1,p)
+    }
+    if(action==='drift'){
+      cam.move(420,1,{...p,y:p.y+13})
+      g.update(450)
+      cam.up(470,1,{...p,y:p.y+17})
+    }
+    if(action==='cancel')cam.cancel()
+    g.update(900)
+    assert.equal(g.moves,action==='tap' || action==='hold'?1:0)
+  }
+})
+test('the top row stays in thumb reach after release and projecting back hits the right cell',()=>{
+  for(const thumb of [null,{x:0,scale:.88},{x:.12,scale:.88}]){
+    const {g,cam,p,at}=cameraFixture(thumb)
+    cam.down(100,1,p)
+    cam.up(160,1,{...p,y:p.y+500})
+    cam.tick(700)
+    assert.ok(Math.abs((at(0).y-cam.rect.top)/cam.rect.h-.55)<1e-6)
+    cam.down(800,2,at())
+    cam.up(840,2,at())
+    assert.equal(g.moves,1)
+  }
+})
+test('wide screens keep the original pitch and accept touches on either side of the portrait frame',()=>{
+  for(const side of [-1,1]){
+    const {g,cam,at}=cameraFixture()
+    const pitch=cam.rect.w/g.cols
+    cam.measure({left:0,top:0,width:1280,height:720})
+    assert.ok(Math.abs(cam.rect.w/g.cols-pitch*405/390)<1e-6)
+    const i=side<0?0:g.cols-1
+    cam.view=cam.bounds(side*.34,0,1)
+    const p=at(i)
+    assert.ok((p.x-640)*side>405/2)
+    const [x,y]=cam.point(p)
+    assert.ok(Math.hypot(x-g.cells[i].x,y-g.cells[i].y)<1e-6)
+    assert.equal(cam.point({x:p.x+side*200,y:p.y}),null)
+  }
+})
+test('the camera moves the lid, stickers and wrap together, including in hand mode',()=>{
+  for(const thumb of [null,{x:0,scale:.88},{x:.12,scale:.88}]){
+    const {cam,p}=cameraFixture(thumb)
+    cam.down(100,1,p)
+    cam.up(150,1,{x:p.x+42,y:p.y+95})
+    for(const factor of [1,1.6]){
+      cam.view=cam.zoomFrom(cam.view,[.5,.5],[.5,.5],factor)
+      const {dx,dy,scale}=cam.transform
+      for(const [x,y] of [[765,473],[476,2200],[filmArea.x,filmArea.y],[765,1360]]){
+        const w=390*(thumb?.scale??1), h=w*16/9
+        const screen={
+          x:7+390*(thumb?.x??0)+(dx+x*scale)*w/1530,
+          y:55+390*8/9+((dy+y*scale)/2720-.5)*h,
+        }
+        const [a,b]=cam.cartonPoint(screen)
+        assert.ok(Math.abs(x-a)<1e-6 && Math.abs(y-b)<1e-6)
+      }
+    }
+  }
+})
+test('a visible bubble beyond the old box edge is tappable, but hidden rows behind controls are not',()=>{
+  const {g,cam,at}=cameraFixture()
+  cam.view=cam.bounds(-.34,0,1)
+  const p=at()
+  assert.ok(p.x<cam.rect.left)
+  cam.down(100,1,p)
+  cam.up(140,1,p)
+  assert.equal(g.moves,1)
+  cam.view=cam.bounds(0,1,1)
+  const bottom=at(g.cells.length-1)
+  assert.equal(cam.point(bottom),null)
+})
+test('pinch keeps the touched cell at the moving midpoint and lifting either finger suppresses taps',()=>{
+  for(const first of [1,2]){
+    const {g,cam,p,at}=cameraFixture()
+    const q={...p,x:p.x+40}, a={...p,x:p.x-10}, b={...p,x:p.x+70}
+    cam.down(100,1,p)
+    cam.down(160,2,q)
+    cam.move(180,1,a)
+    cam.move(200,2,b)
+    assert.ok(Math.abs(cam.view.scale-2)<1e-6)
+    assert.ok(Math.abs(at().x+40-(a.x+b.x)/2)<1e-6)
+    cam.up(230,first,first===1?a:b)
+    g.update(650)
+    cam.up(700,3-first,p)
+    assert.equal(g.moves,0)
+    assert.equal(cam.contacts.size,0)
+  }
+})
+test('one-thumb zoom supports animated toggle, vertical adjustment, clamping and a zoomed tap',()=>{
+  const {g,cam,p,at}=cameraFixture()
+  cam.down(100,1,p,true)
+  cam.up(110,1,p,false)
+  cam.tick(210)
+  assert.ok(cam.view.scale>1 && cam.view.scale<1.55)
+  cam.tick(310)
+  assert.equal(cam.view.scale,1.55)
+  cam.toggle(320,true)
+  assert.equal(cam.changed,false)
+  cam.down(350,1,p,true)
+  cam.move(400,1,{...p,y:p.y-600})
+  assert.equal(cam.view.scale,2.5)
+  cam.up(440,1,{...p,y:p.y-170})
+  assert.equal(cam.view.scale,2)
+  assert.equal(g.moves,0)
+  cam.down(500,2,at())
+  cam.up(550,2,at())
+  assert.equal(g.moves,1)
+})
 function tapGuide(g,i,t,cancelled=false){
   const c=g.cells[i]
   g.down(t,c.x,c.y,1)

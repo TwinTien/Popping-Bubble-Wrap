@@ -514,15 +514,33 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     lensContext = layer.getContext('2d',raster)
   }
   const empty=scene && emptyBox(scene)
+  const portraitWidth=display.width
+  let layoutDirty=true, between
   if(scene) {
-    // The enlarged carton is wider than the stage. The same picture behind the stage
-    // shows the rest of its side flaps in the margins of a wide window.
+    // A narrow viewport needs the missing flap pixels for the opening animation.
     empty.id='flaps'
-    empty.setAttribute('aria-hidden','true')
-    empty.style.scale=parcelScale
+    empty.hidden=true
     document.getElementById('stage').before(empty)
+    window.addEventListener('resize',()=>{
+      layoutDirty=true
+      if(between && !display.parentElement.inert)fitViewport()
+    })
   }
-  let flapLift=0
+  function fitViewport(){
+    between=display.parentElement.classList.contains('between')
+    if(!layoutDirty)return
+    layoutDirty=false
+    const width=display.parentElement.getBoundingClientRect().width
+    // Keep one backing store through the entire reveal. Resizing it clears the frame.
+    const ratio=!width ? 1 : Math.min(6,Math.max(1,innerWidth/width))
+    const pixels=portraitWidth+2*Math.ceil((ratio-1)*portraitWidth/2)
+    if(display.width!==pixels){
+      display.width=pixels
+      display.style.setProperty('--viewport-width',100*pixels/portraitWidth+'%')
+      restingCells=null
+    }
+    if(!between && width)game.camera?.measure(display.getBoundingClientRect())
+  }
   let paintCarton=scene && cartonParts(empty,raster), cartonTheme=''
   let g = canvas.getContext('2d', { alpha: false, ...raster })
   const seq = game.seq
@@ -1250,7 +1268,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       rings.ellipse(x, y, rx + pad, ry + pad, 0, 0, tau)
     }
   }
-  let restingCells = null, restingTurns
+  let restingCells = null, restingTurns, lastView
   let lowerSheet=null
   function drawGiant(ctx,grid,t,reduced,flat=false,pose=null){
     const {x,y,air,at,final,nudge}=grid.giant
@@ -1298,6 +1316,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   }
   let lastThumb
   return function render(t, idle = false) {
+    if(scene)fitViewport()
     if(scene && activeBook!==game.book){
       activeBook=game.book
       art=chapterArt(originals,activeBook)
@@ -1311,7 +1330,15 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       paintCarton=cartonParts(empty,raster)
     }
     const rest = scene && idle && game.canReuseSheet(t)
-    if (rest && restingCells === game.cells && restingTurns===game.remaining && game.thumb===lastThumb) return
+    const view = game.camera?.view
+    if (rest && restingCells === game.cells && restingTurns===game.remaining && game.thumb===lastThumb) {
+      if (view !== lastView) {
+        lastView = view
+        composite(t,game.cols,reducedMotion.matches,Infinity,null,0,0,0)
+      }
+      return
+    }
+    lastView = view
     lastThumb=game.thumb
     restingCells = rest ? game.cells : null
     if(rest) restingTurns=game.remaining
@@ -1626,19 +1653,22 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   function composite(t,cols,reduced,burst,preview,kick,incoming,rolled) {
       const giant=game.giant
       output.clearRect(0, 0, display.width, display.height)
-      if(game.thumb){
-        output.save()
-        output.translate(game.thumb.x*display.width,(1-game.thumb.scale)*display.height/2)
+      output.save()
+      output.translate((display.width-portraitWidth)/2,0)
+      output.scale(portraitWidth/1530,display.height/2720)
+      // Capture a neutral carton. The opening moves it into the selected hand pose.
+      if(game.thumb && !between){
+        output.translate(game.thumb.x*1530,(1-game.thumb.scale)*1360)
         output.scale(game.thumb.scale,game.thumb.scale)
       }
       const boxPose=cartonMotion(game,t,reduced)
+      const camera=game.camera
+      const {dx,dy,scale}=camera?.transform ?? {dx:0,dy:0,scale:1}
+      output.translate(dx,dy)
+      output.scale(scale,scale)
       const pad=(1-parcelScale)/2
-      output.drawImage(empty, display.width*pad, display.height*pad,
-        display.width*parcelScale, display.height*parcelScale)
-      const lift=boxPose.y/2720*100
-      if(lift!==flapLift) empty.style.translate='0 '+(flapLift=lift)+'%'
-      output.save()
-      output.scale(display.width / 1530, display.height / 2720)
+      output.drawImage(empty,1530*pad,2720*pad,1530*parcelScale,2720*parcelScale)
+      display.classList.toggle('camera-active',!!camera?.changed)
       output.translate(765+boxPose.x,1360+boxPose.y)
       output.rotate(boxPose.tilt)
       output.translate(-765,-1360)
@@ -1689,16 +1719,25 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if(!incoming && rolled===1) drawFlight(output,game,art,t,reduced)
       if (lensContext) {
         const lens = !rolled && !(giant && preview?.cell===24) && magnifierPose(game, preview, t, reduced)
+        if(lens && game.camera?.changed){
+          const cell=cells[preview.cell]
+          const [u,v]=game.camera.project((cell.col+.5)/game.cols,(cell.row+.5)/game.rows)
+          lens.x=filmArea.x+u*filmArea.w
+          lens.y=filmArea.y+v*filmArea.h-game.cfg.magnifier.lift
+        }
         if(lens && lens.y<630){
           // Clear the label and place the lens beside the top-row fingertip.
           lens.x+=lens.x<765 ? 343 : -343
           lens.y=805
         }
-        if (lens) drawMagnifier(lensContext, canvas, cells[preview.cell], kick, lens, game.pressure(preview,t))
+        if (lens) {
+          const margin=(display.width/portraitWidth-1)*765
+          lens.x=Math.max(lens.radius-margin,Math.min(1530+margin-lens.radius,lens.x))
+          drawMagnifier(lensContext, canvas, cells[preview.cell], kick, lens, game.pressure(preview,t))
+        }
         else if (!lensContext.canvas.hidden) lensContext.canvas.hidden = true
       }
       output.restore()
-      if(game.thumb) output.restore()
   }
   function drawLights(t,frames,mode) {
     monitor(t, frames)

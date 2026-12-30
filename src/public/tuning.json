@@ -1,5 +1,11 @@
 {
   "freePlay": true,
+  "camera": {
+    "dragPx": 16, "zoomDragPx": 10, "driftPx": 5, "settleMs": 90,
+    "topRowReach": 0.55, "sideRoom": 0.34, "bottomRoom": 0.18,
+    "detailScale": 1.55, "detailPitchPx": 60, "maxScale": 2.5,
+    "doubleScalePx": 160, "zoomMs": 200
+  },
   "directional": {"enabled": true, "spawnEvery": 3, "earlySpawnEvery": 4, "waveMs": 105},
   "upgradeTutorial": {"row": 3, "col": 2},
   "distanceTutorial": {"row": 2, "col": 3, "second": {"row": 5, "col": 1}, "limit": 18, "gold": 13, "silver": 16},

@@ -1,6 +1,13 @@
 import { tr } from './language.js'
 import { parcelScale } from './cascade.js'
 
+// The last opening frame must use the same scale and horizontal origin as live play.
+// The vertical anchor is resolved by CSS against the actual stage height.
+export function parcelPose(thumb, settle) {
+  const scale = 1 + ((thumb?.scale ?? 1) - 1) * settle
+  return { x: 720 * (thumb?.x ?? 0) * settle, y: 640 * (1 - scale), scale }
+}
+
 // The desk is an idle loop. Use the pausable scene clock, never the board state.
 export function deskWrapPose(seconds, cfg) {
   const {route, beatMs, pressMs, liftPx} = cfg
@@ -1007,20 +1014,21 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     new Path2D('M79 295 H488 L477 364 H89 Z'),
     new Path2D('M90 785 L476 785 L505 864 L63 864 Z'),
   ]
-  // The enlarged parcel is wider than the board canvas. Keep its whole side flaps in the copy.
-  const flapRoom = 120
+  // Keep the capture in portrait units, independent of the live viewport width.
   let sheetImage
   function captureSheet() {
-    sheetImage ??= createCanvas(board.width + 2*flapRoom, board.height)
+    const w = board.height * 9/16
+    const room = Math.ceil(w*(parcelScale-1)/2)
+    sheetImage ??= createCanvas(w + 2*room, board.height)
     const layer = sheetImage.getContext('2d'), carton = document.getElementById('flaps')
     const pad = (1 - parcelScale) / 2
     layer.clearRect(0, 0, sheetImage.width, sheetImage.height)
-    if (carton) layer.drawImage(carton, flapRoom + board.width*pad, board.height*pad,
-      board.width*parcelScale, board.height*parcelScale)
-    layer.drawImage(board, flapRoom, 0)
+    if (carton && board.width < sheetImage.width)
+      layer.drawImage(carton, room + w*pad, board.height*pad, w*parcelScale, board.height*parcelScale)
+    layer.drawImage(board, (sheetImage.width-board.width)/2, 0)
   }
   function picSheet(x, y, w, h) {
-    const extra = w * flapRoom / board.width
+    const extra = w * (sheetImage.width / (sheetImage.height*9/16) - 1) / 2
     pic(sheetImage, x - extra, y, w + 2*extra, h)
   }
   function playingBox() {
@@ -1981,8 +1989,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     layer.setAttribute('aria-hidden','true')
     if (layer === scenery || cfg.desk) stage.before(layer)
   }
-  // The film, the parcel and the postcard are larger than the stage. In a wide window they move
-  // on this layer, which reaches into the side margins. The scenery behind it never needs a copy.
+  // The separate intro canvas uses this layer for artwork outside the portrait frame.
   const reach = createCanvas(1, 1), reachG = reach.getContext('2d')
   let reachSide = 0
   reach.id = 'reach'
@@ -2086,7 +2093,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     const w = scenery.clientWidth, h = scenery.clientHeight
     paintScenery(scenery,bounds)
     reach.hidden = !margins || !!cfg.desk
-    if (!reach.hidden) resizeReach(max(bounds.left,w-bounds.right)*1280/bounds.height,bounds.height)
+    if (!reach.hidden && master!==board) resizeReach(max(bounds.left,w-bounds.right)*1280/bounds.height,bounds.height)
     if (!margins) {
       night.width = 1
       return
@@ -2163,13 +2170,22 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
     memoryBackdrop.id = 'streamBackdrop'
     memoryBackdrop.setAttribute('aria-hidden','true')
     board.before(memoryBackdrop)
-    board.after(reach)
+    // The board now spans the window and can carry the animation through to play.
+    reach.remove()
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let print
-    function stage(fn) {
-      if (margins && !cfg.desk) return moving(fn)
+    let print, lastSettle
+    function stage(thumb,settle,fn) {
+      if(settle!==lastSettle){
+        board.style.setProperty('--parcel-settle',settle)
+        lastSettle=settle
+      }
       save(() => {
-        g.scale(board.width / 720, board.height / 1280)
+        const q=board.height/1280
+        g.translate((board.width-720*q)/2,0)
+        g.scale(q,q)
+        const pose=parcelPose(thumb,settle)
+        g.translate(pose.x,pose.y)
+        g.scale(pose.scale,pose.scale)
         g.lineCap = g.lineJoin = 'round'
         fn()
       })
@@ -2182,15 +2198,18 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
         print = makePrint(ids, art, title, level)
       },
       prepareParcel: captureSheet,
-      interlude(ms, sequence) {
+      interlude(ms, sequence, thumb) {
         const age = sequence.age(ms), quiet = reduced.matches
         const leaving = sequence.phase === 'memory', opening = sequence.phase === 'opening'
         const away = leaving ? 0 : opening ? 1 : smooth(age/680)
+        const slide = smooth((age-180)/1280)
+        if(!leaving)t = opening ? openAt+age/1000 : mix(4.84,cutAt,sat(age/cfg.nextParcelMs))
+        const settle=leaving ? 1-slide : opening ? go(13,14.7) : 0
+        const landed=opening && settle===1
         idle = ms / 1000
         g.clearRect(0,0,board.width,board.height)
-        stage(() => {
+        stage(thumb,settle,() => {
           if (leaving) {
-            const slide = smooth((age-180)/1280)
             showPrint(print, smooth((age-790)/(cfg.memoryReadyMs-790)), 0, quiet)
             if (slide < 1) alpha(quiet ? 1-slide : 1, () => {
               const swing = quiet ? 0 : sin(PI*slide)
@@ -2202,9 +2221,10 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
           if (print) showPrint(print, 1, away, quiet)
           if (away === 1) print = null
           // Reuse the original bends, lid, blade and flaps without replaying the desk scene.
-          t = opening ? openAt+age/1000 : mix(4.84,cutAt,sat(age/cfg.nextParcelMs))
-          dream(sequence.cut, overhead, true)
+          if(landed)picSheet(0,0,720,1280)
+          else dream(sequence.cut, overhead, true)
         })
+        return landed
       },
     }
   }

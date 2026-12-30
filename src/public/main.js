@@ -3,6 +3,7 @@ import { makeLookout, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
 import { tr, applyLanguage, airLesson, pointingHand } from './language.js'
 import { tapSticker, lidTurns } from './toy-phone.js'
 import { Game } from './game.js'
+import { CartonCamera } from './camera.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
@@ -158,6 +159,14 @@ async function boot() {
     lastStatus = ''
   const clock = () => (paused ? frozen : performance.now() - offset)
   const stage = el('stage'), next = el('nextParcel'), blade = el('nextTape')
+  const camera = scene ? new CartonCamera(game) : null
+  const zoomButton = el('boardZoom')
+  const zoomBadge = zoomButton.querySelector('span')
+  if (camera) {
+    game.camera = camera
+    stitch(zoomButton,100,44)
+    controls.push('boardZoom')
+  }
   let sequence, tape, autoPaused = false
   const peek=scene?makeLookout(stage,art,game):null
   const motionPref=matchMedia('(prefers-reduced-motion: reduce)')
@@ -207,6 +216,22 @@ async function boot() {
     'Bóng màu vừa xuất hiện! Bóp ô dưới nó để thêm hướng dọc.',
     'Giờ bóng màu nổ cả ngang và dọc. Bóp thử nhé!'
   ]
+  let lastGuideCell
+  function positionGuideText(v){
+    guide.toggleAttribute('data-camera',camera.changed)
+    if(!camera.changed)return
+    const scale=game.thumb?.scale??1
+    const [u,top]=camera.project(.5,0)
+    const center=(game.thumb?.x??0)+scale*(filmArea.x+filmArea.w*u)/1530
+    const height=scale*filmArea.h/2720
+    const upper=Math.max(.2,.5+(top-.5)*height+.055)
+    const lower=Math.min(.78,.5+(top+camera.view.scale-.5)*height-.055)
+    const target=.5+(v-.5)*height
+    const below=target-upper < .06 + height*camera.view.scale/(2*game.rows)
+    const text=el('guideText')
+    text.style.setProperty('--guide-x',Math.max(.45,Math.min(.55,center))*100+'%')
+    text.style.setProperty('--guide-y',(below?lower:upper)*100+'%')
+  }
   function updateTutorial(){
     const active=(game.guiding || game.secondHint) && !sequence && !paused
     skipGuide.hidden=!active
@@ -217,16 +242,29 @@ async function boot() {
     marker.hidden=!!game.secondHint
     guide.classList.toggle('upgrade',!!game.upgradeLevel || !!game.distanceLevel)
     if(game.secondHint){
+      positionGuideText(.5)
       el('guideText').textContent=tr('Số 1! Món thứ hai ở ngay bên cạnh. Tìm thử nhé!')
       return
     }
     const {col,row}=game.cells[i]
-    const x=(filmArea.x+filmArea.w*(col+.5)/game.cols)/1530
-    const y=(filmArea.y+filmArea.h*(row+.5)/game.rows)/2720
+    const projectTarget=()=>camera.project((col+.5)/game.cols,(row+.5)/game.rows)
+    let [u,v]=projectTarget()
+    const outside=()=>!camera.visible(u,v)
+    if(i!==lastGuideCell && (!outside() || !camera.contacts.size)){
+      if(outside()){
+        camera.reset()
+        ;[u,v]=projectTarget()
+      }
+      lastGuideCell=i
+    }
+    positionGuideText(v)
+    marker.hidden=outside()
+    const x=(filmArea.x+filmArea.w*u)/1530
+    const y=(filmArea.y+filmArea.h*v)/2720
     const scale=game.thumb?.scale??1
     marker.style.left=((game.thumb?.x??0)+scale*x)*100+'%'
     marker.style.top=(.5+scale*(y-.5))*100+'%'
-    marker.style.width=filmArea.w/1530/game.cols*scale*100+'%'
+    marker.style.width=filmArea.w/1530/game.cols*scale*camera.view.scale*100+'%'
     const steps=game.upgradeLevel ? upgradeSteps : game.distanceLevel ? distanceSteps : null
     const label=tr(steps ? steps[game.moves] : game.openedCover===0?'Chạm ô này để tìm đồ vật ẩn giấu trong thùng.':
       game.openedCover===2?'Chạm ô này để mở thêm!':'Chạm ô cuối để mở quà!')
@@ -325,11 +363,12 @@ async function boot() {
       game.readyAt=now
       canvas.setAttribute('aria-label', (game.cells.length-(game.giant?3:0)) + tr(' bóng. Nhấn giữ để bóp.'))
       controls.forEach(id => { el(id).inert = false })
-      stage.classList.remove('between')
+      stage.classList.remove('between','unboxed')
       enterBoard()
       return false
     }
-    prepared.interlude(now, sequence)
+    // Bring the scenery and title in during the still frame, ahead of the controls.
+    stage.classList.toggle('unboxed',prepared.interlude(now,sequence,game.thumb))
     if (sequence.ready(now) && next.hidden) {
       next.hidden = false
       next.focus({preventScroll:true})
@@ -353,7 +392,7 @@ async function boot() {
     picker.setAttribute('aria-label',tr('Vị trí tấm bóng'))
     const tip=document.createElement('p')
     tip.id='handTip'
-    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')
+    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo để di chuyển cả thùng. Chạm kính lúp hoặc kéo lên/xuống trên nút để đổi độ phóng.')
     el('resume').before(tip,picker)
     const select=side=>{
       stage.dataset.hand=side
@@ -388,6 +427,8 @@ async function boot() {
     refreshSheet()
   }
   function refreshSheet() {
+    camera.reset()
+    lastGuideCell=null
     stage.dataset.theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
     el('lookout').hidden=true
     el('chest').classList.remove('earned')
@@ -433,7 +474,7 @@ async function boot() {
     canvas.hidden = false
     updateSoundButton()
     if (prepared) {
-      tape = bindTape(blade, canvas, sound, () => paused || !sequence, progress => {
+      tape = bindTape(blade, stage, sound, () => paused || !sequence, progress => {
         sequence.slice(clock(), progress)
         if (progress === 1) sound.play('inflate', 900)
       })
@@ -733,6 +774,8 @@ async function boot() {
   }
   function pause(help = false, capture = false) {
     if (paused || !el('outOfMoves').hidden) return
+    camera?.cancel()
+    zoomButton.hidden=true
     tape?.cancel()
     frozen = clock()
     if(scene){
@@ -817,6 +860,21 @@ async function boot() {
   }
   el('help').onclick = () => pause(true)
   el('resume').onclick = resume
+  for(const id of ['overlay','shelf']){
+    const popup=el(id)
+    let start
+    // Dismiss only a tap that started on the backdrop, never a scroll or toy drag.
+    popup.onpointerdown=e=>{
+      start=e.isPrimary && e.button===0 && e.target===popup ? e : null
+    }
+    popup.onpointercancel=()=>{ start=null }
+    popup.onclick=e=>{
+      const tap=start
+      start=null
+      if(!tap || e.target!==popup || Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>=10)return
+      resume()
+    }
+  }
   el('reset').onclick = () => {
     if (!paused || el('reset').hidden) return
     resume()
@@ -865,44 +923,100 @@ async function boot() {
     } else if (e.key === 'Escape') paused ? resume() : pause()
   })
   document.addEventListener('contextmenu', (e) => e.preventDefault())
-  function onSheet(e,box){
-    let x=(e.clientX-box.left)/box.width, y=(e.clientY-box.top)/box.height
-    if(game.thumb){
-      x=(x-game.thumb.x)/game.thumb.scale
-      y=.5+(y-.5)/game.thumb.scale
-    }
-    return [x,y]
-  }
   function point(e) {
     const box = canvas.getBoundingClientRect()
-    if (scene) return game.point(...onSheet(e,box))
     return [((e.clientX - box.left) * 941) / box.width, ((e.clientY - box.top) * 1672) / box.height]
   }
-  canvas.onpointerdown = (e) => {
+  const screenPoint = e => ({x:e.clientX,y:e.clientY})
+  function cameraReady(t){
+    return !paused && !sequence && !game.exhausted && !Number.isFinite(game.claimAt) &&
+      game.spreadProgress(t)===1 && el('outOfMoves').hidden
+  }
+  function updateCamera(t){
+    const ready=cameraReady(t)
+    zoomButton.hidden=!ready || game.finishing
+    if(game.finishing && camera.changed)camera.reset()
+    if(!ready){
+      if(camera.changed || camera.contacts.size || camera.animation)camera.reset()
+      canvas.classList.remove('panning')
+      return
+    }
+    camera.tick(t)
+    const moving=camera.mode==='pan' || camera.mode==='pinch'
+    canvas.classList.toggle('panning',moving)
+    zoomBadge.hidden=!(camera.mode==='handle' || camera.mode==='pinch' || camera.animation)
+    if(!zoomBadge.hidden){
+      const label=camera.view.scale.toFixed(1)+'×'
+      if(zoomBadge.textContent!==label)zoomBadge.textContent=label
+    }
+    if(zoomButton.hasAttribute('data-active')!==camera.changed){
+      zoomButton.toggleAttribute('data-active',camera.changed)
+      zoomButton.setAttribute('aria-label',tr(camera.changed?'Xem toàn bàn':'Phóng to'))
+    }
+  }
+  function pointerDown(e) {
     if (paused || sequence || e.button !== 0) return
     queueFrame()
     e.preventDefault()
     if (sound.ctx?.state === 'suspended') sound.unlock()
     const t=clock()
-    if(scene){
+    if(camera){
       game.lastTouch=t
-      const [x,y]=onSheet(e,canvas.getBoundingClientRect())
-      if(tapSticker(game,t,x*1530,y*2720)) return
+      if(!cameraReady(t)) return
+      if(!camera.contacts.size)camera.measure(canvas.getBoundingClientRect())
+      if(camera.down(t,e.pointerId,screenPoint(e),e.currentTarget===zoomButton))
+        e.currentTarget.setPointerCapture(e.pointerId)
+      return
     }
     canvas.setPointerCapture(e.pointerId)
     game.down(t, ...point(e), e.pointerId)
   }
-  canvas.onpointermove = (e) => {
-    if (!paused && !sequence) game.move(clock(), ...point(e), e.pointerId)
+  function pointerMove(e) {
+    if(paused || sequence)return
+    if(!camera)return game.move(clock(), ...point(e), e.pointerId)
+    if(!camera.contacts.has(e.pointerId))return
+    const t=clock()
+    for(const sample of e.getCoalescedEvents?.() ?? [])camera.move(t,e.pointerId,screenPoint(sample))
+    camera.move(t,e.pointerId,screenPoint(e))
+    queueFrame()
   }
-  canvas.onpointerup = (e) => {
+  function pointerUp(e) {
     if (paused || sequence) return
     const t = clock()
+    if(camera){
+      if(camera.up(t,e.pointerId,screenPoint(e),motionPref.matches)){
+        tapSticker(game,t,...camera.cartonPoint(screenPoint(e)))
+      }
+      queueFrame()
+      return
+    }
     game.move(t, ...point(e), e.pointerId)
     game.up(t, e.pointerId)
   }
-  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
-    if (!paused && !sequence) game.up(clock(), e.pointerId, true)
+  function cancelPointer(e) {
+    if(camera){
+      if(camera.contacts.has(e.pointerId))camera.cancel()
+    }else if (!paused && !sequence) game.up(clock(), e.pointerId, true)
+  }
+  for(const surface of camera?[canvas,zoomButton]:[canvas]){
+    surface.onpointerdown=pointerDown
+    surface.onpointermove=pointerMove
+    surface.onpointerup=pointerUp
+    surface.onpointercancel=surface.onlostpointercapture=cancelPointer
+  }
+  if(camera){
+    zoomButton.setAttribute('aria-label',tr('Phóng to'))
+    zoomButton.onclick=e=>{
+      if(e.detail!==0 || !cameraReady(clock()))return
+      camera.measure(canvas.getBoundingClientRect())
+      camera.toggle(clock(),motionPref.matches)
+      queueFrame()
+    }
+    window.addEventListener('blur',()=>camera.cancel())
+    window.addEventListener('resize',()=>{
+      camera.cancel()
+      queueFrame()
+    })
   }
   function frame(now=performance.now()) {
     raf=0
@@ -931,6 +1045,7 @@ async function boot() {
           return
         }
         if((!prepared || game.extraMode || game.moreLayers) && game.advanceIfReady(t,motionPref.matches)) refreshSheet()
+        updateCamera(t)
         updateTutorial()
         if(game.guiding)el('lookout').hidden=true
         else peek(t,motionPref.matches)
@@ -962,7 +1077,7 @@ async function boot() {
       }
       const active =
         (game.mode !== 'ready' && game.mode !== 'won' && game.mode !== 'free') ||
-        (scene && (game.spreadProgress(t)<1 || game.hasSheetMotion(t))) ||
+        (scene && (camera.animation || game.spreadProgress(t)<1 || game.hasSheetMotion(t))) ||
         (game.mode === 'ready' && game.preview(t))
       render(t, !active)
       fps?.(active ? tr('Chơi') : tr('Nghỉ'))

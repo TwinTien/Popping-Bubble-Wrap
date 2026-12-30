@@ -31,6 +31,7 @@ const allow = new Set([
   'index.html',
   'game.css',
   'main.js',
+  'camera.js',
   'language.js',
   'opening.js',
   'intro-art.js',

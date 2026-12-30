@@ -155,7 +155,7 @@ export class Game {
     for (const [cell, press] of this.presses) {
       if (press.released != null && t - press.released >= this.cfg.recoverMs) this.presses.delete(cell)
       if (press.id == null) continue
-      if (t - press.start < (press.duration ?? this.cfg.pressMs)) {
+      if (t < (press.deferUntil ?? 0) || t - press.start < (press.duration ?? this.cfg.pressMs)) {
         this.sound('stretch', cell, this.pressure(press, t))
         continue
       }

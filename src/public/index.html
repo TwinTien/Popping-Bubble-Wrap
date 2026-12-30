@@ -19,6 +19,12 @@
 </section>
 <main id="stage" aria-label="Pop Pop! • Thùng đồ chơi">
   <canvas id="board" width="941" height="1672"></canvas>
+  <button id="boardZoom" type="button" hidden aria-label="Phóng to">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+      <circle cx="13" cy="13" r="9.5"/><path d="M20 20l8 8M9 13h8"/><path class="more" d="M13 9v8"/>
+    </svg>
+    <span hidden></span>
+  </button>
   <div class="parcelSky" aria-hidden="true">
     <i></i><i></i><i></i><i></i><i></i><b></b><b></b><b></b><b></b><b></b>
   </div>

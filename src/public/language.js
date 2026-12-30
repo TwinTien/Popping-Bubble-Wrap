@@ -75,6 +75,9 @@ const translations = {
   'Bộ sau':['Next set','下一组'],
 
   'Vị trí tấm bóng':['Board position','气泡膜位置'],
+  'Phóng to':['Zoom in','放大'],
+  'Xem toàn bàn':['Show full board','查看全局'],
+  'Kéo để di chuyển cả thùng. Chạm kính lúp hoặc kéo lên/xuống trên nút để đổi độ phóng.':['Drag to move the whole box. Tap the magnifier or slide up/down on it to zoom.','拖动可移动整个纸箱。轻点放大镜或在按钮上上下滑动可缩放。'],
   'Tay trái':['Left','左手'],
   'Tay phải':['Right','右手'],
   'Ở giữa':['Center','居中'],
