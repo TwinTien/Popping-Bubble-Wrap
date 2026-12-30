@@ -31,11 +31,11 @@ const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,pat
   await p.waitForSelector('#stage:not(.between)')
   for(let k=0;k<(j===1?3:5);k++){
    await step()
-   if(j===1)await shot('pump-'+(k+4))
+   if(j===1)await shot('pump-'+[5,7,9][k])
    if(j===2&&k===3)await shot('guide3')
   }
   if(j===1){
-   assert((await p.innerText('#guideText')).includes('6'))
+   assert((await p.innerText('#guideText')).includes('9'))
    await p.tap('#skipGuide')
   }
  }

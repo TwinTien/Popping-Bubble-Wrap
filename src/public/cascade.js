@@ -239,12 +239,12 @@ export class Cascade extends Game {
     if(clearMode)return boards[this.level].guide[this.moves]??null
     if(this.isAirLesson(this.level)){
       const i=this.center, above=i-this.cols
-      return [above,above-1,above+1,i][this.moves] ?? null
+      return [above,above+1,i+this.cols,i][this.moves] ?? null
     }
     if(this.upgradeLevel){
       const i=this.center, w=this.cols
-      // Leave the center for the new horizontal arrow, then add a vertical axis.
-      return [i-w-1,i-w+1,i-1,i+w,i][this.moves] ?? null
+      // Leave the center for the color, then demonstrate automatic horizontal reach.
+      return [i-w-1,i-w+1,i-w,i+w,i][this.moves] ?? null
     }
     if(this.distanceLevel)return [this.center-2,this.center-1,this.center][this.moves] ?? null
     return this.cover.find(i=>!this.isFlat(i)) ?? null
@@ -334,6 +334,7 @@ export class Cascade extends Game {
     this.arrows=!this.extraMode && this.cfg.directional?.enabled ? Array(n).fill(null) : null
     this.clues=null
     this.arrowOrigins=[]
+    this.pendingPumps=[]
     if(this.isAirLesson(level)){
       // One horizontal wave opens the top half of the duck.
       this.setArrow(this.cover[0],[1,0,0,0],-Infinity)
@@ -681,21 +682,91 @@ export class Cascade extends Game {
     this.setArrow(i,[1,2,4,8].map(bit=>Number(!!(mask&bit))),t)
     return mask
   }
-  pumpArrows(i,t){
-    if(clearMode)return clearRules.pumpArrows.call(this,i,t)
-    let highest=0
-    for(const j of this.neighbors(i)){
-      if(!this.arrows[j] || this.pending.has(j) || this.isFlat(j))continue
-      const ranks=this.arrows[j].slice()
-      let axis=this.axisBetween(i,j)
-      if(ranks[axis]===3)axis=ranks.includes(0)?ranks.indexOf(0):ranks.findIndex(n=>n<3)
-      if(axis<0)continue
-      ranks[axis]++
-      this.setArrow(j,ranks,t)
-      this.streams.push({from:i,to:j,t,added:1})
-      highest=Math.max(highest,this.charge[j])
+  pumpTargets(i){
+    // Compare with the printed count before the donor disappears. Only existing
+    // colors receive air, even if the move creates another color next to them.
+    return this.neighbors(i)
+      .filter(j=>this.arrows[j] && !this.isFlat(j) && !this.pending.has(j))
+      .map(j=>({j,before:this.forecast(j)}))
+  }
+  bestPump(i,j,before,probe){
+    const base=this.arrows[j]
+    const preferred=this.axisBetween(i,j)
+    const axes=[preferred,...[0,1,2,3].filter(k=>k!==preferred)]
+    const steps=this.cells[i].firm?2:1
+    const ranks=base.slice()
+    let best=null, hits=probe.forecast(j)
+    // Evaluate complete chains, not ray lengths. Enumerate combinations once,
+    // visiting the donor axis first so it wins ties. Never mutate the live sheet.
+    function tryRanks(left,start=0){
+      if(!left){
+        probe.setArrow(j,ranks,0)
+        const score=probe.forecast(j)
+        if(score>hits){
+          hits=score
+          best=ranks.slice()
+        }
+        return
+      }
+      for(let n=start;n<axes.length;n++){
+        const axis=axes[n]
+        if(ranks[axis]>=3)continue
+        ranks[axis]++
+        tryRanks(left-1,n)
+        ranks[axis]--
+      }
     }
-    return highest
+    const room=base.reduce((sum,n)=>sum+3-n,0)
+    if(!room)return null
+    tryRanks(Math.min(steps,room))
+    // Compensate for a spent donor or gaps. The full four-axis blast is an
+    // upper bound, so never search for an increase the board cannot deliver.
+    if(hits<=before && room>steps){
+      probe.setArrow(j,[3,3,3,3],0)
+      const ceiling=probe.forecast(j)
+      for(let n=steps+1;hits<=before && hits<ceiling && n<=room;n++)tryRanks(n)
+    }
+    return best ? {ranks:best,hits} : null
+  }
+  pumpPlan(i,targets){
+    const plan=new Map()
+    const active=targets.filter(({j})=>!this.isFlat(j) && this.arrows[j])
+    const probe=this.forecastSnapshot()
+    // First score everyone against the same layout. Then recheck the choices
+    // with all neighboring upgrades present, since their relays can overlap.
+    for(const {j,before} of active){
+      const best=this.bestPump(i,j,before,probe)
+      probe.setArrow(j,this.arrows[j],0)
+      if(best)plan.set(j,best.ranks)
+    }
+    for(const [j,ranks] of plan)probe.setArrow(j,ranks,0)
+    if(active.length>1){
+      for(const {j,before} of active){
+        const current=probe.forecast(j)
+        probe.setArrow(j,this.arrows[j],0)
+        const best=this.bestPump(i,j,before,probe)
+        if(best && best.hits>current)plan.set(j,best.ranks)
+        probe.setArrow(j,plan.get(j)??this.arrows[j],0)
+      }
+    }
+    return plan
+  }
+  settlePumps(t){
+    if(this.pending.size)return
+    for(const {i,targets} of this.pendingPumps){
+      const plan=this.pumpPlan(i,targets)
+      let highest=0
+      // A capped line can replace a lost hit without earning an upgrade pulse.
+      for(const [j,ranks] of plan)this.setArrow(j,ranks,this.chargedAt[j])
+      for(const {j,before} of targets){
+        if(!plan.has(j) || this.forecast(j)<=before)continue
+        this.chargedAt[j]=t
+        this.streams.push({from:i,to:j,t,added:this.cells[i].firm?2:1})
+        highest=Math.max(highest,this.charge[j])
+      }
+      if(highest)this.sound('airTransfer',this.guiding && this.isAirLesson(this.level)?Math.min(5,2+this.moves):highest)
+    }
+    this.pendingPumps.length=0
   }
   fireArrows(i,ranks,t,wave){
     if(clearMode)return clearRules.fireArrows.call(this,i,ranks,t,wave)
@@ -735,7 +806,7 @@ export class Cascade extends Game {
   // reveal a prize, advance the random layout, play audio, or mutate live holds.
   forecastSnapshot(){
     const sim=Object.assign(Object.create(this),{
-      arrowOrigins:[],clues:null,arrows:this.arrows?.slice(),spawnArrow(){},forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
+      arrowOrigins:[],pendingPumps:[],clues:null,arrows:this.arrows?.slice(),spawnArrow(){},forecasts:new Uint8Array(this.cells.length),charge:this.charge.slice(), chargedAt:this.chargedAt.slice(), popAt:this.popAt.slice(),
       second:this.second && {...this.second}, giant:this.giant && {...this.giant},
       pending:new Map(),waves:new Map(),presses:new Map(),rings:[],streams:[],
       note(){},sound(){},cancelHolds(){},claim(t){this.claimAt=t}
@@ -750,16 +821,22 @@ export class Cascade extends Game {
     if(press.airCount===this.count)return press.airPlan
     press.airCount=this.count
     press.airPlan=null
-    if(!this.neighbors(i).some(j=>this.arrows[j]))return null
+    const neighbors=this.pumpTargets(i)
+    if(!neighbors.length)return null
+    const targets=new Map()
+    // Never consume randomness while holding. A new color or the second heart
+    // can change which axis wins, so wait for the final layout in those cases.
+    if((this.moves+1)%this.spawnEvery===0 || this.cells[i].mark==='heart'){
+      for(const {j} of neighbors)targets.set(j,{ranks:this.arrows[j],hits:0})
+      return press.airPlan=targets
+    }
     const sim=this.forecastSnapshot()
     sim.popAt[i]=t
-    sim.transfer(i,t)
-    if(!sim.streams.length)return null
-    const targets=new Map()
-    // A random new color or a delayed twin can still change the eventual count.
-    const uncertain=(this.moves+1)%this.spawnEvery===0 || this.cells[i].mark==='heart'
-    for(const {to} of sim.streams)if(!targets.has(to)){
-      targets.set(to,{ranks:sim.arrows[to],hits:uncertain?0:sim.forecast(to)})
+    const plan=sim.pumpPlan(i,neighbors)
+    for(const [j,ranks] of plan)sim.setArrow(j,ranks,t)
+    for(const {j,before} of neighbors){
+      const hits=sim.forecast(j)
+      targets.set(j,{ranks:sim.arrows[j],hits,maxed:hits<=before})
     }
     return press.airPlan=targets
   }
@@ -804,9 +881,10 @@ export class Cascade extends Game {
       this.streams.push({from:i,to:24,t,added:amount})
     }
     if(this.arrows){
-      highest=Math.max(highest,this.pumpArrows(i,t))
-      if(this.story && this.cells[i].firm)highest=Math.max(highest,this.pumpArrows(i,t))
-      if(highest)this.sound('airTransfer',this.guiding && this.isAirLesson(this.level)?Math.min(5,2+this.moves):highest)
+      if(clearMode){
+        highest=clearRules.pumpArrows.call(this,i,t)
+        if(highest)this.sound('airTransfer',highest)
+      }
       return
     }
     for(const j of this.neighbors(i)){
@@ -825,6 +903,10 @@ export class Cascade extends Game {
   }
   pop(i,t,press=null) {
     if (this.isFlat(i) || (press && this.exhausted)) return
+    if(press && this.hasColors && !clearMode && !this.arrows[i]){
+      const targets=this.pumpTargets(i)
+      if(targets.length)this.pendingPumps.push({i,targets})
+    }
     this.forecasts.fill(0)
     if(this.giant?.tiles.includes(i)) return this.burstGiant(t,press)
     const wave=this.waves.get(i) || {hits:0}
@@ -975,6 +1057,7 @@ export class Cascade extends Game {
       if(!this.pending.size) this.retryAt=t+430
     }
     if(this.arrowOrigins.length)this.settleArrows(t)
+    if(this.pendingPumps.length)this.settlePumps(t)
     if (!left) {
       this.complete=true
       this.finishAt=t

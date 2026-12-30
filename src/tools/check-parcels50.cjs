@@ -45,7 +45,7 @@ const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,pat
  }
  await openParcel()
  await waitGuide(2)
- for(let i=3;i<=6;i++){
+ for(const i of [3,5,7,9]){
    await shot('air-'+i)
    const msg=await p.innerText('#guideText')
    console.log(msg)

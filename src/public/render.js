@@ -89,7 +89,7 @@ function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
      film.strokeStyle=color;film.lineWidth=w;film.stroke(icon)
    }
    film.restore()
-   if(hits>1)drawBlastCount(film,hits,dark)
+   if(hits==='MAX' || hits>1)drawBlastCount(film,hits,dark)
  }
  if(glint>.03){
    film.translate(36,-43)
@@ -109,8 +109,9 @@ function drawBlastCount(ctx,hits,dark){
   ctx.lineWidth=9
   ctx.strokeStyle=dark
   ctx.fillStyle='#fff9da'
-  ctx.strokeText('×'+hits,0,clearMode?3:32)
-  ctx.fillText('×'+hits,0,clearMode?3:32)
+  const label=hits==='MAX'?'MAX':'×'+hits
+  ctx.strokeText(label,0,clearMode?3:32,108)
+  ctx.fillText(label,0,clearMode?3:32,108)
   ctx.restore()
 }
 
@@ -1572,9 +1573,9 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       const hits=predicted ? nextAir.hits : game.forecast(c.i)
       const pumped=game.guiding && game.isAirLesson(game.level) && c.i===game.center
       const size=clearMode ? (full?1:.94) : pumped ? .88+.18*clamp((hits-3)/3) : 1
-      const expansion=nextAir&&!reduced ? .075*filling : 0
+      const expansion=nextAir && !nextAir.maxed && !reduced ? .075*filling : 0
       drawArrowBubble(g,c,predicted?nextAir.ranks:ranks,pose.depth,size+pulse+swell+expansion,
-        nextAir&&!reduced?Math.max(glint,filling):glint,hits)
+        nextAir && !nextAir.maxed && !reduced?Math.max(glint,filling):glint,predicted && nextAir.maxed?'MAX':hits)
       if(c.mark==='heart')drawToken(g,'heart',c.x+44,c.y-44,.79)
     }
     if(giant) drawGiant(g,game,t,reduced,game.isFlat(24),filmPose(game,24,t,reduced))

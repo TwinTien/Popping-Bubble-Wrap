@@ -2718,7 +2718,7 @@ test('gold rims follow each discovered toy across story and side modes',()=>{
   }
 })
 
-test('level two previews each pump and awards the actual six-bubble chain',()=>{
+test('level two previews each pump and awards the actual nine-bubble chain',()=>{
   const g=guidedBoard()
   g.playMode('',0,1)
   assert.equal(g.limit,11)
@@ -2726,17 +2726,17 @@ test('level two previews each pump and awards the actual six-bubble chain',()=>{
   assert.equal(g.preFlat.size,0)
   tapGuide(g,0,50)
   assert.equal(g.moves,0)
-  for(const [k,i] of [14,13,15].entries()){
+  for(const [k,i] of [14,15,26].entries()){
     assert.equal(g.guideTarget,i)
     const t=500+k*600, c=g.cells[i]
     g.down(t,c.x,c.y,1)
     const before=g.bestChain
     const plan=g.airPreview(g.presses.get(i),t+180)
-    assert.equal(plan.get(g.center).hits,4+k)
+    assert.equal(plan.get(g.center).hits,5+2*k)
     assert.equal(g.bestChain,before)
-    assert.equal(g.forecast(g.center),3+k)
+    assert.equal(g.forecast(g.center),3+2*k)
     g.up(t+210,1)
-    assert.equal(g.forecast(g.center),4+k)
+    assert.equal(g.forecast(g.center),5+2*k)
     assert.equal(g.moves,k+1)
   }
   assert.equal(g.guideTarget,20)
@@ -2745,8 +2745,8 @@ test('level two previews each pump and awards the actual six-bubble chain',()=>{
   while(g.pending.size)g.update(Math.min(...g.pending.values()))
   assert.equal(g.moves,4)
   assert.equal(g.result.stars,3)
-  assert.equal(g.result.chain,6)
-  assert.equal(g.chainRecord,6)
+  assert.equal(g.result.chain,9)
+  assert.equal(g.chainRecord,9)
   assert.equal(g.guiding,false)
   assert.equal(g.secondHint,false)
   g.sheet(g.arrival+1200)
@@ -2757,7 +2757,7 @@ test('level two previews each pump and awards the actual six-bubble chain',()=>{
   assert.ok(g.upgradeLevel)
 })
 
-test('level three creates a nearby arrow, adds an axis and leaves two gold corners',()=>{
+test('level three creates a nearby arrow, extends its best axis and leaves two gold corners',()=>{
   const g=guidedBoard()
   g.playMode('',0,2)
   assert.equal(g.total,9)
@@ -2774,7 +2774,8 @@ test('level three creates a nearby arrow, adds an axis and leaves two gold corne
   assert.ok(g.neighbors(last).includes(g.center))
   assert.deepEqual(g.arrows[g.center],[1,0,0,0])
   tapGuide(g,g.guideTarget,1700)
-  assert.deepEqual(g.arrows[g.center],[1,1,0,0])
+  assert.deepEqual(g.arrows[g.center],[2,0,0,0])
+  assert.equal(g.forecast(g.center),5)
   assert.equal(g.guideTarget,g.center)
   tapGuide(g,g.guideTarget,2200)
   g.update(2550)
@@ -2911,25 +2912,83 @@ test('story lessons control the starting colors and side modes use air',()=>{
   assert.equal(g.arrows,null)
 })
 
-test('a direct squeeze pumps only immediate colored neighbors in all four axes',()=>{
+test('a direct squeeze upgrades all eight colored neighbors without pumping distant colors',()=>{
   const g=arrowBoard()
   for(const i of [6,7,8,11,13,16,17,18,2])g.setArrow(i,[1,0,0,0],0)
+  const before=g.arrows.map((r,i)=>r?g.forecast(i):0)
   g.pop(12,500,{silver:true})
-  for(const i of [11,13])assert.deepEqual(g.arrows[i],[2,0,0,0])
-  for(const i of [7,17])assert.deepEqual(g.arrows[i],[1,1,0,0])
-  for(const i of [6,18])assert.deepEqual(g.arrows[i],[1,0,1,0])
-  for(const i of [8,16])assert.deepEqual(g.arrows[i],[1,0,0,1])
+  assert.deepEqual(g.streams.map(s=>s.to).sort((a,b)=>a-b),[6,7,8,11,13,16,17,18])
+  for(const {to} of g.streams)assert.ok(g.forecast(to)>before[to])
   assert.deepEqual(g.arrows[2],[1,0,0,0])
-  assert.equal(g.streams.length,8)
+})
+
+test('a diagonal relay beats the donor axis and the forecast matches the entire chain',()=>{
+  const g=arrowBoard()
+  g.setArrow(12,[1,0,0,0],0)
+  g.setArrow(18,[0,3,0,0],0)
+  assert.equal(g.forecast(12),3)
+  g.pop(7,500,{silver:true})
+  assert.deepEqual(g.arrows[12],[1,0,1,0])
+  const expected=g.forecast(12), count=g.count
+  assert.equal(expected,9)
+  g.pop(12,1200,{silver:true})
+  while(g.pending.size)g.update(Math.min(...g.pending.values()))
+  assert.equal(g.count-count,expected)
+})
+
+test('equal blast counts favor the donor axis',()=>{
+  const g=arrowBoard()
+  g.setArrow(12,[0,1,0,0],0)
+  g.pop(7,500,{silver:true})
+  assert.deepEqual(g.arrows[12],[0,2,0,0])
+})
+
+test('a saturated blast previews MAX and receives no upgrade pulse',()=>{
+  const g=arrowBoard()
+  g.setArrow(12,[3,3,3,3],0)
+  assert.equal(g.airPreview({cell:7,id:1},400).get(12).maxed,true)
+  g.pop(7,500,{silver:true})
+  assert.equal(g.streams.length,0)
+  assert.equal(g.chargedAt[12],0)
+})
+
+test('opening pumps on campaign boards increase the count and match or beat every single-axis choice',()=>{
+  for(let level=3;level<50;level++){
+    const board=new Cascade(tuning)
+    board.playMode('',0,level)
+    for(const {i,x,y,mark,firm} of board.cells){
+      if(mark || firm || board.arrows[i] || board.isFlat(i))continue
+      const targets=board.neighbors(i).filter(j=>board.arrows[j] && !board.isFlat(j))
+      if(!targets.length)continue
+      const g=new Cascade(tuning)
+      g.playMode('',0,level)
+      g.down(1500,x,y,1)
+      const plan=g.airPreview(g.presses.get(i),1510)
+      g.up(1530,1)
+      for(const j of targets){
+        const hits=g.forecast(j), context=`level ${level+1} from ${i} to ${j}`
+        assert.equal(plan.get(j).hits,hits,context)
+        assert.ok(hits>board.forecast(j),context)
+        const sim=g.forecastSnapshot()
+        for(let axis=0;axis<4;axis++){
+          const ranks=board.arrows[j].slice()
+          if(ranks[axis]===3)continue
+          ranks[axis]++
+          sim.setArrow(j,ranks,0)
+          assert.ok(hits>=sim.forecast(j),context)
+        }
+      }
+    }
+  }
 })
 
 test('second rank reaches two spaces and full rank crosses gaps without wrapping',()=>{
   const g=arrowBoard()
-  g.setArrow(11,[1,0,0,0],0)
-  g.pop(10,400,{silver:true})
+  g.setArrow(11,[2,0,0,0],0)
+  g.popAt[10]=400
   assert.equal(g.forecast(11),3)
-  g.pop(12,800,{silver:true})
-  assert.equal(g.arrows[11][0],3)
+  g.setArrow(11,[3,0,0,0],800)
+  g.popAt[12]=800
   g.pop(11,1200,{silver:true})
   assert.deepEqual([...g.pending.keys()],[13,14])
 })

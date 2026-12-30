@@ -204,7 +204,7 @@ async function boot() {
   }
   const distanceSteps=['Tìm đồ chơi dưới lớp bóng. Bóp thử nhé!','Chỉ nghe tiếng bụp? Thử ô bên cạnh.','♪ Có đồ chơi ở gần! Bóp ô sát bên.']
   const airSteps=['Giữ bóng thường cạnh bóng màu để dồn hơi.','Đã lên ×{n}! Bóp thêm một bóng bên cạnh.','×{n} rồi! Dồn thêm một lần nữa.','Bóp bóng màu để nổ {n} bóng chỉ với 1 lượt!']
-  const upgradeSteps=['Bóp 3 bóng thường để tạo bóng màu.','Số trên nắp đếm ngược. Bóp thêm 2 lần.','Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!','Bóp dưới bóng màu để nổ thêm chiều dọc.','Bóp bóng màu để nổ {n} bóng trong 1 lượt.']
+  const upgradeSteps=['Bóp 3 bóng thường để tạo bóng màu.','Số trên nắp đếm ngược. Bóp thêm 2 lần.','Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!','Bóp ô dưới để bóng màu tự chọn hướng nổ mạnh nhất.','Bóp bóng màu để nổ {n} bóng trong 1 lượt.']
   let lastGuideCell
   function positionGuideText(v){
     guide.toggleAttribute('data-camera',camera.changed)
@@ -459,7 +459,7 @@ async function boot() {
     el('airHelp').textContent=!game.story && game.level===5?tr('Lớp đầu có 9 lượt. Cuộn xong, lớp dưới có 7 lượt mới. Hết lượt ở lớp nào cũng chơi lại từ lớp đầu.'):game.giant?tr('Bóp quanh bóng lớn để tích ít nhất 3 hơi rồi giữ để nổ lan. Chuỗi 8 bóng tặng 1 lượt, tối đa 3 lượt. Cú bóp cuối miễn phí.'):game.difficulty?tr('Vàng, cam, đỏ cam tích 3, 4, 5 hơi và nổ thêm tối đa 5, 7, 8 ô. Bóng đủ hơi kích nổ lẫn nhau. Ô xẹp chặn hơi. Ô xẹp sẵn trong vùng quà được tính khi bạn bóp trúng hoặc nổ lan tới đó.'):basicHelp
     if(game.arrows){
       const extra=game.giant || (!game.story && game.level===5)?' '+el('airHelp').textContent:''
-      el('airHelp').textContent=tr('Bóp bóng thường kề bóng màu để thêm hướng. Lặp cùng hướng để vươn 2 ô rồi xuyên cả hàng, cột hoặc đường chéo. Bóng màu kích nổ nhau theo mũi tên.')+' '+tr(game.spawnEvery===3?'Cứ 3 lần bóp, bóng màu mới xuất hiện gần ô thứ 3.':'Cứ 4 lần bóp, bóng màu mới xuất hiện gần ô thứ 4.')+extra
+      el('airHelp').textContent=tr('Bóp bóng thường để bơm các bóng màu kề bên. Mỗi bóng tự chọn hướng nổ được nhiều ô nhất, tính cả nổ lan. Giữ để xem trước.')+' '+tr(game.spawnEvery===3?'Cứ 3 lần bóp, bóng màu mới xuất hiện gần ô thứ 3.':'Cứ 4 lần bóp, bóng màu mới xuất hiện gần ô thứ 4.')+extra
     }
     if(!clearMode && game.story && game.level>=3){
       const entry=boards50[game.level-3]
@@ -472,7 +472,7 @@ async function boot() {
       el('airHelp').textContent=tips.join(' ')+' '+el('airHelp').textContent
     }
     el('toyHelp').textContent=game.arrows?tr('Bóp gần đồ chơi sẽ nghe tiếng nhỏ. Bóp trúng để thấy bóng mờ. Số × trên bóng màu tính cả bóng đang bóp.'):toyTip
-    retryTip.textContent=game.arrows?tr('Bóp bóng thường cạnh bóng màu để thêm hướng. Giữ bóng màu để nổ theo mũi tên.'):retryText
+    retryTip.textContent=game.arrows?tr('Bóp cạnh bóng màu để tăng số ×. Bóp bóng màu để nổ theo mũi tên.'):retryText
     el('goalText').parentElement.hidden=game.endless
     el('toyHelp').hidden=!game.prizes.length
     if(clearMode){
