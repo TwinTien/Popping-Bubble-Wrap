@@ -7,9 +7,13 @@
   "scripts": {
     "dev": "node tools/serve.mjs",
     "lan": "node tools/serve.mjs --lan",
+    "floor": "node tools/build-floor.mjs",
+    "floor:lan": "node tools/serve.mjs --lan --floor",
+    "floor2": "node tools/build-floor.mjs --pressure",
+    "floor2:lan": "node tools/serve.mjs --lan --pressure",
     "build": "node tools/build.mjs",
     "ending": "node tools/build-ending.mjs",
     "pack-images": "node tools/pack-images.mjs",
-    "test": "node --test tools/game.test.mjs"
+    "test": "node --test tools/game.test.mjs tools/clear-floor.test.mjs tools/pressure.test.mjs"
   }
 }
