@@ -45,6 +45,8 @@ const allow = new Set([
   'assets/' + introFoley,
   'assets/' + backgroundMusic,
   'game.js',
+  'campaign50.js',
+  'clear-five.js',
   'cascade.js',
   'toys.js',
   'toy-phone.js',

@@ -1,15 +1,15 @@
-const {chromium}=require('C:/Users/Admins/.agents/venvs/notebooklm/Lib/site-packages/playwright/driver/package')
 const path=require('node:path'),assert=require('node:assert/strict')
 const out=path.resolve(__dirname,'../../baodevtoolbox/output')
+const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,path.join(out,'unboxing-web-tools')]}))
 ;(async()=>{
- const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+ const b=await chromium.launch({channel:'chrome',headless:true})
  try{
  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  p.setDefaultTimeout(16000)
  const errors=[]
  p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
  const full=process.argv.includes('--full')
- await p.goto(require('url').pathToFileURL(path.join(out,full?'PopPop-50.html':'PopPop-50-Quick.html')).href)
+ await p.goto(require('url').pathToFileURL(path.join(out,full?'Bup-Bup.html':'Bup-Bup-Quick.html')).href)
  if(full)await p.click('#language button[lang=vi]')
  const shot=name=>p.screenshot({path:path.join(out,'review50-'+name+'.png')})
  await p.waitForTimeout(900)
@@ -37,9 +37,13 @@ const out=path.resolve(__dirname,'../../baodevtoolbox/output')
  await shot('find-toy')
  for(const [row,col] of [[2,3],[3,2],[3,3]])await tapCell(row,col,5)
  await p.waitForSelector('#board[data-level="1"]',{state:'attached'})
- await p.waitForTimeout(1120)
- await shot('auto-open')
- assert(!await p.isVisible('#nextTape')&&!await p.isVisible('#levelGuide'))
+ const openParcel=async()=>{
+   await p.waitForSelector('#nextTape',{state:'visible'})
+   assert(!await p.isVisible('#levelGuide'))
+   for(let k=0;k<8;k++)await p.keyboard.press('ArrowRight')
+   await p.waitForSelector('#stage:not(.between)')
+ }
+ await openParcel()
  await waitGuide(2)
  for(let i=3;i<=6;i++){
    await shot('air-'+i)
@@ -48,6 +52,7 @@ const out=path.resolve(__dirname,'../../baodevtoolbox/output')
    if(i>3)assert(msg.includes(String(i)))
    await tapGuide()
  }
+ await openParcel()
  await waitGuide(3)
  for(let i=0;i<5;i++)await tapGuide()
  await tapCell(4,1)

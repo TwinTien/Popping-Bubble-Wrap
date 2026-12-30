@@ -18,7 +18,7 @@ export function stillLayer(){
       tile ??= document.createElement('canvas')
       tile.width=Math.ceil(w*k)+1
       tile.height=Math.ceil(h*k)+1
-      const g=tile.getContext('2d',filmRaster)
+      const g=tile.getContext('2d',{willReadFrequently:true})
       g.scale(k,k)
       g.translate(-left,-top)
       paint(g)
@@ -199,7 +199,8 @@ export function drawPocket(ctx,c,material,flat=false,pose=null,charge=0,bounce=0
   if(!foldedSurfaces.has(key)){
     const tile=document.createElement('canvas')
     tile.width=tile.height=156
-    paintPocket(tile.getContext('2d',filmRaster),{i:c.i,x:78,y:78},material,true,null,0,0)
+    paintPocket(tile.getContext('2d',{willReadFrequently:true}),{i:c.i,x:78,y:78},material,true,null,0,0)
+    if(foldedSurfaces.size>=96)foldedSurfaces.delete(foldedSurfaces.keys().next().value)
     foldedSurfaces.set(key,tile)
   }
   ctx.drawImage(foldedSurfaces.get(key),c.x-78,c.y-78)
@@ -224,7 +225,7 @@ export function warmPocket(c,material,charge){
     const paint=(old,layer)=>{
       const surface=old || document.createElement('canvas')
       surface.width=surface.height=2*chargedHalf
-      paintPocket(surface.getContext('2d',filmRaster),{i:c.i,x:c.x-x,y:c.y-y},material,false,null,charge,0,layer)
+      paintPocket(surface.getContext('2d',{willReadFrequently:true}),{i:c.i,x:c.x-x,y:c.y-y},material,false,null,charge,0,layer)
       return surface
     }
     tile={charge,material,weld:tile?.material===material ? tile.weld : paint(null,'weld'),cap:paint(tile?.cap,'cap')}
@@ -855,7 +856,7 @@ function rollStrip(game,fresh){
   const strip=document.createElement('canvas')
   strip.width=156*game.cols
   strip.height=156*4
-  const g=strip.getContext('2d',filmRaster)
+  const g=strip.getContext('2d',{willReadFrequently:true})
   g.fillStyle=skins[game.material][0]
   g.fillRect(0,0,strip.width,strip.height)
   for(let i=0;i<game.cols*3;i++){

@@ -1,14 +1,14 @@
-const {chromium}=require('C:/Users/Admins/.agents/venvs/notebooklm/Lib/site-packages/playwright/driver/package')
 const path=require('node:path'),assert=require('node:assert/strict')
 const out=path.resolve(__dirname,'../../baodevtoolbox/output')
+const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,path.join(out,'unboxing-web-tools')]}))
 ;(async()=>{
- const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+ const b=await chromium.launch({channel:'chrome',headless:true})
  try{
  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  p.setDefaultTimeout(12000)
  const errors=[]
  p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
- await p.goto(require('url').pathToFileURL(path.join(out,'PopPop-50-Quick.html')).href)
+ await p.goto(process.argv[2] || require('url').pathToFileURL(path.join(out,'Bup-Bup-Quick.html')).href)
  const shot=name=>p.screenshot({path:path.join(out,'review50-'+name+'.png')})
  await p.waitForSelector('#guideTarget',{state:'visible'})
  await shot(1)

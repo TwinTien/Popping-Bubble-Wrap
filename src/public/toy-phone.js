@@ -1,3 +1,4 @@
+import {clearMode} from './clear-five.js'
 import { filmRaster, drawPocketProfile, stillLayer } from './pockets.js'
 import { drawToy } from './toys.js'
 import { parcelScale } from './cascade.js'
@@ -43,7 +44,8 @@ function paintColorTimer(g,game,t,reduced){
   g.strokeStyle='white'
   g.lineWidth=9
   g.lineJoin=g.lineCap='round'
-  g.stroke(new Path2D('M-30 3H30M-14 -12L-30 3L-14 18M14 -12L30 3L14 18'))
+  if(clearMode){g.beginPath();g.arc(-26,-11,6,0,Math.PI*2);g.fill()}
+  else g.stroke(new Path2D('M-30 3H30M-14 -12L-30 3L-14 18M14 -12L30 3L14 18'))
   g.restore()
   g.fillStyle=left===1?'#b93917':'#663316'
   g.font='1000 97px system-ui'
@@ -240,7 +242,7 @@ export function createParcelLabel(g,art){
     g.translate(765+9*wobble,lidY)
     g.rotate(.052*wobble)
     const turns=lidTurns(game,t)
-    if(game.hasColors){g.translate(-90,0);g.scale(.77,.82)}
+    if((game.hasColors && !(game.guiding && game.isAirLesson(game.level)))){g.translate(-90,0);g.scale(.77,.82)}
     if(turns!==lastCount){
       changedAt=Number.isFinite(lastCount) && Number.isFinite(turns) ? t : -Infinity
       lastCount=turns
@@ -254,7 +256,7 @@ export function createParcelLabel(g,art){
     }
     badge(g,game.extraMode+String(turns),[-128,-120,256,252],ctx=>paintTurns(ctx,turns,sea,night),523,lidY)
     g.restore()
-    if(game.hasColors && turns!==null)paintColorTimer(g,game,t,reduced)
+    if((game.hasColors && !(game.guiding && game.isAirLesson(game.level))) && turns!==null)paintColorTimer(g,game,t,reduced)
     g.translate(cardOffset,0)
     const count=game.prizeSlots.length
     const slotX=k=>-89+(k-(count-1)/2)*100, size=count===1?142:92
@@ -292,7 +294,7 @@ export function createParcelLabel(g,art){
         g.lineCap=g.lineJoin='round'
         g.stroke()
         g.restore()
-      }else if(game.opened(p) && age>=0){
+      }else if(game.opened(p) && age>=0 && (!clearMode || t>=game.arrival)){
         g.save()
         g.translate(x,0)
         g.scale(size/110,size/110)
@@ -337,7 +339,7 @@ export function createParcelLabel(g,art){
       const x=765+(sx-540)*zoom,y=1360+(sy-960)*zoom
       const source=game.prizeSlots.findIndex(q=>q.toy===id)
       const origin=cardOffset+slotX(source)
-      const start=765+(game.hasColors?origin*.77-90:origin)
+      const start=765+((game.hasColors && !(game.guiding && game.isAirLesson(game.level)))?origin*.77-90:origin)
       const size=(sy>900?144:167)*(1+.24*Math.sin(Math.PI*u)+.12*Math.sin(3*Math.PI*u))
       g.save()
       if(sy>900) hinge(1338,pose.bottom*p)

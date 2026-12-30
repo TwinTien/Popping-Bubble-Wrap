@@ -8,6 +8,7 @@ const root = new URL('../public/', import.meta.url)
 const output = new URL('../../baodevtoolbox/output/', import.meta.url)
 const read = (name) => readFileSync(new URL(name, root), 'utf8')
 const packed = { config: JSON.parse(read('tuning.json')), assets: {} }
+const clearModeBuild = process.argv.includes('--clear')
 const preview = process.argv.includes('--sunlit')
 const modeAssets = packed.config.freePlay
   ? ['board.webp', 'memory-toys.png', duckSound, ...toySounds, popSound, ...(packed.config.gameplayOnly ? [] : [...introImages, ...huskImages]), backgroundMusic]
@@ -41,7 +42,7 @@ const bundle = names => names
 // The language sheet comes first in the file with only its own assets, so it can be played while the
 // rest downloads. It is a classic script: a module would wait for the end of the page. Its top-level
 // names stay visible to the module that follows.
-const first = bundle(['game', 'cascade', 'pockets', 'language', 'toy-audio', 'audio', 'opening'])
+const first = bundle(['game', 'campaign50', 'clear-five', 'cascade', 'pockets', 'language', 'toy-audio', 'audio', 'opening'])
 const js = bundle(['miniatures', 'toys', 'rewards', 'membrane', 'toy-phone', 'camera', 'render', 'intro-art', 'intro', 'playroom', 'main'])
 const template = read('index.html')
   .replace('<link rel="stylesheet" href="game.css">', () => '<style>' + read('game.css')
@@ -61,24 +62,32 @@ return template
       '<script type="module">Object.assign(window.packed.assets,' + JSON.stringify(rest) + ');\n' + js + '</script>',
   )
 }
-const html = offlinePage(packed.config, early, late)
 mkdirSync(output, { recursive: true })
-const file = new URL(preview ? 'Sunlit.html' : 'Bup-Bup.html', output)
-writeFileSync(file, html)
-console.log(fileURLToPath(file))
+function publish(name,config,initial=early,rest=late){
+  const file=new URL(name,output)
+  writeFileSync(file,offlinePage(config,initial,rest))
+  console.log(fileURLToPath(file))
+}
+console.log(packed.version)
+const quickConfig={...packed.config,gameplayOnly:true,quickStart:true}
+if(clearModeBuild){
+  publish('PopPop-Clear-5.html',{...quickConfig,clearFive:true})
+}else if(preview){
+  publish('Sunlit.html',packed.config)
+}else{
+  // Preserve both the dev/LAN filenames and previously shared campaign links.
+  for(const name of ['Bup-Bup','PopPop-50']){
+    publish(name+'.html',packed.config)
+    if(packed.config.freePlay)publish(name+'-Quick.html',quickConfig)
+  }
+}
 
-if (!preview && packed.config.freePlay) {
-  // A self-contained, gameplay-only entry point for slower browsers.
-  const quick = new URL('Bup-Bup-Quick.html', output)
-  const assets = Object.fromEntries(['board.webp','memory-toys.png',duckSound,...toySounds,popSound,backgroundMusic].map(name=>[name,packed.assets[name]]))
-  writeFileSync(quick,offlinePage({...packed.config,gameplayOnly:true,quickStart:true},{},assets))
-  console.log(fileURLToPath(quick))
+if (!clearModeBuild && !preview && packed.config.freePlay) {
   // Isolated, unsaved preview for testing the toy interactions.
-  const shelves = new URL('Toy-Shelves.html', output)
-  writeFileSync(shelves,offlinePage({...packed.config,gameplayOnly:true,quickStart:true,previewShelves:true},{},assets))
-  console.log(fileURLToPath(shelves))
+  const assets = Object.fromEntries(['board.webp','memory-toys.png',duckSound,...toySounds,popSound,backgroundMusic].map(name=>[name,packed.assets[name]]))
+  publish('Toy-Shelves.html',{...quickConfig,previewShelves:true,tutorialParcels:false},{},assets)
   const page = read('../tools/toy-sounds.html')
-    .replace('/* GAME */', () => bundle(['game', 'cascade', 'pockets', 'miniatures', 'toys', 'toy-audio', 'audio']))
+    .replace('/* GAME */', () => bundle(['game', 'campaign50', 'clear-five', 'cascade', 'pockets', 'miniatures', 'toys', 'toy-audio', 'audio']))
     .replace('/* CONFIG */', () => JSON.stringify(packed.config))
     .replace('/* SAMPLES */', () => JSON.stringify(Object.fromEntries(toySounds.map(file=>[file,packed.assets[file]]))))
     .replace('DUCK_URL', () => packed.assets[duckSound])

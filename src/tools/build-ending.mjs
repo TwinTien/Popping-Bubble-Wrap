@@ -29,16 +29,16 @@ function assetFile(name) {
 const bundle = names => names
   .map(name => game(name + '.js').replace(/^import .* from ['"].*['"];?\s*$/gm, '').replace(/^export /gm, ''))
   .join('\n')
-const filmModules = ['language', 'game', 'cascade', 'toys', 'intro-art', 'ending-set', 'ending']
+const filmModules = ['language', 'game', 'campaign50','clear-five','cascade', 'toys', 'intro-art', 'ending-set', 'ending']
 const levelAssets = ['board.webp','memory-toys.png',
   popSound,duckSound,...toySounds,backgroundMusic]
 const level = {
-  config: {...cfg, freePlay:true, gameplayOnly:true, quickStart:true},
+  config: {...cfg, freePlay:true, tutorialParcels:false, gameplayOnly:true, quickStart:true},
   assets: Object.fromEntries(levelAssets.map(name => [name, assetFile(name)]))
 }
 // Use the actual game in an opaque-origin frame with no access to player saves.
-const play = bundle(['language','toy-audio','audio','opening','game','cascade','toys',
-  'pockets','rewards','membrane','toy-phone','render','intro-art','intro','playroom','ending-set','ending','main'])
+const play = bundle(['language','toy-audio','audio','opening','game','campaign50','clear-five','cascade','miniatures','toys',
+  'pockets','rewards','membrane','toy-phone','camera','render','intro-art','intro','playroom','ending-set','ending','main'])
 const levelCSS = game('game.css').replace('assets/gift.svg',
   () => 'data:image/svg+xml,' + encodeURIComponent(game('assets/gift.svg')))
 const levelPage = game('index.html')

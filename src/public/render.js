@@ -1,3 +1,4 @@
+import {clearMode} from './clear-five.js'
 import { chapterArt } from './miniatures.js'
 import { createParcelLabel } from './toy-phone.js'
 import { filmArea, parcelScale } from './cascade.js'
@@ -26,6 +27,7 @@ const arrowColors={
   15:['#fff9c3','#ffcf26','#a75c09']
 }
 function arrowPalette(ranks){
+  if(clearMode)return ranks[0]===2 ? ['#fff7ad','#ffb41b','#9c420a'] : ['#affff9','#16b9aa','#09546b']
   return arrowColors[ranks.reduce((m,n,k)=>n?m|(1<<k):m,0)]
 }
 function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
@@ -36,7 +38,7 @@ function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
  film.save()
  film.translate(c.x,c.y)
  const [light,mid,dark]=arrowPalette(ranks)
- const full=ranks.includes(3)
+ const full=clearMode?ranks[0]===2:ranks.includes(3)
  film.scale(scale,scale)
  if(full){
    film.shadowColor='#fff472'
@@ -60,31 +62,35 @@ function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
  dot(film,-48,-23,6,5,'#fff')
  film.beginPath();film.arc(0,0,58,.26,1.77)
  film.lineWidth=5;film.strokeStyle=light;film.stroke()
- const icon=new Path2D()
- for(let k=0;k<8;k++){
-   const rank=ranks[[0,2,1,3][k%4]]
-   if(!rank)continue
-   const angle=k*Math.PI/4,x=Math.cos(angle),y=Math.sin(angle),a=busy?9:13
-   if(rank>=2){
-     icon.moveTo(44*x-a*y,44*y+a*x);icon.lineTo(56*x,56*y);icon.lineTo(44*x+a*y,44*y-a*x)
+ if(clearMode){
+   if(hits)drawBlastCount(film,hits,dark)
+ }else{
+   const icon=new Path2D()
+   for(let k=0;k<8;k++){
+     const rank=ranks[[0,2,1,3][k%4]]
+     if(!rank)continue
+     const angle=k*Math.PI/4,x=Math.cos(angle),y=Math.sin(angle),a=busy?9:13
+     if(rank>=2){
+       icon.moveTo(44*x-a*y,44*y+a*x);icon.lineTo(56*x,56*y);icon.lineTo(44*x+a*y,44*y-a*x)
+     }
+     if(rank===3){
+       film.save();film.shadowColor='#fff472';film.shadowBlur=10;film.strokeStyle='#ffffad';film.lineWidth=10;film.beginPath()
+       film.arc(0,0,70,angle-.31,angle+.31);film.stroke();film.restore()
+     }
+     icon.moveTo(0,0);icon.lineTo(41*x,41*y)
+     icon.moveTo(29*x-a*y,29*y+a*x);icon.lineTo(41*x,41*y);icon.lineTo(29*x+a*y,29*y-a*x)
    }
-   if(rank===3){
-     film.save();film.shadowColor='#fff472';film.shadowBlur=10;film.strokeStyle='#ffffad';film.lineWidth=10;film.beginPath()
-     film.arc(0,0,70,angle-.31,angle+.31);film.stroke();film.restore()
+   film.save()
+   const size=hits ? .65 : .76
+   film.translate(0,hits?-17:0)
+   film.scale(size,size)
+   film.lineCap='round';film.lineJoin='round'
+   for(const [color,w] of [[dark,15],['#fffdf2',busy?7:9]]){
+     film.strokeStyle=color;film.lineWidth=w;film.stroke(icon)
    }
-   icon.moveTo(0,0);icon.lineTo(41*x,41*y)
-   icon.moveTo(29*x-a*y,29*y+a*x);icon.lineTo(41*x,41*y);icon.lineTo(29*x+a*y,29*y-a*x)
+   film.restore()
+   if(hits>1)drawBlastCount(film,hits,dark)
  }
- film.save()
- const size=hits>20 ? .45:hits>6 ? .72:.76
- film.translate(0,hits>6?0:-13)
- film.scale(size,size)
- film.lineCap='round';film.lineJoin='round'
- for(const [color,w] of [[dark,15],['#fffdf2',busy?7:9]]){
-   film.strokeStyle=color;film.lineWidth=w;film.stroke(icon)
- }
- film.restore()
- if(hits)drawBlastPearls(film,hits,dark)
  if(glint>.03){
    film.translate(36,-43)
    film.scale(glint,glint)
@@ -94,44 +100,17 @@ function drawArrowBubble(film,c,ranks,squeeze,scale,glint=0,hits=0){
  film.restore()
 }
 
-// Each pearl stands for one distinct pocket, including the source and relays.
-function drawBlastPearls(ctx,hits,dark){
+function drawBlastCount(ctx,hits,dark){
   ctx.save()
-  const pearl=(x,y,r)=>{
-    ctx.beginPath()
-    ctx.arc(x,y,r+1.9,0,Math.PI*2)
-    ctx.fillStyle=dark
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(x,y,r,0,Math.PI*2)
-    ctx.fillStyle='#ffdf62'
-    ctx.fill()
-    ctx.strokeStyle='#fff9d2'
-    ctx.lineWidth=1.7
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.arc(x-r*.26,y-r*.34,r*.34,0,Math.PI*2)
-    ctx.fillStyle='#fff'
-    ctx.fill()
-  }
-  if(hits<=6){
-    const step=Math.min(.48,2.12/Math.max(1,hits-1))
-    for(let i=0;i<hits;i++){
-      const angle=(i-(hits-1)/2)*step
-      pearl(51*Math.sin(angle),51*Math.cos(angle),hits===6?8.2:9.5)
-    }
-  }else{
-    const rows=Math.ceil(hits/20)
-    for(let row=0;row<rows;row++){
-      const count=Math.min(20,hits-20*row)
-      const radius=58-row*14
-      const step=Math.min(.36,Math.PI*2/count)
-      for(let i=0;i<count;i++){
-        const angle=(i-(count-1)/2)*step
-        pearl(radius*Math.sin(angle),radius*Math.cos(angle),Math.min(7,radius*step*.35))
-      }
-    }
-  }
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font=clearMode?'900 48px system-ui,sans-serif':'900 40px system-ui,sans-serif'
+  ctx.lineJoin='round'
+  ctx.lineWidth=9
+  ctx.strokeStyle=dark
+  ctx.fillStyle='#fff9da'
+  ctx.strokeText('×'+hits,0,clearMode?3:32)
+  ctx.fillText('×'+hits,0,clearMode?3:32)
   ctx.restore()
 }
 
@@ -369,6 +348,21 @@ export function sheetMotion(game, t, reduced = false) {
         offsets.set(j,m)
       }
     }
+    if(game.aftershock && t-game.aftershock.t<680){
+      const origin=cells[game.aftershock.i]
+      for(const c of cells){
+        if(game.isFlat(c.i) || game.presses.has(c.i))continue
+        const dx=c.col-origin.col,dy=c.row-origin.row,d=Math.hypot(dx,dy)
+        const u=(t-game.aftershock.t-42*d)/260
+        if(!d || u<=0 || u>=1)continue
+        const force=sin(tau*u)*(1-u)*Math.min(1.6,game.aftershock.hits*.16)
+        const m=offsets.get(c.i)??{x:0,y:0,squeeze:0}
+        m.x+=dx*force*10/d
+        m.y+=dy*force*10/d
+        m.squeeze+=force*.4
+        offsets.set(c.i,m)
+      }
+    }
     if(game.mega && t-game.mega.t<670){
       const origin=cells[game.mega.i]
       for(const c of cells){
@@ -511,7 +505,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     layer.setAttribute('aria-hidden', 'true')
     layer.style.cssText = 'position:absolute;pointer-events:none;transform:translate(-50%,-50%);height:auto;width:' + (100*layer.width/1530) + '%'
     document.getElementById('chest').after(layer)
-    lensContext = layer.getContext('2d',raster)
+    lensContext = layer.getContext('2d',{willReadFrequently:true})
   }
   const empty=scene && emptyBox(scene)
   const portraitWidth=display.width
@@ -542,7 +536,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
     if(!between && width)game.camera?.measure(display.getBoundingClientRect())
   }
   let paintCarton=scene && cartonParts(empty,raster), cartonTheme=''
-  let g = canvas.getContext('2d', { alpha: false, ...raster })
+  let g = canvas.getContext('2d', { alpha: false, ...raster,willReadFrequently:!!scene })
   const seq = game.seq
   const types = seq.map((s) => (s.color === 'blue' ? 1 : 2))
   const motion = game.cfg.motion
@@ -858,7 +852,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
   board.width = canvas.width
   board.height = canvas.height
   const screen = g
-  g = board.getContext('2d',raster)
+  g = board.getContext('2d',{...raster,willReadFrequently:!!scene})
   if (!scene) g.drawImage(parcel, 0, 0, 941, 1672)
   const plate = new Path2D()
   plate.roundRect(58, 452, scene ? 1140 : 825, scene ? 1300 : 988, 23)
@@ -1323,7 +1317,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       label=createParcelLabel(output,art)
       restingCells=null
     }
-    const theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
+    const theme=game.challenge?'ch'+game.challenge.chapter:game.story && game.book?'ch'+(game.book-1):game.extraMode
     if (scene && cartonTheme!==theme) {
       cartonTheme=theme
       emptyBox(scene,cartonTheme,empty)
@@ -1478,16 +1472,23 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         const swell=reduced ? 0 : age<400 ? sin(Math.PI*(age-120)/280)*1.6 : 0
         drawPocket(g,c,game.material,false,null,level,swell)
       }
-      if(game.challenge) for(const c of cells){
+      if(game.challenge || game.story) for(const c of cells){
         if(!c.firm || c.mark || game.isFlat(c.i) || game.presses.has(c.i) || game.isGold(c.i) || t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs)continue
         g.save()
-        g.translate(c.x,c.y+23)
+        g.translate(c.x,c.y)
+        g.beginPath()
+        g.arc(0,0,65,0,tau)
+        g.strokeStyle='#633408';g.lineWidth=6;g.stroke()
+        g.beginPath()
+        g.arc(0,0,59,0,tau)
+        g.strokeStyle='#fff2b8';g.lineWidth=4;g.stroke()
+        g.translate(0,9)
         g.lineCap='round'
-        for(const offset of [-14,0,14]){
+        for(const offset of [-21,0,21]){
           g.beginPath()
-          g.moveTo(offset-5,7);g.lineTo(offset+5,-7)
-          g.strokeStyle='#43326188';g.lineWidth=9;g.stroke()
-          g.strokeStyle='#fffbce';g.lineWidth=5;g.stroke()
+          g.moveTo(offset-9,14);g.lineTo(offset+9,-14)
+          g.strokeStyle='#753b0d';g.lineWidth=16;g.stroke()
+          g.strokeStyle='#fff9df';g.lineWidth=8;g.stroke()
         }
         g.restore()
       }
@@ -1502,7 +1503,7 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
         drawPocket(g,c,game.material,false,null,level,swell)
       }
     }
-    if(game.challenge) for(const c of cells){
+    if(game.challenge || game.story) for(const c of cells){
       if(!c.mark || game.isFlat(c.i) || (!reduced && t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs))continue
       const badge=game.isGold(c.i) && !game.pending.size
       drawToken(g,c.mark,c.x,c.y+(badge?-31:3),badge ? .57 : game.presses.has(c.i) ? .74 : 1)
@@ -1553,17 +1554,28 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       })
       if (press.id != null) touchPoint(press)
     }
+    const plan=!clearMode && scene && game.arrows ? game.airPreview(preview,t) : null
+    const fill=plan?clamp((game.pressure(preview,t)-.08)/.78):0
+    const filling=fill*fill*(3-2*fill)
     if(scene && game.arrows)for(const c of cells){
       if(!game.arrows[c.i] || game.isFlat(c.i) || game.crushedAt.has(c.i))continue
       if(!reduced && t<game.waveAt+game.refillDelay(c.row)+motion.inflateMs)continue
       const age=t-game.chargedAt[c.i]
-      const ranks=game.arrows[c.i], full=ranks.includes(3)
+      const ranks=game.arrows[c.i], full=clearMode?ranks[0]===2:ranks.includes(3)
       const pulse=!reduced && full ? .035+.016*sin(t*.024):0
       const pending=game.pending.get(c.i)
       const swell=reduced?0:.08*sin(Math.PI*clamp(age/330))+(pending ? .07*clamp(1-(pending-t)/105):0)
       const pose=filmPose(game,c.i,t,reduced)
       const glint=reduced || pose.depth?0:Math.max(0,Math.cos(t*.003-c.col*1.18-c.row*.84))**8
-      drawArrowBubble(g,c,ranks,pose.depth,1+pulse+swell,glint,game.forecast(c.i))
+      const nextAir=plan?.get(c.i)
+      const predicted=nextAir && filling>.42
+      const hits=predicted ? nextAir.hits : game.forecast(c.i)
+      const pumped=game.guiding && game.isAirLesson(game.level) && c.i===game.center
+      const size=clearMode ? (full?1:.94) : pumped ? .88+.18*clamp((hits-3)/3) : 1
+      const expansion=nextAir&&!reduced ? .075*filling : 0
+      drawArrowBubble(g,c,predicted?nextAir.ranks:ranks,pose.depth,size+pulse+swell+expansion,
+        nextAir&&!reduced?Math.max(glint,filling):glint,hits)
+      if(c.mark==='heart')drawToken(g,'heart',c.x+44,c.y-44,.79)
     }
     if(giant) drawGiant(g,game,t,reduced,game.isFlat(24),filmPose(game,24,t,reduced))
     // The number includes the initial pocket. Recompute only after a wave settles.
@@ -1678,10 +1690,19 @@ export function createRenderer(display, game, { parcel, duck, domes, wrap, scene
       if(game.underlay && rolled>0) drawLowerSheet()
       if(rolled<1){
         // The wrapper and its rolled edge occlude the stationary toy.
-        if(!incoming && rolled>0) drawFlight(output,game,art,t,reduced)
+        if(!incoming && rolled>0){
+          output.save()
+          if(clearMode){
+            output.beginPath()
+            output.rect(0,0,1530,game.rollEdge(rolled))
+            output.clip()
+          }
+          drawFlight(output,game,art,t,reduced)
+          output.restore()
+        }
         output.save()
         const edge=game.rollEdge(rolled)
-        if(reduced) output.globalAlpha=1-rolled
+        if(reduced && !clearMode) output.globalAlpha=1-rolled
         else {
           output.beginPath()
           output.rect(0,edge,1530,Math.max(0,filmArea.y+filmArea.h+40-edge))

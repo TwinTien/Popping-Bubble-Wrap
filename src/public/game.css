@@ -1097,3 +1097,23 @@ body:has(#stage[data-theme="relax"]){background:linear-gradient(#6dcbe4,#afe4d7 
 #shelf :is(h1,#roomCount,#toySets,#setName){touch-action:pan-y}
 #shelf #toys button{min-width:0;padding:0}
 #shelf #toys button canvas{pointer-events:none}
+
+#packGrid{grid-template-columns:repeat(5,minmax(0,1fr));column-gap:1cqw}
+#packGrid>div[hidden],#packages.modeChoice #chapterPicker{display:none}
+#packages #packGrid button{width:100%;min-width:0;padding:0}
+#packGrid strong,#packGrid span{font-size:2.95cqw;white-space:nowrap}
+#chapterPicker{font:inherit;font-size:4.1cqw;font-weight:800;color:#683610;background:#ffe1a1;border:.5cqw solid #c98035;border-radius:4cqw;padding:1.5cqw 3cqw;width:94%;margin-top:2cqw}
+
+#guideTarget.showCount .airHand{left:42%;top:26%}
+.boc:has(#levelGuide:not([hidden])) #playTitle{visibility:hidden}
+#levelGuide #guideText,#levelGuide.upgrade #guideText{
+ top:calc(88.889cqw + var(--header-axis) - var(--axis,50%));
+ width:61%;max-width:61%;font-size:3.85cqw;line-height:1.1;
+ padding:1.1cqw 1.5cqw;border-width:.45cqw;text-wrap:balance
+}
+#playDock #hint.long,#playDock:has(#parcelMode.long) #hint.long{font-size:3.8cqw;line-height:1.06}
+
+#packGrid .packRecord{flex-direction:column;gap:.6cqw}
+#packGrid .packRecord strong{font-size:4cqw;line-height:1.2;color:#964815}
+
+.clearFive #packages :is(#chapterPicker,#routes,#todayPack,.extras){display:none}

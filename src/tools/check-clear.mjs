@@ -1,9 +1,8 @@
-import {sourceClear} from './clear-engine.mjs'
-import {registerHooks} from 'node:module'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-registerHooks({load(url,ctx,next){if(url.endsWith('/public/cascade.js'))return {format:'module',source:sourceClear('cascade.js'),shortCircuit:true};return next(url,ctx)}})
+const cfg=JSON.parse(readFileSync(new URL('../public/tuning.json',import.meta.url)))
+globalThis.packed={config:{...cfg,clearFive:true}}
 const {Cascade}=await import('../public/cascade.js')
-const cfg=JSON.parse(sourceClear('tuning.json'))
 let seed=73
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32)
 const play=l=>{const g=new Cascade(cfg,()=>{});g.playMode('',0,l);return g}

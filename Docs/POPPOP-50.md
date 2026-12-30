@@ -1,13 +1,13 @@
 # Bóc Bóc! · 50 màn
 Bóp như ngoài đời, phóng đại cảm giác căng và nổ. Ba bài hướng dẫn nằm trong chương đầu. Màn 1 có một món. Ba lần chỉ tay giúp phân biệt tiếng bóng nổ, nốt nhạc khi ở gần và bóng mờ khi trúng. Người chơi tự bóp ba ô còn lại. Màn 2 dồn hơi ba lần từ ×3 lên ×6 rồi bóp bóng màu để nổ sáu ô và mở quà. Màn 3 đếm ngược 3, 2, 1 trên nắp và thanh dưới để tạo bóng màu. Bóp dưới bóng màu để thêm hướng dọc, sau đó nổ 3 bóng với 1 lượt. Màn 1 và 3 tiếp tục hiện số ô cần mở sau khi bàn tay rút đi. Người chơi tự chọn ô tiếp theo. Số × trên bóng dự báo tổng số bóng nổ trong một lượt, khác với bộ đếm trên nắp. Bỏ qua chỉ áp dụng cho bài hiện tại. Kiện đầu tự mở. Sau mỗi lần thắng màn 1–49, kiện kế tiếp trượt lên và rung nhẹ chờ người chơi kéo dao sang phải. Màn 50 hiện sao và mở hai chế độ phụ. Bơm lại và mở lớp dưới trong cùng kiện không yêu cầu cắt lại. Mỗi chương có bảy món riêng.
-Các số lượt thử là khoảng kết quả qua 20 lần mô phỏng biết sẵn vị trí, chưa đo độ khó với người chơi mới. Nhận 1 sao khi tìm đủ đồ chơi, thêm 1 sao nếu số lượt đã dùng không vượt mốc trong bảng và thêm 1 sao khi một lần bóp đạt chuỗi yêu cầu. Màn 1 chưa dồn hơi nên sao thứ ba cần ≤ 7 lượt. Với kiện hai lớp, cộng lượt và lấy chuỗi lớn nhất của cả hai lớp. Bơm lại đặt lại chuỗi. Số × dự báo và bóng tự nổ lúc cuộn không tính. Bảng chọn lưu ván nhiều sao nhất, ưu tiên ít lượt nếu bằng sao. Chạy node tools/check-50-stars.mjs để thử tìm cách đạt 3 sao ở từng màn.
+Các số lượt thử là khoảng kết quả qua 20 lần mô phỏng biết sẵn vị trí, chưa đo độ khó với người chơi mới. Nhận 1 sao khi tìm đủ đồ chơi, thêm 1 sao nếu số lượt đã dùng không vượt mốc trong bảng và thêm 1 sao khi một lần bóp đạt chuỗi yêu cầu. Màn 1 chưa dồn hơi nên sao thứ ba cần ≤ 7 lượt. Với kiện hai lớp, cộng lượt và lấy chuỗi lớn nhất của cả hai lớp. Bơm lại đặt lại chuỗi. Số × dự báo và bóng tự nổ lúc cuộn không tính. Bảng chọn lưu ván nhiều sao nhất, ưu tiên ít lượt nếu bằng sao. Mục tiêu chuỗi của từng màn nằm trong campaignChains ở src/public/campaign50.js.
 
 Bóng có vân cần giữ 490 ms. Bóp trực tiếp cạnh bóng màu để truyền hai lần hơi. Cặp tim nổ cùng nhau sau 230 ms. Ô xẹp sẵn cắt đường hơi. Hai lớp dùng chung lượt, bơm lại về lớp đầu.
 Màn 41, 44, 46, 48 và 50 có hai lớp. Màn 50 mở Vô tận và Bí ẩn. Kiện phụ và kiện mỗi ngày nằm ngoài 50 màn.
 
 ## Gợi ý khi chơi thử
 Ghi số lần phải thử lại, lúc người chơi nhận ra cách dồn hơi và số lượt dư. Ưu tiên kiểm tra màn 10, 29, 39, 40 và 49. Nếu hay thua trước khi nghe thấy đồ chơi, thử nới 1–2 lượt.
-Chỉnh dữ liệu trong src/public/campaign50.js. Từ src chạy `node tools/check-50.mjs` để cập nhật bảng này, rồi `node tools/build-50.mjs` để xuất hai bản HTML. Lưu nhận xét riêng vì bảng này được tạo lại tự động.
+Chỉnh dữ liệu trong src/public/campaign50.js. Từ src chạy `node tools/check-50.mjs` để cập nhật bảng này, rồi `npm run build` để xuất HTML. Dùng `npm run dev` để chơi trực tiếp từ src/public. Lưu nhận xét riêng vì bảng này được tạo lại tự động.
 
 ## Bản hoàn thiện 50 màn
 

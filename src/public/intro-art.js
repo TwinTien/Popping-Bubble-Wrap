@@ -36,7 +36,7 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
   let idle = 0, muted = false
   const { sin, cos, PI, min, max, abs, exp, round, floor } = Math,
     TAU = PI * 2
-  const S = 1.5
+  const S = Math.min(1.5,Math.max(1,Math.min(innerWidth,innerHeight*9/16)*devicePixelRatio/650))
   let g = master.getContext('2d'),
     t = 0
   function createCanvas(w, h) {
@@ -2223,7 +2223,30 @@ export function createIntroArt(master, board, images, cfg, {endingOnly=false} = 
           if (away === 1) print = null
           // Reuse the original bends, lid, blade and flaps without replaying the desk scene.
           if(landed)picSheet(0,0,720,1280)
-          else dream(sequence.cut, overhead, true, null, sequence.automatic)
+          else {
+            const ready=sequence.canCut(ms) && !sequence.automatic
+            const wiggle=ready && !quiet && !sequence.cut ? Math.sin(ms/52)*Math.max(0,1-(ms%2100)/380)*3 : 0
+            save(()=>{
+              g.translate(wiggle,0)
+              dream(sequence.cut, overhead, true, null, sequence.automatic)
+            })
+            const result=sequence.reward
+            if(result && !opening)save(()=>{
+              g.globalAlpha*=smooth((age-160)/520)*(1-sequence.cut)
+              g.textAlign='center'
+              g.lineJoin='round'
+              g.strokeStyle='#603114'
+              g.lineWidth=10
+              function line(text,y,size,color){
+                g.font='900 '+size+'px system-ui,sans-serif'
+                g.strokeText(text,360,y)
+                g.fillStyle=color
+                g.fillText(text,360,y)
+              }
+              line('★'.repeat(result.stars)+'☆'.repeat(3-result.stars),188,79,'#ffde58')
+              line(tr('Màn ')+result.level+'  ·  '+result.moves+tr(' lượt')+(result.chain>1?'  ·  ×'+result.chain:''),242,32,'#fff9db')
+            })
+          }
         })
         return landed
       },

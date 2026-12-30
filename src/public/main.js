@@ -1,3 +1,5 @@
+import {boards50,chapter50} from './campaign50.js'
+import {clearMode,clearCaption,clearGuide} from './clear-five.js'
 import { chapterArt, playMini } from './miniatures.js'
 import { makeLookout, shelfPlay, shelfPose, shelfDetail } from './playroom.js'
 import { tr, applyLanguage, airLesson, pointingHand } from './language.js'
@@ -7,7 +9,7 @@ import { CartonCamera } from './camera.js'
 import { createHaptics } from './audio.js'
 import { asset, opening } from './opening.js'
 import { createRenderer } from './render.js'
-import { toySets, chapters, mailRule, parcelDay, dailyIndex, filmArea, Cascade, toyNames, storyParcels, storyDifficulty, parcelLimits, stampRank, goldLimits, silverLimits } from './cascade.js'
+import { toySets, chapters, mailRule, parcelDay, dailyIndex, filmArea, Cascade, toyNames, storyParcels, storyDifficulty, parcelLimits } from './cascade.js'
 import { toyArt, drawToy } from './toys.js'
 import { sheetCaption, drawSeal } from './rewards.js'
 import { prepareParcels, framePauseKey, bindTape, ParcelSequence } from './intro.js'
@@ -132,7 +134,7 @@ async function boot() {
     })
     let storage
     try { storage = window.localStorage } catch { /* private browsing */ }
-    const reload = cfg.quickStart || scene && performance.getEntriesByType('navigation')[0]?.type === 'reload'
+    const reload = cfg.quickStart
     const Engine = scene ? Cascade : Game
     let warming = true
     const game = new Engine(cfg, (event, ...args) => {
@@ -144,7 +146,7 @@ async function boot() {
     await breathe()
     const render = createRenderer(canvas, game, { parcel, duck, domes, wrap, scene, art })
     if (scene) {
-      if(selection) game.enableTutorial()
+      game.enableTutorial()
       game.sheet(0, true)
     }
     warming = false
@@ -200,23 +202,9 @@ async function boot() {
       queueFrame()
     }
   }
-  const distanceSteps=[
-    'Trong hộp có 2 món. Chạm ô này để xem số gợi ý.',
-    'Số 3 nghĩa là đồ vật cách đây 3 ô.',
-    'Còn 2 ô! Số càng nhỏ, bạn càng gần.',
-    'Số 1 là ngay bên cạnh. Thử ô chéo này!',
-    'Tìm thấy rồi! Bóp 3 ô viền vàng để mở món đầu.',
-    'Còn 2 ô nữa để mở món đầu.',
-    'Bóp ô cuối để mở món đầu!',
-    'Còn một món nữa! Chạm ô này để xem số gợi ý.'
-  ]
-  const upgradeSteps=[
-    'Bóp 3 bóng để tạo 1 bóng màu.',
-    'Còn 2 lần bóp. Bóng nổ lan không tính.',
-    'Bóp ô thứ 3 này để tạo bóng màu bên cạnh!',
-    'Bóng màu vừa xuất hiện! Bóp ô dưới nó để thêm hướng dọc.',
-    'Giờ bóng màu nổ cả ngang và dọc. Bóp thử nhé!'
-  ]
+  const distanceSteps=['Tìm đồ chơi dưới lớp bóng. Bóp thử nhé!','Chỉ nghe tiếng bụp? Thử ô bên cạnh.','♪ Có đồ chơi ở gần! Bóp ô sát bên.']
+  const airSteps=['Giữ bóng thường cạnh bóng màu để dồn hơi.','Đã lên ×{n}! Bóp thêm một bóng bên cạnh.','×{n} rồi! Dồn thêm một lần nữa.','Bóp bóng màu để nổ {n} bóng chỉ với 1 lượt!']
+  const upgradeSteps=['Bóp 3 bóng thường để tạo bóng màu.','Số trên nắp đếm ngược. Bóp thêm 2 lần.','Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!','Bóp dưới bóng màu để nổ thêm chiều dọc.','Bóp bóng màu để nổ {n} bóng trong 1 lượt.']
   let lastGuideCell
   function positionGuideText(v){
     guide.toggleAttribute('data-camera',camera.changed)
@@ -244,7 +232,10 @@ async function boot() {
     guide.classList.toggle('upgrade',!!game.upgradeLevel || !!game.distanceLevel)
     if(game.secondHint){
       positionGuideText(.5)
-      el('guideText').textContent=tr('Số 1! Món thứ hai ở ngay bên cạnh. Tìm thử nhé!')
+      const left=game.total-game.progressCount
+      const text=left===1?tr('Bóp ô viền vàng cuối để mở quà!'):
+        tr(game.distanceLevel?'Trúng đồ chơi rồi! Mở {n} ô viền vàng.':'Nổ lan xong, tự mở {n} ô viền vàng còn lại.').replace('{n}',left)
+      if(el('guideText').textContent!==text)el('guideText').textContent=text
       return
     }
     const {col,row}=game.cells[i]
@@ -266,9 +257,15 @@ async function boot() {
     marker.style.left=((game.thumb?.x??0)+scale*x)*100+'%'
     marker.style.top=(.5+scale*(y-.5))*100+'%'
     marker.style.width=filmArea.w/1530/game.cols*scale*camera.view.scale*100+'%'
-    const steps=game.upgradeLevel ? upgradeSteps : game.distanceLevel ? distanceSteps : null
-    const label=tr(steps ? steps[game.moves] : game.openedCover===0?'Chạm ô này để tìm đồ vật ẩn giấu trong thùng.':
-      game.openedCover===2?'Chạm ô này để mở thêm!':'Chạm ô cuối để mở quà!')
+    const steps=game.upgradeLevel?upgradeSteps:game.distanceLevel?distanceSteps:airSteps
+    const burst=game.arrows?.[i]?game.forecast(i):0
+    const count=game.isAirLesson(game.level)?game.forecast(game.center):burst
+    marker.classList.toggle('showCount',burst>1)
+    const hold=game.presses.get(i)
+    const plan=hold?.id!=null && game.pressure(hold,clock())>.45 ? game.airPreview(hold,clock()) : null
+    const projected=plan?.get(game.center)?.hits
+    const label=clearMode?clearGuide(game.level,burst):projected?tr('Giữ đến khi nổ để dồn hơi').concat('  ×',game.forecast(game.center),' → ×',projected):
+      tr(steps[game.moves]??steps.at(-1)).replaceAll('{n}',count)
     if(el('guideText').textContent!==label)el('guideText').textContent=label
   }
   let openPackages
@@ -277,6 +274,11 @@ async function boot() {
     game.startChallenge(index,clock(),day)
     refreshSheet()
     enterBoard()
+  }
+  function weekCount(day){
+    const today=Date.parse(day)
+    const monday=today-(new Date(today).getUTCDay()+6)%7*86400000
+    return Object.keys(game.album.days).filter(key=>Date.parse(key)>=monday && key<=day).length
   }
   function taskWin(){
     const c=game.challenge
@@ -287,10 +289,10 @@ async function boot() {
     seal.clearRect(0,0,168,168)
     drawSeal(seal,game.stamp,84,84,78)
     const title=tr(c.day?'Bưu điện mỗi ngày':chapters[c.chapter][0])
-    const total=c.day?Object.keys(game.album.days).length:chapters[c.chapter][3].filter((_,i)=>game.album.scores[c.chapter*7+i]).length
+    const total=c.day?weekCount(c.day):chapters[c.chapter][3].filter((_,i)=>game.album.scores[c.chapter*7+i]).length
     el('winTitle').textContent=c.day?title:total===7?tr('Trọn bộ!'):title
     const score=game.totalMoves+tr(' lượt')+' · '+tr('Kỷ lục ')+game.challengeBest
-    el('winText').textContent=(c.day?c.day+' · '+total+tr(' ngày đã giao'):tr('Chương ')+(c.chapter+2)+' · '+total+'/7')+'\n'+score
+    el('winText').textContent=(c.day?c.day+' · '+total+'/7 '+tr('ngày trong tuần'):tr('Chương ')+(c.chapter+2)+' · '+total+'/7')+'\n'+score
     const copy=el('copyTask')
     copy.hidden=!c.day
     copy.textContent=tr('Chép kết quả')
@@ -315,9 +317,10 @@ async function boot() {
     if(prepared && (won || (cfg.tutorialParcels && game.story)))incomingParcel(clock(),true)
     else enterBoard()
   }
-  function incomingParcel(now,compact=false){
+  function incomingParcel(now,compact=false,reward=null){
     sequence = new ParcelSequence(cfg.dream, now, 'incoming')
-    sequence.automatic=!!cfg.tutorialParcels && game.story && game.tutorialBoard
+    sequence.reward=reward
+    sequence.automatic=!reward && (clearMode || (cfg.tutorialParcels && game.story && game.level===0))
     sequence.compact=!!cfg.tutorialParcels && (compact || cfg.quickStart || motionPref.matches)
     if(sequence.compact)sequence.start-=Math.max(0,cfg.dream.nextParcelMs-850)
     blade.hidden=next.hidden=true
@@ -356,13 +359,13 @@ async function boot() {
     el('action').classList.remove('next')
     el('chest').classList.remove('earned')
     const ids = game.prizes.map(p=>p.toy)
-    const names = ids.map(id => tr(toyNames[id])).join(game.giant?' · ':tr(' và '))
+    const names = ids.map(id => tr(game.names[id])).join(game.giant?' · ':tr(' và '))
     canvas.setAttribute('aria-label', tr('Ký ức vừa mở • ') + names)
     el('status').textContent = tr('Đã mở ký ức ') + names
     // Render just the transparent carton, without the backdrop.
     render(now)
     sound.play('postcard')
-    prepared.remember(ids, art, names, game.level + 1)
+    prepared.remember(ids, chapterArt(art,game.book), names, game.level + 1)
   }
   function betweenFrames(now) {
     if (sequence.done(now)) {
@@ -407,7 +410,7 @@ async function boot() {
     picker.setAttribute('aria-label',tr('Vị trí tấm bóng'))
     const tip=document.createElement('p')
     tip.id='handTip'
-    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo thùng để đưa bóng về gần ngón cái. Chạm kính lúp để phóng to hoặc về giữa.')
+    tip.textContent=tr('×6 là 6 bóng nổ, kể cả bóng đang bóp.')+' '+tr('Kéo kính lúp để đưa bóng về gần ngón cái. Chạm để về giữa.')
     el('resume').before(tip,picker)
     const select=side=>{
       if(stage.dataset.hand!==side)camera.reset()
@@ -447,7 +450,7 @@ async function boot() {
     lastGuideCell=null
     tutorialReady=false
     guide.hidden=skipGuide.hidden=true
-    stage.dataset.theme=game.challenge?'ch'+game.challenge.chapter:game.extraMode
+    stage.dataset.theme=game.challenge?'ch'+game.challenge.chapter:game.story && game.book?'ch'+(game.book-1):game.extraMode
     el('lookout').hidden=true
     el('chest').classList.remove('earned')
     el('parcelMode').classList.toggle('long',game.difficulty===1 || !!game.giant)
@@ -458,14 +461,30 @@ async function boot() {
       const extra=game.giant || (!game.story && game.level===5)?' '+el('airHelp').textContent:''
       el('airHelp').textContent=tr('Bóp bóng thường kề bóng màu để thêm hướng. Lặp cùng hướng để vươn 2 ô rồi xuyên cả hàng, cột hoặc đường chéo. Bóng màu kích nổ nhau theo mũi tên.')+' '+tr(game.spawnEvery===3?'Cứ 3 lần bóp, bóng màu mới xuất hiện gần ô thứ 3.':'Cứ 4 lần bóp, bóng màu mới xuất hiện gần ô thứ 4.')+extra
     }
-    el('toyHelp').textContent=game.arrows?tr('Số dưới ô xẹp cho biết còn cách phần đồ chơi chưa mở gần nhất bao nhiêu ô, tính cả đường chéo. Số cạnh bóng màu trên nắp là số lượt còn lại để có bóng màu mới.'):toyTip
+    if(!clearMode && game.story && game.level>=3){
+      const entry=boards50[game.level-3]
+      const b=game.layer===2?entry.lower:entry
+      const tips=[]
+      if(b.firm.length)tips.push(tr('Giữ bóng có vân gần nửa giây để truyền hai lần hơi cho bóng màu kề bên.'))
+      if(b.pair.length)tips.push(tr('Hai bóng có tim nối với nhau. Bóp một quả, quả kia tự nổ.'))
+      if(b.flat.length)tips.push(tr('Ô xẹp sẵn chặn luồng hơi.'))
+      if(entry.lower)tips.push(tr('Hai lớp dùng chung lượt. Bơm lại sẽ về lớp đầu.'))
+      el('airHelp').textContent=tips.join(' ')+' '+el('airHelp').textContent
+    }
+    el('toyHelp').textContent=game.arrows?tr('Bóp gần đồ chơi sẽ nghe tiếng nhỏ. Bóp trúng để thấy bóng mờ. Số × trên bóng màu tính cả bóng đang bóp.'):toyTip
     retryTip.textContent=game.arrows?tr('Bóp bóng thường cạnh bóng màu để thêm hướng. Giữ bóng màu để nổ theo mũi tên.'):retryText
     el('goalText').parentElement.hidden=game.endless
     el('toyHelp').hidden=!game.prizes.length
+    if(clearMode){
+      el('goalText').textContent=(game.cells.length-game.preFlat.size)+' bóng'
+      el('airHelp').textContent='Bóng xanh làm nổ các ô sát bên theo hàng và cột. Bóp bóng thường bên cạnh để bóng xanh căng vàng, nổ cả ô chéo. × tính cả chuỗi nổ.'
+      el('toyHelp').textContent='Bóng vàng giữ hơi đến khi bóp hoặc bị nổ lan. Mở đủ ô của mỗi món được thêm 2 lượt. Khi cuộn xốp mới thấy đồ chơi.'
+      retryTip.textContent='Nối các bóng màu trước khi bóp. Mỗi món đồ chơi tặng 2 lượt.'
+    }
     if(game.distanceLevel){
-      el('airHelp').textContent=tr('Số cho biết khoảng cách đến ô đồ vật chưa mở gần nhất.')
-      el('toyHelp').textContent=tr('Đi ngang, dọc hoặc chéo đều tính là một ô.')
-      retryTip.textContent=tr('Số cho biết khoảng cách đến ô đồ vật chưa mở gần nhất.')
+      el('airHelp').textContent=tr('Bóp gần đồ chơi sẽ nghe tiếng nhỏ. Bóp trúng để thấy bóng mờ.')
+      el('toyHelp').textContent=tr('Nghe tiếng đồ chơi rồi thử các ô xung quanh.')
+      retryTip.textContent=tr('Nghe tiếng đồ chơi rồi thử các ô xung quanh.')
     }
     if(game.extraMode){
       el('parcelMode').textContent=tr(game.endless?'Vô tận':'Bí ẩn')+' ▾'
@@ -494,6 +513,7 @@ async function boot() {
     if (prepared) {
       tape = bindTape(blade, stage, sound, () => paused || !sequence, progress => {
         sequence.slice(clock(), progress)
+        queueFrame()
         if (progress === 1) sound.play('inflate', 900)
       })
       next.onclick = () => {
@@ -507,13 +527,27 @@ async function boot() {
         betweenFrames(now)
       }
     }
+    if(clearMode){
+      stage.classList.add('clearFive')
+      el('packages').querySelector('small').textContent='Bóp hết bóng để qua màn. Mỗi món đồ chơi tặng 2 lượt.'
+      el('goalText').parentElement.firstChild.textContent='Bóp hết '
+    }
+    const chapterPicker=document.createElement('select')
+    chapterPicker.id='chapterPicker'
+    chapterPicker.setAttribute('aria-label',tr('Chương'))
+    chapter50.forEach((name,i)=>chapterPicker.add(new Option((i+1)+' · '+tr(name),i)))
+    el('packGrid').before(chapterPicker)
+    chapterPicker.onchange=()=>{
+      for(const btn of el('packGrid').querySelectorAll('[data-pack]'))
+        btn.parentElement.hidden=Math.floor(Number(btn.dataset.pack)/10)!==Number(chapterPicker.value)
+    }
     parcelLimits.forEach((limit,i)=>{
       const tile=document.createElement('div')
       const button=document.createElement('button')
       const difficulty=document.createElement('strong')
       const turns=document.createElement('span')
       tile.dataset.difficulty=storyDifficulty[i]
-      difficulty.textContent=tr(['Dễ','Trung bình','Khó'][storyDifficulty[i]])
+      difficulty.textContent=!clearMode && i<3?tr('Học'):tr(['Dễ','Vừa','Khó'][storyDifficulty[i]])
       turns.textContent=(game.distanceLesson(i)?.limit??limit)+tr(' lượt')
       button.dataset.pack=i
       button.textContent=i+1
@@ -541,6 +575,13 @@ async function boot() {
       el('albumTab').setAttribute('aria-current',String(open))
       list.hidden=!open
       el('packGrid').hidden=open
+      chapterPicker.hidden=open
+      chapter50.forEach((title,i)=>{
+        const stars=game.starRecords.slice(10*i,10*i+10).reduce((n,r)=>n+(r?.stars||0),0)
+        chapterPicker.options[i].text=(i+1)+' · '+tr(title)+' · ★ '+stars+'/30'
+      })
+      chapterPicker.value=String(Math.floor((game.extraMode?game.storyLevel||0:game.level)/10))
+      chapterPicker.onchange()
       extras.hidden=open||!game.awake
       el('packages').querySelector('small').hidden=open||game.awake
       if(!open)return
@@ -578,8 +619,12 @@ async function boot() {
     el('parcelMode').hidden=false
     el('parcelMode').onclick=()=>{if(!paused&&!leavingBoard())openPackages()}
     openPackages=(won=false)=>{
-      el('packages').classList.toggle('modeChoice',won)
-      el('packages').querySelector('h1').textContent=tr(won?'Đã mở 2 chế độ!':'Chọn kiện hàng')
+      el('packages').classList.toggle('modeChoice',won && !clearMode)
+      el('packages').querySelector('h1').textContent=(won && game.result?'★'.repeat(game.result.stars)+'☆'.repeat(3-game.result.stars)+' · ':'')+tr(won?'Đã mở 2 chế độ!':'Chọn kiện hàng')
+      if(clearMode){
+        el('packages').querySelector('h1').textContent=won?(storyParcels.every((_,i)=>game.best[i])?'Bóp sạch 5 màn!':'Bóp sạch màn 5!'):'Bóp sạch · Chọn màn'
+        el('closePacks').textContent=won?'Chơi lại':'Quay lại'
+      }
       pause()
       el('overlay').hidden=true
       extras.hidden=!game.awake
@@ -587,6 +632,7 @@ async function boot() {
       const day=parcelDay(), record=game.album.days[day]
       const daily=el('todayPack')
       daily.textContent=(record?'✓ ':'✉ ')+tr('Kiện hôm nay')+' · '+(record?tr('Kỷ lục ')+record:day.slice(8)+'/'+day.slice(5,7))
+      daily.textContent+=' · '+weekCount(day)+'/7'
       daily.title=tr(mailRule)
       daily.onclick=()=>{const today=parcelDay();chooseTask(dailyIndex(today),today)}
       el('packages').hidden=false
@@ -594,30 +640,28 @@ async function boot() {
       el('packages').querySelector('article').scrollTop=0
       for(const button of document.querySelectorAll('[data-pack]')){
         const d=Number(button.dataset.pack)
-        const score=game.best[d],rank=stampRank(d,score,d===1?cfg.distanceTutorial:null)
+        const result=game.starRecords[d],rank=result?.stars
         const record=button.parentNode.querySelector('.packRecord')
         record.replaceChildren()
         let label=button.dataset.title
         if(rank){
-          const seal=document.createElement('canvas')
-          seal.width=seal.height=80
-          seal.setAttribute('aria-hidden','true')
-          drawSeal(seal.getContext('2d'),rank,40,40,38)
-          const best=tr('Kỷ lục ')+score
-          record.append(seal,best)
-          label+=', '+tr(['','Tem đồng','Tem bạc','Tem vàng'][rank])+', '+best
+          const stars=document.createElement('strong')
+          stars.textContent='★'.repeat(rank)+'☆'.repeat(3-rank)
+          record.append(stars,document.createTextNode(result.moves+tr(' lượt')))
+          label+=', '+stars.textContent+', '+result.moves+tr(' lượt')
         }
         button.setAttribute('aria-label',label)
         button.setAttribute('aria-current',String(!game.extraMode && d===game.level))
         button.onclick=()=>{
-          if(!game.extraMode && d===game.level) return resume()
+          if(!game.extraMode && d===game.level && !won) return resume()
           chooseMode('',d)
         }
       }
-      const focus=won?extras.firstElementChild:el('closePacks')
+      const focus=won && !clearMode?extras.firstElementChild:el('closePacks')
       focus.focus({preventScroll:true})
     }
     el('closePacks').onclick=()=>{
+      if(clearMode && game.lastStorySheet && Number.isFinite(game.claimAt))return chooseMode('',0)
       if(game.challenge && !game.moreLayers && Number.isFinite(game.claimAt)){resume();taskWin()}
       else resume()
     }
@@ -814,7 +858,11 @@ async function boot() {
     controls.forEach(id=>{el(id).inert=true})
     if(scene){
       updateTutorial()
-      let instructions=cfg.tutorialParcels && game.story && prepared ? tr('Ba màn đầu tự mở hộp. Từ màn 4, kéo dao sang phải để cắt băng keo.') : storyHelp
+      const pressHelp=el('freeHelp').querySelector('p')
+      pressHelp.textContent=game.story
+        ? tr('Chạm để bóp. Giữ để xem trước, rê ra trước khi nổ để hủy.')
+        : tr('Nhấn giữ một bóng đến khi nổ')
+      let instructions=cfg.tutorialParcels && game.story && prepared ? tr('Kéo dao sang phải để mở hộp') : storyHelp
       if(game.endless){
         instructions=tr('Không giới hạn lượt. Qua màn 7 sẽ về màn 1.')
       }else if(game.challenge){
@@ -826,9 +874,11 @@ async function boot() {
         instructions=tr('Bơm lại để thử lại. Tấm mới tự trải ra khi bạn tìm đủ đồ chơi.')
       }
       if(!game.endless)el('limitText').textContent=(game.limit+game.extraTurns)+tr(' lượt')
-      el('parcelHelp').textContent=instructions
+      el('parcelHelp').textContent=clearMode?'Bóp hết tấm mới qua màn. Bơm lại để chơi lại từ đầu màn.':instructions
       stampHelp.hidden=!!game.extraMode
-      stampHelp.textContent=tr('Tem vàng')+' ≤ '+(game.distanceLevel?.gold??goldLimits[game.level])+tr(' lượt')+' · '+tr('Tem bạc')+' ≤ '+(game.distanceLevel?.silver??silverLimits[game.level])+tr(' lượt')
+      const third=game.distanceLevel?'≤ '+game.distanceLevel.gold+tr(' lượt'):'×'+game.chainTarget
+      stampHelp.textContent=clearMode?'★ Bóp sạch · ★ Tối đa '+game.moveTarget+' lượt · ★ Nổ ít nhất '+game.chainTarget+' bóng trong một cú. Chuỗi tốt nhất ván này: '+game.bestChain+'.':'★ '+tr('Tìm đủ đồ chơi')+' · ★ ≤ '+game.moveTarget+tr(' lượt')+' · ★ '+third+
+        (game.chainRecord?' · '+tr('Kỷ lục ')+'×'+game.chainRecord:'')
     }
     practice.hidden=!help || !scene || !!game.arrows
     if(!practice.hidden) replayLesson()
@@ -1045,21 +1095,22 @@ async function boot() {
       const t = clock()
       if (!sequence) {
         game.update(t)
-        if (game.lastStorySheet && t>=game.arrival+1100 && !game.pending.size) {
+        if (game.lastStorySheet && t>=game.arrival+(clearMode?1800:1100) && !game.pending.size) {
           sound.quietTurn(false)
           openPackages(true)
           return
         } else if (prepared && !game.extraMode && !game.moreLayers && !game.lastStorySheet &&
-          t >= game.arrival + (game.newStickers.length ? 960 : 180)){
-          if(cfg.tutorialParcels && (game.tutorialBoard || cfg.quickStart)){
+          t >= game.arrival + (clearMode ? 560 : game.newStickers.length ? 960 : 180)){
+          if(cfg.tutorialParcels && game.story){
+            const reward=game.result
             newSheet(false)
-            incomingParcel(t,true)
+            incomingParcel(t,true,reward)
           }else beginMemory(t)
         }
       }
       if (sequence && betweenFrames(t)) {
         fps?.(tr('Chuyển cảnh'))
-        queueFrame()
+        queueFrame(sequence.canCut(t) && !sequence.automatic && !sequence.cut ? 50 : 0)
         return
       }
       if (scene) {
@@ -1075,9 +1126,14 @@ async function boot() {
         sound.quietTurn(t>=game.claimAt && t<game.claimAt+150 ? 'reveal' :
           game.remaining===1 && !Number.isFinite(game.claimAt))
         el('action').disabled=!game.canRefill(t)
-        const caption = game.guiding && game.upgradeLevel
-          ? game.moves<3 ? tr('Tạo bóng màu')+' · '+game.moves+'/3' : tr('Nâng cấp bóng')
-          : game.guiding ? tr(game.distanceLevel?'Tìm theo số':'Tìm đồ vật')+' · '+game.openedCover+'/'+game.total : sheetCaption(game,t)
+        const caption = clearMode ? clearCaption(game,t)
+          : game.secondHint ? tr('Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
+          : game.result ? '★'.repeat(game.result.stars)+'☆'.repeat(3-game.result.stars)+' · '+game.result.moves+tr(' lượt')
+          : !game.guiding ? sheetCaption(game,t)
+          : game.distanceLevel ? tr('Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
+          : game.upgradeLevel && game.moves<3 ? tr('Tạo bóng màu')+' · '+game.untilColor
+          : game.arrows?.[game.guideTarget] ? tr('Một cú')+' · ×'+game.forecast(game.guideTarget)
+          : tr('Dồn hơi')
         const count=lidTurns(game,t)
         const turns=count===Infinity?'∞':count===null?'':count===1?tr('1 lượt'):count+tr(' lượt')
         if (el('turns').textContent!==turns) el('turns').textContent=turns
@@ -1088,7 +1144,7 @@ async function boot() {
           hint.classList.toggle('long',caption.length>15)
         }
         if(game.canRetry(t)) {
-          el('retryScore').textContent=(game.challenge?.day?tr('Tem ')+game.mailCount+'/3 · ':'')+tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong ')+(game.limit+game.extraTurns)+tr(' lượt.')
+          el('retryScore').textContent=(game.challenge?.day?tr('Tem ')+game.mailCount+'/3 · ':'')+(clearMode?'Còn '+game.bubblesLeft+' bóng sau ':tr('Bạn đã mở ')+game.progressCount+'/'+game.total+tr(' ô trong '))+(game.limit+game.extraTurns)+tr(' lượt.')
           controls.forEach(id=>{el(id).inert=true})
           sound.play('emptySheet')
           el('outOfMoves').hidden=false

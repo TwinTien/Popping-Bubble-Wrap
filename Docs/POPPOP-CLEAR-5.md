@@ -37,7 +37,7 @@ Ghi lại thời điểm người chơi chủ động dồn hơi, số bóng cò
 
 ## Chạy từ thư mục src
 
-- Dữ liệu màn ở `public/clear-five.js`. Luật riêng ở `tools/clear-engine.mjs`.
+- Dữ liệu màn ở `public/clear-five.js`. Luật riêng dùng `public/clear-five.js`, bật bằng cấu hình `clearFive` của bản thử.
 - `node tools/build-50.mjs --clear` chỉ tạo bản thử.
 - `node tools/check-clear.mjs` kiểm tra luật, dự báo và mô phỏng 30 lần mỗi màn.
 - `node tools/check-clear-browser.cjs` dùng Chrome và Playwright trên máy phát triển để kiểm tra thao tác chạm, nhận thưởng, chơi lại và đổi màn.

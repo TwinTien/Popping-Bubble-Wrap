@@ -49,48 +49,7 @@ function underFilm(game,image) {
   return layer
 }
 
-// Bake the soft ink once per digit, like the toy silhouette under the film.
-const clueShadows=new Map()
-function clueShadow(distance){
-  if(!clueShadows.has(distance)){
-    const tile=document.createElement('canvas')
-    tile.width=tile.height=144
-    const ink=tile.getContext('2d')
-    ink.textAlign='center'
-    ink.textBaseline='middle'
-    ink.font='1000 88px system-ui,sans-serif'
-    ink.filter='blur(3.6px)'
-    ink.fillStyle='rgba(8,6,5,.44)'
-    ink.fillText(String(distance),72,75)
-    clueShadows.set(distance,tile)
-  }
-  return clueShadows.get(distance)
-}
-
 export function drawRewards(ctx,game,art,t,reduced) {
-  if(game.arrows && !Number.isFinite(game.claimAt) && !game.finishing){
-    ctx.save()
-    for(const c of game.cells){
-      const i=c.i
-      if(!game.isFlat(i) || game.preFlat.has(i) || game.giant?.tiles.includes(i) ||
-         game.prizes.some(p=>p.cover.includes(i)))continue
-      const distance=game.clues[i]
-      if(!Number.isFinite(distance))continue
-      ctx.globalAlpha=reduced?1:clamp((t-game.popAt[i]-70)/145)
-      if(game.distanceLevel){
-        ctx.font='1000 92px system-ui,sans-serif'
-        ctx.textAlign='center'
-        ctx.textBaseline='middle'
-        ctx.lineJoin='round'
-        ctx.strokeStyle='#edfff5'
-        ctx.lineWidth=10
-        ctx.strokeText(String(distance),c.x,c.y+4)
-        ctx.fillStyle='#094456'
-        ctx.fillText(String(distance),c.x,c.y+4)
-      }else ctx.drawImage(clueShadow(distance),c.x-72,c.y-72)
-    }
-    ctx.restore()
-  }
   for(const prize of game.prizes) drawShadow(ctx,game,prize,art,t,reduced)
   if(reduced)return
   drawStreams(ctx,game,t)
@@ -124,6 +83,16 @@ function drawShadow(ctx,board,prize,art,t,reduced){
   const at=prizeOrigin(game,game)
   ctx.save()
   if(game.openedCover>0 && t<game.revealAt){
+    if(board.story && game.openedCover<game.cover.length){
+      ctx.beginPath()
+      for(const index of game.cover){
+        if(!game.isFlat(index) || game.preFlat.has(index))continue
+        const c=game.cells[index]
+        ctx.moveTo(c.x+87,c.y)
+        ctx.arc(c.x,c.y,87,0,Math.PI*2)
+      }
+      ctx.clip()
+    }
     const toy = underFilm(game,art[game.toy])
     const motion=toyResponse(board,prize,t,reduced)
     const elapsed=t-game.reactAt
@@ -429,6 +398,10 @@ function drawOneToy(ctx,game,prize,art,t,reduced,delay){
   const side=tx<765?1:-1
   const twirl=game.difficulty===1&&!reduced?Math.sin(Math.PI*2*ramp(230,495)):0
   ctx.translate(px+side*86*duet,py-54*duet-34*Math.abs(twirl))
+  const reaction=Math.sin(Math.PI*ramp(180,450))
+  if(prize.toy%3===0)ctx.rotate(.19*reaction*Math.sin(age/48))
+  else if(prize.toy%3===1)ctx.translate(0,-34*reaction)
+  else ctx.scale(1+.08*reaction,1-.06*reaction)
   ctx.rotate(.18*twirl+.19*side*duet+.23*Math.sin(Math.PI*p)+(prize.toy%2?1:-1)*(.15*leap-.055*land))
   ctx.scale(w*scale*(1+squeeze),h*scale*(1-squeeze))
   ctx.globalAlpha=clamp((1-u)*(reduced?2:9))
@@ -463,7 +436,8 @@ function playHint(game,t){
   if(t-game.relayAt<850) return tr('Nổ cộng hưởng!')
   if(!game.progressCount && t-game.nearAt<1100) return tr('Có tiếng gì gần đây…')
   if(game.story && game.level>=3){
-    const hint=game.goldRims.length?'Bóp ô viền vàng':game.moves?'Tìm theo số':game.second?'Tìm 2 món đồ':'Tìm đồ vật'
+    if(!game.moves && game.campaignHint)return tr(game.campaignHint)
+    const hint=game.goldRims.length?'Bóp ô viền vàng':game.moves?'Lắng nghe đồ chơi':game.second?'Tìm 2 món đồ':'Tìm đồ vật'
     return tr(hint)+' · '+game.progressCount+'/'+game.total
   }
   if(!game.story && game.level>=5 && t-game.startAt<1700 && !game.moves) return tr('Lớp ')+game.layer+'/2 • '+tr('Tìm đồ chơi')
@@ -496,6 +470,7 @@ export function sheetCaption(game,t){
     if(game.finishing) return t<game.finalAt+600?tr('Đang gom hơi…'):tr('Giữ bóng lớn để kết thúc!')
     if(game.moreLayers && Number.isFinite(game.claimAt)) return tr('Đã mở lớp 1!')+tr(' • Còn một lớp!')
   }
+  if(game.story && game.moreLayers && Number.isFinite(game.claimAt))return tr("Lớp tiếp theo")
   if(game.level===5 && game.moreLayers && Number.isFinite(game.claimAt))
     return t<game.revealAt?tr('Đã mở lớp 1!'):tr('Lớp ')+'2/2 • '+tr('Tìm đồ chơi')
   if(game.exhausted) return game.pending.size ? tr('Đang nổ lan…') : tr('Hết lượt • Đã mở ')+game.progressCount+'/'+game.total+tr(' ô')
@@ -505,6 +480,6 @@ export function sheetCaption(game,t){
     return score+' • '+(t<game.arrival?tr((game.names||toyNames)[game.second && t>=game.revealAt+650 ? game.second.toy : game.toy]):tr('Sắp vào màn ')+(game.level+2))
   }
   if((game.distanceLevel || game.upgradeLevel) && game.guideEnabled && game.goldRims.length && !game.pending.size)return tr('Bóp ô viền vàng')+' · '+game.progressCount+'/'+game.total
-  if(game.distanceLevel)return tr(game.goldRims.length?'Mở quanh bóng mờ':'Tìm theo số')+' · '+game.progressCount+'/'+game.total
+  if(game.distanceLevel)return tr(game.goldRims.length?'Mở quanh bóng mờ':t-game.nearAt<1100?'Có tiếng gì gần đây…':'Lắng nghe đồ chơi')+' · '+game.progressCount+'/'+game.total
   return playHint(game,t)
 }

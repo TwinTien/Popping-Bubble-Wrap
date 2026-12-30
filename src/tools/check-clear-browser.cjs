@@ -1,8 +1,8 @@
-const {chromium}=require('C:/Users/Admins/.agents/venvs/notebooklm/Lib/site-packages/playwright/driver/package')
 const path=require('node:path'),assert=require('node:assert/strict')
 const out=path.resolve(__dirname,'../../baodevtoolbox/output')
+const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,path.join(out,'unboxing-web-tools')]}))
 ;(async()=>{
- const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+ const b=await chromium.launch({channel:'chrome',headless:true})
  const fs=require('fs'),dir=path.resolve(__dirname,'../../qa/star-review')
  fs.mkdirSync(dir,{recursive:true})
  const errors=[],frames=[],results=[]

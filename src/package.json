@@ -10,6 +10,6 @@
     "build": "node tools/build.mjs",
     "ending": "node tools/build-ending.mjs",
     "pack-images": "node tools/pack-images.mjs",
-    "test": "node --test tools/game.test.mjs"
+    "test": "node --test tools/game.test.mjs && node tools/check-50.mjs --test && node tools/check-clear.mjs"
   }
 }
