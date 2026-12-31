@@ -1,8 +1,16 @@
 // Only the first two presses in each lesson constrain the player.
 export function discovery50(name,edit){
   if(name==='cascade.js'){
+    // Practice on a complete 3x4 sheet. The toy is a discovery, not the finish line.
+    edit('const cols=(this.story && boards[level-3]?.cols)', 'const cols=(this.story && level<3 ? 3 : this.story && boards[level-3]?.cols)')
+    edit('parcelLimits=[12,11,10,','parcelLimits=[12,12,12,')
+    edit('silverLimits=[8,8,9,','silverLimits=[12,8,10,')
+    edit('[this.center-2,this.center-1,this.center]', '[this.center-2*this.cols,this.center-this.cols,this.center]')
+    edit('this.progressCount===this.total && (!this.challenge?.day', '(this.tutorialBoard ? left===0 : this.progressCount===this.total) && (!this.challenge?.day')
+    edit('  get secondHint(){', '  get bubblesLeft(){return this.cells.length-this.count}\n  get secondHint(){')
     edit('if(this.upgradeLevel && this.moves>=3)this.guiding=false','if(this.guiding && this.moves>=2)this.guiding=false')
     edit('&& (this.distanceLevel || this.upgradeLevel) && this.progressCount>0', '&& this.tutorialBoard && this.moves>=2')
+    edit('this.moves>=2 && this.progressCount<this.total','this.moves>=2 && this.bubblesLeft>0')
     edit('  weekCount(day){',`  dailyRun(day){
     const today=Date.parse(day), unit=86400000
     let last=-Infinity, run=0, best=0, total=0
@@ -19,7 +27,15 @@ export function discovery50(name,edit){
   weekCount(day){`)
   }
   if(name==='main.js'){
-    edit("const text=game.upgradeLevel && game.arrows[game.center]",`const text=game.isAirLesson(game.level)
+    edit("const caption = game.guiding && game.distanceLevel",`const caption = game.tutorialBoard && !game.result
+          ? tr('Bóp sạch')+' · '+game.bubblesLeft
+          : game.guiding && game.distanceLevel`)
+    edit("const distanceSteps=['Chạm bóng khoanh vàng.'","const distanceSteps=['Bóp sạch tấm xốp. Chạm ô này!'")
+    edit("el('goalText').textContent=game.giant?", "el('goalText').textContent=game.tutorialBoard?game.cells.length+tr(' ô'):game.giant?")
+    edit("stampHelp.textContent=(game.album.longest?", "stampHelp.textContent=game.distanceLevel?'★★★ '+tr('Bóp sạch')+' · 12/12':(game.album.longest?")
+    edit("+'★ '+tr('Tìm đủ đồ chơi')", "+'★ '+tr(game.tutorialBoard?'Bóp sạch':'Tìm đủ đồ chơi')")
+    edit("tr('Bóp ô viền vàng cuối để mở quà!')","tr('Bóp sạch cả tấm để nhận quà!')")
+    edit("const text=game.upgradeLevel && game.arrows[game.center]",`const text=left===0?tr('Thấy quà rồi! Bóp nốt {n} bóng.').replace('{n}',game.bubblesLeft):game.isAirLesson(game.level)
         ?tr(game.isFlat(game.center)?'Tìm quà dưới các bóng còn lại.':'Tự dồn thêm hoặc bóp bóng màu ×{n}.').replace('{n}',game.forecast(game.center))
         :game.upgradeLevel && game.moves===2 ? tr('Bóp thêm 1 bóng. Nhìn ô bên cạnh nhé!')
         :game.distanceLevel && !game.progressCount ? tr('♪ Đồ chơi ở gần! Bóp ô kế bên.')
@@ -95,6 +111,10 @@ export function discovery50(name,edit){
   }
   if(name==='game.css')return '@media(max-height:670px){#toyDiary{padding:12px 15px}#toyDiary h2{margin:2px auto 6px}#toyDiary>button{position:relative;margin:3px auto}#toyDiary div div{padding:3px 0}#toyDiary p{margin:5px 0}}'
   if(name==='language.js')edit("const translations = {",`const translations = {
+    'Thấy quà rồi! Bóp nốt {n} bóng.':['Toy found! Pop the last {n}.','找到玩具了！再捏破{n}个。'],
+    'Bóp sạch cả tấm để nhận quà!':['Clear the sheet for your toy!','捏破全部泡泡领取玩具！'],
+    'Bóp sạch':['Clear all','全部捏破'],
+    'Bóp sạch tấm xốp. Chạm ô này!':['Clear the sheet. Tap here!','捏破全部泡泡。点这里！'],
     'Tự dồn thêm hoặc bóp bóng màu ×{n}.':['Charge more or pop the ×{n} bubble.','继续充气，或捏破 ×{n} 彩泡。'],
     'Tìm quà dưới các bóng còn lại.':['Find the toy under the other bubbles.','在剩余的泡泡下找玩具。'],
     'Bật đèn':['Lamp','亮灯'],

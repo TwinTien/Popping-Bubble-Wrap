@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 const root=new URL('../public/',import.meta.url)
 import {replay50} from './replay50.mjs'
+import {retention50} from './retention50.mjs'
 import {playthings50} from './playthings50.mjs'
 import {discovery50} from './discovery50.mjs'
 import {access50} from './access50.mjs'
@@ -16,8 +17,9 @@ export function source50(name,clear=false){
   }
   if(name==='tuning.json'){
     const cfg=JSON.parse(s)
-    cfg.distanceTutorial={row:2,col:2,limit:12,gold:7,silver:9}
-    cfg.duckTutorial={row:3,col:2}
+    cfg.distanceTutorial={row:2,col:1,limit:12,gold:12,silver:12}
+    cfg.duckTutorial={row:1,col:1}
+    cfg.upgradeTutorial={row:1,col:1}
     return JSON.stringify(cfg)
   }
   if(name==='cascade.js'){
@@ -354,7 +356,7 @@ ${snapshot}    return sim
     'Giữ đến khi nổ để dồn hơi':['Hold until it pops','按住直到爆开'],`)
   }
   if(!clear){
-    for(const apply of [finish50,access50,replay50,discovery50,playthings50]){
+    for(const apply of [finish50,access50,replay50,discovery50,playthings50,retention50]){
       const extra=apply(name,edit)
       if(extra)s+=extra
     }

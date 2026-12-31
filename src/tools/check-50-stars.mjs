@@ -57,7 +57,7 @@ for(let l=0;l<50;l++){
     t+=1800
    }
    if(g.moves>=g.moveTarget)break
-   const targets=g.prizes.flatMap(p=>p.cover).filter(i=>!g.isFlat(i))
+   const targets=(g.tutorialBoard?g.cells.map(c=>c.i):g.prizes.flatMap(p=>p.cover)).filter(i=>!g.isFlat(i))
    const before=g.bestChain
    const need=before<g.chainTarget
    const colors=g.cells.filter(c=>g.arrows[c.i]&&!g.isFlat(c.i)).map(c=>c.i)
@@ -119,7 +119,7 @@ assert.equal(run.weekCount('2027-01-03'),3)
 assert.equal(run.weekCount('2027-01-04'),0)
 run.playMode('',0,1)
 run.enableTutorial()
-for(const [k,i] of [14,13,15,20].entries()){
+for(const [k,i] of [1,0,2,4,9,10,11].entries()){
  const t=2000+k*2200,c=run.cells[i]
  run.down(t,c.x,c.y,1)
  run.up(t+600,1)
@@ -130,7 +130,7 @@ assert.equal(run.result.stars,3)
 assert.equal(run.result.record,true)
 const loaded=new Cascade(cfg,()=>{},storage)
 assert.equal(loaded.album.longest,6)
-assert.equal(run.poppedTotal,9)
+assert.equal(run.poppedTotal,12)
 assert.equal(loaded.poppedTotal,run.poppedTotal)
 assert.equal(loaded.starRecords[1].stars,3)
 assert.equal(loaded.weekCount('2026-12-30'),2)

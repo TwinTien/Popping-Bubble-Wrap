@@ -14,12 +14,15 @@ assert.equal(storyParcels.length,50)
  const old=new Cascade(cfg,()=>{},db)
  assert.equal(old.awake,false)
  old.awake=true
+ old.album.pieces[2]=25;old.album.foils[2]=9;old.saveAlbum()
+ const restored=new Cascade(cfg,()=>{},db,true)
+ assert.equal(restored.album.pieces[2],25);assert.equal(restored.album.foils[2],9)
  old.save()
  for(let i=0;i<3;i++)assert.equal(new Cascade(cfg,()=>{},db,true).awake,true)
 }
 let seed=23
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-let rows=['# Bóc Bóc! · 50 màn','Bóp như ngoài đời, phóng đại cảm giác căng và nổ. Ba bài hướng dẫn nằm trong chương đầu. Màn 1 có một món. Hai lần chỉ tay rồi tự chọn ô để bóp giúp phân biệt tiếng bóng nổ, nốt nhạc khi ở gần và bóng mờ khi trúng. Người chơi tự bóp ba ô còn lại. Màn 2 dồn hơi ba lần từ ×3 lên ×6 rồi bóp bóng màu để nổ sáu ô và mở quà. Màn 3 đếm ngược 3, 2, 1 trên nắp và thanh dưới để tạo bóng màu. Cả ba bài chỉ tay hai lần rồi cho tự bóp. Sưu tập đủ 7 món của một chương sẽ mở một góc phòng trong Sổ tay. Khi hoàn thành kiện ngày, chạm vào thùng nhỏ để nghe thử món đầu của ngày mai. Từ nửa đêm giờ Việt Nam có thể mở kiện mới. Trong Sổ tay chạm vào món của bộ đã đủ để chơi, trống làm cả kệ nhảy theo. Sau vài lần bóp ngoài hướng dẫn có một tiếng bật giòn và tia sáng, không cộng điểm hay thay đổi số lượt. Mỗi ngày giao kiện thắp một trong 14 sao cửa sổ, không mất khi ngắt chuỗi. Hoàn thành kiện ngày liên tiếp 3 và 7 ngày mở thêm đèn và trăng vĩnh viễn. Người chơi có thể tự chọn ô hoặc làm theo gợi ý bóp dưới bóng màu để thêm hướng dọc rồi nổ 3 bóng trong một lượt. Màn 1 và 3 tiếp tục hiện số ô cần mở sau khi bàn tay rút đi. Người chơi tự chọn ô tiếp theo. Số × trên bóng dự báo tổng số bóng nổ trong một lượt, khác với bộ đếm trên nắp. Bỏ qua chỉ áp dụng cho bài hiện tại. Kiện đầu tự mở. Sau mỗi lần thắng màn 1–49, kiện kế tiếp trượt lên và rung nhẹ chờ người chơi kéo dao sang phải. Sau lớp cuối màn 50, máy Bóc Bóc! Pixel xuất hiện với 16 bóng. Bóp một bóng để dồn hơi cho các ô kề cạnh. Nhận hơi lần thứ ba thì bóng tự nổ. Nổ hết sẽ tự bơm lại. Chọn Tiếp tục để xem bộ sưu tập và hai chế độ phụ. Máy nằm riêng ở kệ Đồ điện tử, không tính vào 35 món. Bơm lại và mở lớp dưới trong cùng kiện không yêu cầu cắt lại. Mỗi chương có bảy món riêng.','Các số lượt thử là khoảng kết quả qua 20 lần mô phỏng biết sẵn vị trí, chưa đo độ khó với người chơi mới. Nhận 1 sao khi tìm đủ đồ chơi, thêm 1 sao nếu số lượt đã dùng không vượt mốc trong bảng và thêm 1 sao khi một lần bóp đạt chuỗi yêu cầu. Màn 1 chưa dồn hơi nên sao thứ ba cần ≤ 7 lượt. Với kiện hai lớp, cộng lượt và lấy chuỗi lớn nhất của cả hai lớp. Bơm lại đặt lại chuỗi. Số × dự báo và bóng tự nổ lúc cuộn không tính. Bảng chọn lưu ván nhiều sao nhất, ưu tiên ít lượt nếu bằng sao. Chạy node tools/check-50-stars.mjs để thử tìm cách đạt 3 sao ở từng màn.']
+let rows=['# Bóc Bóc! · 50 màn','Bóp như ngoài đời, phóng đại cảm giác căng và nổ. Ba bài đầu dùng tấm 3×4, mỗi bài 12 lượt. Sau hai lần chỉ tay, tự bóp sạch cả tấm kể cả khi đã tìm đủ đồ chơi. Bài 1 tập bóp và nghe tín hiệu, bài 2 dồn hơi, bài 3 tạo bóng màu. Sưu tập đủ 7 món của một chương sẽ mở một góc phòng trong Sổ tay. Khi hoàn thành kiện ngày, chạm vào thùng nhỏ để nghe thử món đầu của ngày mai. Từ nửa đêm giờ Việt Nam có thể mở kiện mới. Trong Sổ tay chạm vào món của bộ đã đủ để chơi, trống làm cả kệ nhảy theo. Sau vài lần bóp ngoài hướng dẫn có một tiếng bật giòn và tia sáng, không cộng điểm hay thay đổi số lượt. Mỗi ngày giao kiện thắp một trong 14 sao cửa sổ, không mất khi ngắt chuỗi. Hoàn thành kiện ngày liên tiếp 3 và 7 ngày mở thêm đèn và trăng vĩnh viễn. Người chơi có thể tự chọn ô hoặc làm theo gợi ý bóp dưới bóng màu để thêm hướng dọc rồi nổ 3 bóng trong một lượt. Màn 1 và 3 tiếp tục hiện số ô cần mở sau khi bàn tay rút đi. Người chơi tự chọn ô tiếp theo. Số × trên bóng dự báo tổng số bóng nổ trong một lượt, khác với bộ đếm trên nắp. Bỏ qua chỉ áp dụng cho bài hiện tại. Kiện đầu tự mở. Sau mỗi lần thắng màn 1–49, kiện kế tiếp trượt lên và rung nhẹ chờ người chơi kéo dao sang phải. Sau lớp cuối màn 50, máy Bóc Bóc! Pixel xuất hiện với 16 bóng. Bóp một bóng để dồn hơi cho các ô kề cạnh. Nhận hơi lần thứ ba thì bóng tự nổ. Nổ hết sẽ tự bơm lại. Chọn Tiếp tục để xem bộ sưu tập và hai chế độ phụ. Máy nằm riêng ở kệ Đồ điện tử, không tính vào 35 món. Bơm lại và mở lớp dưới trong cùng kiện không yêu cầu cắt lại. Mỗi chương có bảy món riêng.','Các số lượt thử là khoảng kết quả qua 20 lần mô phỏng biết sẵn vị trí, chưa đo độ khó với người chơi mới. Nhận 1 sao khi tìm đủ đồ chơi, thêm 1 sao nếu số lượt đã dùng không vượt mốc trong bảng và thêm 1 sao khi một lần bóp đạt chuỗi yêu cầu. Màn 1 chưa dồn hơi nên sao thứ ba cần ≤ 12 lượt. Với kiện hai lớp, cộng lượt và lấy chuỗi lớn nhất của cả hai lớp. Bơm lại đặt lại chuỗi. Số × dự báo và bóng tự nổ lúc cuộn không tính. Bảng chọn lưu ván nhiều sao nhất, ưu tiên ít lượt nếu bằng sao. Chạy node tools/check-50-stars.mjs để thử tìm cách đạt 3 sao ở từng màn.']
 rows.push('','Bóng có vân cần giữ 490 ms. Bóp trực tiếp cạnh bóng màu để truyền hai lần hơi. Cặp tim nổ cùng nhau sau 230 ms. Ô xẹp sẵn cắt đường hơi. Hai lớp dùng chung lượt, bơm lại về lớp đầu.','Màn 41, 44, 46, 48 và 50 có hai lớp. Màn 50 mở Vô tận và Bí ẩn. Kiện phụ và kiện mỗi ngày nằm ngoài 50 màn.','','## Gợi ý khi chơi thử','Ghi số lần phải thử lại, lúc người chơi nhận ra cách dồn hơi và số lượt dư. Ưu tiên kiểm tra màn 10, 29, 39, 40 và 49. Nếu hay thua trước khi nghe thấy đồ chơi, thử nới 1–2 lượt.','Chỉnh dữ liệu trong src/public/campaign50.js. Từ src chạy `node tools/check-50.mjs` để cập nhật bảng này, rồi `node tools/build-50.mjs` để xuất hai bản HTML. Lưu nhận xét riêng vì bảng này được tạo lại tự động.')
 rows.push('', '## Bản hoàn thiện 50 màn', '',
  'Chạm nhanh để bóp bóng thường. Giữ cạnh bóng màu để xem trước luồng hơi, kéo ngón ra trước khi nổ để hủy. Với ô có vân cần giữ đủ lâu. Khi sắp sinh bóng màu ngẫu nhiên hoặc kích hoạt tim đôi, tạm ẩn dự báo chưa chắc chắn.',
@@ -28,6 +31,7 @@ rows.push('', '## Bản hoàn thiện 50 màn', '',
  'Chương 2 chỉ viền một ô sát phần đồ chơi đã lộ. Chương 3 thường chỉ viền khi còn hai ô hoặc khi còn tối đa bốn lượt. Màn 26, 28 và 29 cho gợi ý sớm hơn. Các màn 36, 37, 41 và 48 giảm một bóng cho mốc chuỗi và nới tối đa một lượt cho mốc sao.',
  'Mở Sổ tay trong Góc tuổi thơ để xem số bóng nổ trong chiến dịch từ bản cập nhật này, chuỗi kỷ lục, số kiện ba sao và số lượt ít nhất trong các ván đã ghi nhận. Hai đồ chơi cùng hàng cạnh nhau sẽ đáp lại nhau. Món đã nhận từ kiện ba sao có ánh sao. Trên máy hỗ trợ, bật hoặc tắt rung trong Tạm dừng, độc lập với âm thanh.',
  'Mỗi chương tối đa 30 sao. Đủ 30 sao sẽ hiện vương miện ở danh sách chương. Từ chương 2, viền vàng hiện sau khi bóp trúng 2, 3, 4, 4 ô tương ứng từng chương, luôn chừa ít nhất một ô để chỉ. Kiện hai lớp và màn 38 cần tối đa 3 ô. Kỷ lục chuỗi tính khi thắng với chuỗi từ 5 bóng. Kiện mỗi ngày đếm các ngày hoàn thành trong tuần từ thứ Hai theo giờ Việt Nam. Chơi lại trong ngày chỉ cải thiện kỷ lục. Bản Quick không lưu tiến trình sau tải lại.',
+ 'Tranh ký ức gồm 10 mảnh mỗi chương. Mỗi màn chính nhận một mảnh khi thắng lớp cuối. Vào Chọn kiện hàng để xem tranh. Đủ 10 mảnh có thể bóp bóng lớn rồi vuốt bóng nhỏ. Kiện thứ 4 và 9 mỗi chương cho chọn chất liệu trước khi rọc, thắng nhận tem theo lựa chọn. Chất liệu chỉ thay đổi độ lún và âm thanh. Nổ đôi là hai tiếng bật trong cùng một lượt.',
  'Giảm số lần vẽ lúc chờ rọc, giảm tần suất cập nhật lúc nghỉ và giới hạn bộ nhớ đệm của bóng xẹp. Cần đo nhiệt độ và pin trên điện thoại thật.')
 // Exercise real pointer events, skipping only the current lesson.
 const events=[]
@@ -66,7 +70,8 @@ for(const level of [0,1,2]){
    }
  }
  assert.equal(lesson.guiding,false)
- assert.equal(lesson.secondHint,level!==1)
+ assert.equal(lesson.secondHint,true)
+ if(level===1){assert.equal(lesson.bubblesLeft,3);assert.equal(lesson.result,null);assert.equal(lesson.claimAt,-Infinity)}
  assert.equal(lesson.total-lesson.progressCount,[3,0,2][level])
  assert.equal(lesson.guideTarget,null)
  lesson.dismissTutorial(15000)
@@ -90,7 +95,9 @@ for(let l=0;l<50;l++){
   g.enableTutorial()
   g.playMode('',0,l)
   assert.equal(g.level,l)
-  assert.equal(g.limit,entry?.limit??[cfg.distanceTutorial.limit,11,10][l])
+  assert.equal(g.collectible,l%5===3)
+  if(g.collectible)g.film=attempt%2?'cloud':'snap'
+  assert.equal(g.limit,entry?.limit??[cfg.distanceTutorial.limit,12,12][l])
   limit=g.limit
   gold=g.distanceLevel?.gold??goldLimits[l]
   chainTarget=g.chainTarget
@@ -98,7 +105,8 @@ for(let l=0;l<50;l++){
   assert.equal(silver,entry?Math.min(entry.limit,Math.min(entry.cost+2,silverLimits[l])+Number([35,36,40,47].includes(l))):g.distanceLevel?.silver??silverLimits[l])
   names=g.names
   size=g.cols+'×'+g.rows
-  assert(gold<silver && silver<limit)
+  if(l===0)assert.equal(gold,limit)
+  else assert(gold<silver && silver<limit)
   let t=1500
   assert.equal(g.book,book)
   for(const b of entry?.lower?[entry,entry.lower]:[entry]){
@@ -112,7 +120,7 @@ for(let l=0;l<50;l++){
     for(const i of [...targets,...b.firm,...b.pair,...b.colors.map(([y,x])=>g.cols*y+x)])assert(g.cells[i]&&!g.preFlat.has(i),'flat conflict '+(l+1)+' at '+i)
    }
    for(let k=0;k<35&&!Number.isFinite(g.claimAt)&&!g.exhausted;k++){
-    const opts=targets.filter(i=>!g.isFlat(i))
+    const opts=(g.tutorialBoard?g.cells.map(c=>c.i):targets).filter(i=>!g.isFlat(i))
     const i=g.guideTarget!=null&&g.guiding?g.guideTarget:opts.find(i=>g.arrows[i])??opts[0]
     const c=g.cells[i]
     if(!c)break
@@ -124,6 +132,8 @@ for(let l=0;l<50;l++){
   }
   assert.equal(g.result.stars,1+Number(g.totalMoves<=silver)+Number(l===0?g.totalMoves<=gold:g.bestChain>=g.chainTarget))
   assert.equal(g.result.chain,g.bestChain)
+  assert.equal(g.album.pieces[book],1<<(l%10))
+  if(g.collectible && attempt>0)assert.equal(g.album.foils[book],l%10===8?12:3)
   results.push(g.moves)
   if(l===49)assert(g.lastStorySheet && g.awake)
   else{
@@ -133,12 +143,12 @@ for(let l=0;l<50;l++){
    assert.equal(g.moves,0);assert.equal(g.bestChain,0);assert.equal(g.result,null)
   }
  }
- assert.equal(limit,entry?.limit??[cfg.distanceTutorial.limit,11,10][l])
+ assert.equal(limit,entry?.limit??[cfg.distanceTutorial.limit,12,12][l])
  assert.deepEqual(names,toySets[book].slice(1))
  const toys=b=>b.items.map(([i])=>names[i]).join(' + ')
  const counts=b=>[b.firm.length,b.pair.length/2,b.flat.length].join('/')
  const parts=entry?.lower?[entry,entry.lower]:[entry]
- rows.push('| '+[l+1,entry?.title||lessons50[l],entry?['Dễ','Vừa','Khó'][entry.difficulty]:'Hướng dẫn',size,entry?parts.map(toys).join(' → '):storyParcels[l].map(i=>names[i]).join(' + '),entry?parts.map(counts).join(' → '):'—',limit,silver+'/'+(chainTarget?'×'+chainTarget:'≤ 7 lượt'),Math.min(...results)+'–'+Math.max(...results)].join(' | ')+' |')
+ rows.push('| '+[l+1,entry?.title||lessons50[l],entry?['Dễ','Vừa','Khó'][entry.difficulty]:'Hướng dẫn',size,entry?parts.map(toys).join(' → '):storyParcels[l].map(i=>names[i]).join(' + '),entry?parts.map(counts).join(' → '):'—',limit,silver+'/'+(chainTarget?'×'+chainTarget:'≤ 12 lượt'),Math.min(...results)+'–'+Math.max(...results)].join(' | ')+' |')
 }
 console.log('failed',failures.length,[...new Set(failures)])
 assert.equal(failures.length,0)
